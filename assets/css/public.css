@@ -1771,22 +1771,53 @@
 }
 
 /* ---------- people ---------- */
+.team-section {
+  isolation: isolate;
+  background:
+    radial-gradient(
+      ellipse at 50% 0%,
+      color-mix(in srgb, var(--accent-soft) 80%, transparent),
+      transparent 68%
+    ),
+    linear-gradient(180deg, var(--bg-2), var(--bg));
+}
+
+.team-section > .container {
+  position: relative;
+  z-index: 1;
+}
+
 .people {
-  display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  align-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
   gap: 24px 14px;
 }
 
 .person {
+  flex: 0 0 calc(10% - 12.6px);
   display: flex;
   flex-direction: column;
+  align-items: center;
   min-width: 0;
-  /* Removed box border, background, and shadow for a clean editorial look */
   background: transparent;
   border: none;
   box-shadow: none;
-  cursor: pointer;
+  cursor: default;
+  text-align: center;
+}
+
+.person-photo-link {
+  display: block;
+  width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+.person-photo-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
 
 .person-ph {
@@ -1798,27 +1829,34 @@
   display: grid;
   place-items: center;
   background: var(--bg-3);
-  border-radius: var(--r);
+  border: 1px solid var(--line-2);
+  border-radius: 0;
   user-select: none;
   -webkit-user-select: none;
-  transition:
-    transform 0.3s var(--ease),
-    filter 0.3s var(--ease);
 }
 
+.person-ph::before,
 .person-ph::after {
   content: "";
   position: absolute;
   top: 0;
   right: 0;
-  width: 5px;
-  height: 5px;
-  background: var(--accent);
-  border-radius: 50%;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
   pointer-events: none;
-  opacity: 0;
-  transition:
-    opacity 0.3s var(--ease);
+}
+
+.person-ph::before {
+  z-index: 2;
+  width: 25px;
+  height: 25px;
+  background: var(--line-2);
+}
+
+.person-ph::after {
+  z-index: 3;
+  width: 21px;
+  height: 21px;
+  background: var(--bg-2);
 }
 
 .person-ph img {
@@ -1830,19 +1868,30 @@
   user-select: none;
   -webkit-user-drag: none;
   -webkit-user-select: none;
-  transition:
-    transform 0.4s var(--ease);
+  filter: grayscale(1);
+  transition: filter 0.35s var(--ease);
 }
 
 .person:hover .person-ph img,
 .person:active .person-ph img,
-.person:focus-within .person-ph img {
-  transform: scale(1.04);
+.person:focus-within .person-ph img,
+.person-photo-link:hover .person-ph img,
+.person-photo-link:active .person-ph img,
+.person-photo-link:focus-visible .person-ph img {
+  filter: grayscale(0);
 }
 
-.person:hover .person-ph::after,
-.person:active .person-ph::after {
-  opacity: 0.9;
+.person-watermark {
+  position: absolute;
+  z-index: 4;
+  right: 5px;
+  bottom: 5px;
+  padding: 3px 5px;
+  background: rgb(0 0 0 / 48%);
+  color: #fff;
+  font: 600 0.48rem/1.2 var(--font-mono);
+  letter-spacing: 0.08em;
+  pointer-events: none;
 }
 
 .person-ph b {
@@ -1852,6 +1901,7 @@
 
 .person-info {
   display: grid;
+  justify-items: center;
   align-content: start;
   gap: 4px;
   min-width: 0;
@@ -1879,49 +1929,25 @@
   letter-spacing: 0.01em;
 }
 
-.person .person-club {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  width: fit-content;
-  max-width: 100%;
-  margin-top: 2px;
-  padding: 4px 8px;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: 0 2px 7px color-mix(in srgb, var(--accent) 18%, transparent);
-  font: 700 0.62rem/1.25 var(--font-sans);
-  overflow-wrap: anywhere;
-}
-.person .person-club::before {
-  content: "";
-  width: 4px;
-  height: 4px;
-  flex: none;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.75;
-}
-
 /* ---------- responsive ---------- */
 @media (max-width: 1200px) {
-  .people {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+  .person {
+    flex-basis: calc(12.5% - 12.25px);
   }
 }
 
 @media (max-width: 900px) {
-  .people {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+  .person {
+    flex-basis: calc(16.6667% - 11.6667px);
   }
 }
 
 @media (max-width: 680px) {
   .people {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 18px 10px;
+  }
+  .person {
+    flex-basis: calc(33.3333% - 6.6667px);
   }
   .person-info {
     padding: 7px 1px 0;
@@ -1929,8 +1955,7 @@
   .person h3 {
     font-size: 0.72rem;
   }
-  .person .role,
-  .person .person-club {
+  .person .role {
     font-size: 0.6rem;
   }
 }
@@ -1938,6 +1963,7 @@
 /* ---------- group header ---------- */
 .grp-h {
   display: flex;
+  justify-content: center;
   align-items: center;
   margin: 48px 0 20px;
 }

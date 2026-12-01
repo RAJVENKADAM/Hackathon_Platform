@@ -66,6 +66,7 @@ describe("public executive rows", () => {
           order: 1,
           clubId: "club-tt",
           designationId: "designation-1",
+          linkedinUrl: "https://www.linkedin.com/in/tech-member",
         },
         {
           id: "ieee-1",
@@ -130,6 +131,7 @@ describe("public executive rows", () => {
     expect(data.rows[1].members[0]).toMatchObject({
       name: "Tech member",
       club: "TechTastic Club",
+      linkedinUrl: "https://www.linkedin.com/in/tech-member",
     });
     expect(data.rows[2].members[0]).toMatchObject({
       name: "IEEE member",

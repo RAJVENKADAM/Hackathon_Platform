@@ -3,7 +3,7 @@
    ========================================================= */
 .gates { border-top: 2px solid var(--ink); }
 .gate { display: grid; grid-template-columns: 90px 1.2fr 1.4fr auto; gap: 28px; align-items: center; padding: 36px 0; border-bottom: 1px solid var(--line); position: relative; isolation: isolate; }
-.gate::before { content: ''; position: absolute; z-index: -1; inset-block: 0; left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter)); background: linear-gradient(90deg, var(--accent-soft), transparent 82%); opacity: 0; transition: opacity .25s; pointer-events: none; }
+.gate::before { content: ''; position: absolute; z-index: -1; inset-block: 0; left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter)); background: radial-gradient(ellipse at center, var(--accent-soft) 0%, transparent 72%); opacity: 0; transition: opacity .25s; pointer-events: none; }
 .gate:hover::before, .gate:focus-within::before { opacity: 1; }
 .gate-n { font: 800 3.4rem/1 var(--font-display); letter-spacing: -.05em; color: var(--line-2); transition: color .25s; } .gate:hover .gate-n { color: var(--accent); }
 .gate h2 { font-size: clamp(1.6rem, 3vw, 2.4rem); } .gate-sub { color: var(--muted); font-size: .92rem; margin-top: 6px; }

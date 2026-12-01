@@ -13,6 +13,7 @@
   'use strict';
   const KEY = 'hx.mock.v1', DAY = 864e5, HOUR = 36e5, IST = 5.5 * HOUR;
   const uid = (p) => (p || 'id') + '_' + Math.random().toString(36).slice(2, 10);
+  const LINKEDIN_PROFILE_RE = /^https:\/\/(?:www\.)?linkedin\.com\/in\/[A-Za-z0-9_%.-]+\/?$/i;
   const pad = (n) => String(n).padStart(2, '0');
   function istIso(offsetDays, hour) {
     const d = new Date(Date.now() + offsetDays * DAY + IST);
@@ -280,9 +281,10 @@
     if (b.photo && b.photo.type && !/^image\//.test(b.photo.type)) fl.photo = 'Photograph must be an image';
     if (!db.clubs.some((x) => x.id === b.clubId)) fl.clubId = 'Select a valid club';
     if (!db.designations.some((x) => x.id === b.designationId)) fl.designationId = 'Select a valid designation';
+    if (b.linkedinUrl && !LINKEDIN_PROFILE_RE.test(String(b.linkedinUrl).trim())) fl.linkedinUrl = 'Enter a valid LinkedIn profile URL.';
     fail(fl); useToken(b.verificationToken, b.email, 'register');
     if (db.executives.some((x) => x.email === b.email.toLowerCase() && x.status !== 'rejected')) throw E(409, 'An application already exists for this email.');
-    const x = { id: uid('ex'), name: b.name.trim().toUpperCase(), email: b.email.toLowerCase(), photo: b.photo.thumb || null, clubId: b.clubId, designationId: b.designationId, year: b.year, section: b.section, status: 'pending', visible: true, order: db.executives.length + 1, isMentor: false, createdAt: now() };
+    const x = { id: uid('ex'), name: b.name.trim().toUpperCase(), email: b.email.toLowerCase(), photo: b.photo.thumb || null, linkedinUrl: String(b.linkedinUrl || '').trim().replace(/\/$/, ''), clubId: b.clubId, designationId: b.designationId, year: b.year, section: b.section, status: 'pending', visible: true, order: db.executives.length + 1, isMentor: false, createdAt: now() };
     db.executives.push(x); save(); return { status: 'pending', name: x.name };
   });
 
@@ -449,6 +451,11 @@
     needAdmin(c); const x = db.executives.find((e) => e.id === c.params.id); if (!x) throw E(404, 'Not found');
     const b = c.body; if (b.name) b.name = b.name.toUpperCase();
     if (b.status === 'approved' && !x.rowId) throw E(409, 'Assign this executive a public display row and place before approving.');
+    if ('linkedinUrl' in b) {
+      const linkedinUrl = String(b.linkedinUrl || '').trim();
+      if (linkedinUrl && !LINKEDIN_PROFILE_RE.test(linkedinUrl)) throw E(422, 'Enter a valid LinkedIn profile URL.');
+      b.linkedinUrl = linkedinUrl.replace(/\/$/, '');
+    }
     Object.assign(x, b); if (b.status) audit(c, 'executive.' + b.status, x.id, x.name); save(); return x;
   });
   R('DELETE', '/admin/executives/:id', (c) => {

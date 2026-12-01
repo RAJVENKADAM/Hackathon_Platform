@@ -241,6 +241,7 @@ const executiveSchema = new mongoose.Schema(
     year: String,
     section: String,
     photo: String,
+    linkedinUrl: { type: String, default: "" },
     status: {
       type: String,
       enum: ["pending", "approved", "rejected"],
@@ -357,6 +358,26 @@ function validateEmail(email) {
     throw fail(422, "Enter a valid email address.", {
       email: "Enter a valid email address.",
     });
+}
+function normalizeLinkedinUrl(value) {
+  const input = String(value || "").trim();
+  if (!input) return "";
+  let url;
+  try {
+    url = new URL(input);
+  } catch {
+    url = null;
+  }
+  if (
+    !url ||
+    url.protocol !== "https:" ||
+    !["linkedin.com", "www.linkedin.com"].includes(url.hostname.toLowerCase()) ||
+    !/^\/in\/[A-Za-z0-9_%.-]+\/?$/i.test(url.pathname)
+  )
+    throw fail(422, "Enter a valid LinkedIn profile URL.", {
+      linkedinUrl: "Use a LinkedIn profile URL such as https://www.linkedin.com/in/your-name.",
+    });
+  return "https://www.linkedin.com" + url.pathname.replace(/\/$/, "");
 }
 function reviewFormData(body, current) {
   const title = String(body.title || "").trim();
@@ -1013,6 +1034,7 @@ api.get(
         id: item.id,
         name: item.name,
         photo: item.photo,
+        linkedinUrl: item.linkedinUrl || "",
         club: clubNames.get(item.clubId) || "",
         designation: designation.name || "Executive",
         rowId: item.rowId,
@@ -1465,6 +1487,7 @@ api.post(
         year: body.year,
         section: body.section,
         photo,
+        linkedinUrl: normalizeLinkedinUrl(body.linkedinUrl),
         status: "pending",
       });
       res
@@ -2062,6 +2085,8 @@ api.put(
     ["status", "visible", "isMentor", "order"].forEach((key) => {
       if (req.body[key] !== undefined) update[key] = req.body[key];
     });
+    if (req.body.linkedinUrl !== undefined)
+      update.linkedinUrl = normalizeLinkedinUrl(req.body.linkedinUrl);
     const executive = await Executive.findOneAndUpdate(
       { id: req.params.id },
       { $set: update },

@@ -85,11 +85,46 @@ describe("session and executive registration", () => {
     vi.spyOn(models.Designation, "findById").mockReturnValue(
       query({ _id: "designation-1" }),
     );
-    vi.spyOn(models.Executive, "create").mockImplementation(async (data) => ({
-      ...data,
-      status: "pending",
-    }));
+    const createExecutive = vi
+      .spyOn(models.Executive, "create")
+      .mockImplementation(async (data) => ({
+        ...data,
+        status: "pending",
+      }));
     const createAccount = vi.spyOn(models.Account, "create");
+
+    const response = await request("POST", "/register/executive", {
+      name: "Alex Example",
+      email: "alex@example.com",
+      clubId: "club-1",
+      designationId: "designation-1",
+      year: "III",
+      section: "A",
+      linkedinUrl: "https://www.linkedin.com/in/alex-example/",
+      photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
+    });
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({
+      status: "pending",
+      name: "ALEX EXAMPLE",
+    });
+    expect(createExecutive).toHaveBeenCalledWith(
+      expect.objectContaining({
+        linkedinUrl: "https://www.linkedin.com/in/alex-example",
+      }),
+    );
+    expect(createAccount).not.toHaveBeenCalled();
+  });
+
+  it("allows an executive application to omit the LinkedIn URL", async () => {
+    vi.spyOn(models.Club, "findById").mockReturnValue(query({ _id: "club-1" }));
+    vi.spyOn(models.Designation, "findById").mockReturnValue(
+      query({ _id: "designation-1" }),
+    );
+    const createExecutive = vi
+      .spyOn(models.Executive, "create")
+      .mockImplementation(async (data) => data);
 
     const response = await request("POST", "/register/executive", {
       name: "Alex Example",
@@ -102,10 +137,63 @@ describe("session and executive registration", () => {
     });
 
     expect(response.status).toBe(201);
-    expect(await response.json()).toMatchObject({
-      status: "pending",
-      name: "ALEX EXAMPLE",
+    expect(createExecutive).toHaveBeenCalledWith(
+      expect.objectContaining({ linkedinUrl: "" }),
+    );
+  });
+
+  it("rejects LinkedIn URLs that point outside LinkedIn", async () => {
+    vi.spyOn(models.Club, "findById").mockReturnValue(query({ _id: "club-1" }));
+    vi.spyOn(models.Designation, "findById").mockReturnValue(
+      query({ _id: "designation-1" }),
+    );
+    const createExecutive = vi.spyOn(models.Executive, "create");
+
+    const response = await request("POST", "/register/executive", {
+      name: "Alex Example",
+      email: "alex@example.com",
+      clubId: "club-1",
+      designationId: "designation-1",
+      year: "III",
+      section: "A",
+      linkedinUrl: "https://example.com/alex",
+      photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
     });
-    expect(createAccount).not.toHaveBeenCalled();
+    const body = await response.json();
+
+    expect(response.status).toBe(422);
+    expect(body.fields.linkedinUrl).toContain("LinkedIn profile URL");
+    expect(createExecutive).not.toHaveBeenCalled();
+  });
+
+  it("saves LinkedIn URLs edited by an admin", async () => {
+    vi.spyOn(models.Session, "findOne").mockReturnValue(
+      query({ email: "admin@example.com", role: "admin" }),
+    );
+    vi.spyOn(models.Executive, "findOne").mockReturnValue(
+      query({ id: "exec-1", rowId: "row-1" }),
+    );
+    const updateExecutive = vi
+      .spyOn(models.Executive, "findOneAndUpdate")
+      .mockReturnValue(
+        query({
+          id: "exec-1",
+          linkedinUrl: "https://www.linkedin.com/in/alex-example",
+        }),
+      );
+
+    const response = await request(
+      "PUT",
+      "/admin/executives/exec-1",
+      { linkedinUrl: "https://linkedin.com/in/alex-example/" },
+      "kquest_admin=valid-session",
+    );
+
+    expect(response.status).toBe(200);
+    expect(updateExecutive).toHaveBeenCalledWith(
+      { id: "exec-1" },
+      { $set: { linkedinUrl: "https://www.linkedin.com/in/alex-example" } },
+      { new: true },
+    );
   });
 });

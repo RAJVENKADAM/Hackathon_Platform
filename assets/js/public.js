@@ -988,9 +988,8 @@
     const rows = (t.rows || []).filter(
       (row) => Array.isArray(row.members) && row.members.length,
     );
-    const card = (p) =>
-      html`<article class="person reveal">
-        <div class="person-ph">
+    const portrait = (p) =>
+      html`<div class="person-ph">
           ${p.photo
             ? html`<img
                 src="${p.photo}"
@@ -999,11 +998,23 @@
                 draggable="false"
               />`
             : html`<b>${p.name.charAt(0)}</b>`}
-        </div>
+          <span class="person-watermark" aria-hidden="true">KQUEST · OFFICIAL</span>
+        </div>`;
+    const card = (p) =>
+      html`<article class="person reveal">
+        ${p.linkedinUrl
+          ? html`<a
+              class="person-photo-link"
+              href="${p.linkedinUrl}"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open ${p.name}'s LinkedIn profile in a new tab"
+              >${portrait(p)}</a
+            >`
+          : portrait(p)}
         <div class="person-info">
           <h3>${p.name}</h3>
           <span class="role">${p.designation || "Executive"}</span>
-          ${p.club ? html`<small class="person-club">${p.club}</small>` : ""}
         </div>
       </article>`;
     const draw = () => {
@@ -1040,7 +1051,7 @@
           "The people running it",
           "Faculty organisers and approved executive members.",
         )}
-        <section class="section" style="padding-top:40px">
+        <section class="section team-section" style="padding-top:40px">
           <div class="container">
             <div id="tbody"></div>
           </div>
