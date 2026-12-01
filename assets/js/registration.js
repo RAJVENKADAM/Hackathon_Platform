@@ -13,7 +13,7 @@
     function draw() {
       const s = steps[i], last = i === steps.length - 1;
       HX.mount(el, html`<section class="section" style="padding-top:clamp(32px,5vw,64px)"><div class="container wiz"><aside class="wiz-rail"><div><a class="wiz-back" href="${HX.url('register/index.html')}">${icon('arrow-left', { size: 13 })} All entry paths</a><span class="eyebrow">KQuest ${HX.brand.year()}</span><h1 style="margin-top:12px">${cfg.title}</h1></div>
-        <div class="wiz-mob"><span>Step ${i + 1} of ${steps.length}</span><span>${s.title}</span></div><div class="wiz-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((i / (steps.length - 1)) * 100)}"><i style="width:${Math.max(6, (i / (steps.length - 1)) * 100)}%"></i></div>
+        <div class="wiz-mob"><span>Step ${i + 1} of ${steps.length}</span><span>${s.title}</span></div>
         <ol class="wiz-steps">${steps.map((x, k) => html`<li class="${k === i ? 'on' : k < i ? 'done' : ''}" ${k === i ? raw('aria-current="step"') : ''}>${x.title}</li>`)}</ol>
         ${cfg.needs ? html`<div class="wiz-need"><h4>Keep ready</h4><ul>${cfg.needs.map((n) => html`<li>${n}</li>`)}</ul></div>` : ''}</aside>
         <div class="wiz-main panel"><header class="wiz-head"><span class="eyebrow">Step ${i + 1} of ${steps.length}</span><h2>${s.title}</h2>${s.desc ? html`<p>${s.desc}</p>` : ''}</header>

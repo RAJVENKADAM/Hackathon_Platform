@@ -12,13 +12,12 @@
 @media (max-width: 900px) { .gate { grid-template-columns: 56px 1fr; gap: 12px 18px; } .gate-n { font-size: 2.2rem; } .gate ul, .gate > .btn, .gate > div:last-child { grid-column: 1 / -1; } }
 
 .wiz { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: clamp(24px, 5vw, 64px); align-items: start; }
-.wiz-rail { position: sticky; top: calc(var(--nav-h) + 24px); display: grid; gap: 28px; }
+.wiz-rail { position: sticky; top: calc(var(--nav-h) + 24px); display: grid; gap: 22px; min-width: 0; }
 .wiz-rail h1 { font-size: clamp(1.6rem, 2.6vw, 2.2rem); } .wiz-back { font: 500 .78rem var(--font-mono); color: var(--muted); display: inline-flex; gap: 6px; align-items: center; margin-bottom: 14px; } .wiz-back:hover { color: var(--accent); }
 .wiz-steps { counter-reset: w; display: grid; gap: 0; border-left: 2px solid var(--line); margin-left: 13px; } .wiz-steps li { counter-increment: w; position: relative; padding: 10px 0 10px 28px; font-size: .9rem; font-weight: 600; color: var(--muted); }
 .wiz-steps li::before { content: counter(w); position: absolute; left: -15px; top: 7px; width: 28px; height: 28px; display: grid; place-items: center; background: var(--bg); border: 2px solid var(--line-2); font: 600 .75rem var(--font-mono); border-radius: 50%; transition: .25s; }
 .wiz-steps li.on { color: var(--ink); } .wiz-steps li.on::before { border-color: var(--accent); background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 5px var(--accent-soft); }
 .wiz-steps li.done { color: var(--ink-2); } .wiz-steps li.done::before { content: '✓'; background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.wiz-prog { height: 4px; background: var(--line); border-radius: 4px; overflow: hidden; } .wiz-prog i { display: block; height: 100%; background: var(--accent); transition: width .4s var(--ease); }
 .wiz-need { padding: 16px; border: 1px dashed var(--line-2); border-radius: var(--r); font-size: .85rem; color: var(--ink-2); } .wiz-need h4 { margin-bottom: 8px; } .wiz-need li { display: flex; gap: 8px; padding: 3px 0; } .wiz-need li::before { content: '→'; color: var(--accent); }
 .wiz-main { overflow: hidden; } .wiz-head { padding: 28px clamp(20px, 4vw, 36px) 0; display: grid; gap: 10px; } .wiz-head h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); } .wiz-head p { color: var(--ink-2); max-width: 60ch; }
 .wiz-body { padding: 26px clamp(20px, 4vw, 36px) 32px; animation: stepIn .35s var(--ease); } @keyframes stepIn { from { opacity: 0; transform: translateX(18px); } }
@@ -36,8 +35,7 @@
 .member-row { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg-2); } .member-row h3 { grid-column: 1 / -1; font: 600 .78rem var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); } .member-row .field > label { font-size: .82rem; }
 @media (min-width: 901px) {
   .wiz { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .wiz-rail { position: static; grid-template-columns: minmax(0, 1fr) minmax(240px, 1fr); gap: 18px 32px; align-items: center; }
-  .wiz-prog { grid-column: 2; grid-row: 1; }
+  .wiz-rail { position: static; grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .wiz-steps { grid-column: 1 / -1; display: flex; border-left: 0; margin: 0; }
   .wiz-steps li { flex: 1; min-width: 0; padding: 14px 8px 0; border-top: 2px solid var(--line); text-align: center; }
   .wiz-steps li::before { left: 50%; top: -15px; transform: translateX(-50%); }
