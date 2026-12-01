@@ -1772,6 +1772,7 @@
 
 /* ---------- people ---------- */
 .team-section {
+  position: relative;
   isolation: isolate;
   background-color: var(--bg-2);
   background-image:
@@ -1780,17 +1781,33 @@
       color-mix(in srgb, var(--line-2) 24%, transparent) 1px,
       transparent 1px
     ),
-    radial-gradient(
-      ellipse at 78% 14%,
-      color-mix(in srgb, var(--accent) 14%, transparent),
-      transparent 54%
-    ),
     linear-gradient(
       to bottom,
       color-mix(in srgb, var(--line-2) 24%, transparent) 1px,
       transparent 1px
     );
-  background-size: 28px 28px, 100% 100%, 28px 28px;
+  background-size: 28px 28px;
+}
+
+.team-section::before {
+  position: absolute;
+  z-index: 0;
+  top: var(--glow-y, 14%);
+  left: var(--glow-x, 78%);
+  width: clamp(280px, 42vw, 600px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--accent) 18%, transparent),
+    transparent 70%
+  );
+  content: "";
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  transition:
+    top 0.18s ease-out,
+    left 0.18s ease-out;
 }
 
 .team-section > .container {
@@ -1807,7 +1824,7 @@
 }
 
 .person {
-  flex: 0 0 calc(10% - 12.6px);
+  flex: 0 0 calc(11.1111% - 12.4444px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1831,6 +1848,13 @@
   outline-offset: 4px;
 }
 
+.person:hover,
+.person:active,
+.person:focus-within {
+  position: relative;
+  z-index: 2;
+}
+
 .person-ph {
   position: relative;
   width: 100%;
@@ -1851,6 +1875,14 @@
   );
   user-select: none;
   -webkit-user-select: none;
+  transform-origin: center;
+  transition: transform 0.3s var(--ease);
+}
+
+.person:hover .person-ph,
+.person:active .person-ph,
+.person:focus-within .person-ph {
+  transform: scale(1.05);
 }
 
 .person-ph img {
@@ -1863,9 +1895,7 @@
   -webkit-user-drag: none;
   -webkit-user-select: none;
   filter: grayscale(1);
-  transition:
-    filter 0.35s var(--ease),
-    transform 0.35s var(--ease);
+  transition: filter 0.35s var(--ease);
 }
 
 .person:hover .person-ph img,
@@ -1875,7 +1905,6 @@
 .person-photo-link:active .person-ph img,
 .person-photo-link:focus-visible .person-ph img {
   filter: grayscale(0);
-  transform: scale(1.04);
 }
 
 .person-ph b {
@@ -1956,10 +1985,21 @@
 
 /* ---------- group header ---------- */
 .grp-h {
-  display: flex;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  margin: 48px 0 20px;
+  gap: clamp(12px, 3vw, 42px);
+  margin: 48px calc(-1 * var(--gutter)) 20px;
+}
+.grp-h::before,
+.grp-h::after {
+  height: 1px;
+  background: var(--accent-line);
+  content: "";
+}
+.grp-h.line-left::after,
+.grp-h.line-right::before {
+  visibility: hidden;
 }
 .grp-h:first-child {
   margin-top: 0;

@@ -1021,8 +1021,8 @@
         $("#tbody", el),
         html`${rows.length
           ? rows.map(
-              (row) =>
-                html`<div class="grp-h">
+              (row, index) =>
+                html`<div class="grp-h ${index % 2 === 0 ? "line-left" : "line-right"}">
                     <h2>${row.name}</h2>
                   </div>
                   <div class="people">
@@ -1056,6 +1056,25 @@
           </div>
         </section>`,
     );
+    const teamSection = $(".team-section", el);
+    teamSection.addEventListener("pointermove", (event) => {
+      if (event.pointerType !== "mouse") return;
+      const bounds = teamSection.getBoundingClientRect();
+      const x = Math.max(
+        0,
+        Math.min(100, ((event.clientX - bounds.left) / bounds.width) * 100),
+      );
+      const y = Math.max(
+        0,
+        Math.min(100, ((event.clientY - bounds.top) / bounds.height) * 100),
+      );
+      teamSection.style.setProperty("--glow-x", x + "%");
+      teamSection.style.setProperty("--glow-y", y + "%");
+    });
+    teamSection.addEventListener("pointerleave", () => {
+      teamSection.style.removeProperty("--glow-x");
+      teamSection.style.removeProperty("--glow-y");
+    });
     el.addEventListener("contextmenu", (event) => {
       if (event.target.closest(".person-ph")) event.preventDefault();
     });
