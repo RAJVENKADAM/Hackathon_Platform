@@ -1780,12 +1780,17 @@
       color-mix(in srgb, var(--line-2) 24%, transparent) 1px,
       transparent 1px
     ),
+    radial-gradient(
+      ellipse at 78% 14%,
+      color-mix(in srgb, var(--accent) 14%, transparent),
+      transparent 54%
+    ),
     linear-gradient(
       to bottom,
       color-mix(in srgb, var(--line-2) 24%, transparent) 1px,
       transparent 1px
     );
-  background-size: 48px 48px;
+  background-size: 28px 28px, 100% 100%, 28px 28px;
 }
 
 .team-section > .container {
@@ -1858,7 +1863,9 @@
   -webkit-user-drag: none;
   -webkit-user-select: none;
   filter: grayscale(1);
-  transition: filter 0.35s var(--ease);
+  transition:
+    filter 0.35s var(--ease),
+    transform 0.35s var(--ease);
 }
 
 .person:hover .person-ph img,
@@ -1868,6 +1875,7 @@
 .person-photo-link:active .person-ph img,
 .person-photo-link:focus-visible .person-ph img {
   filter: grayscale(0);
+  transform: scale(1.04);
 }
 
 .person-ph b {
@@ -1885,17 +1893,27 @@
 }
 
 .person h3 {
+  display: inline-block;
   margin: 0;
+  padding: 4px 8px;
+  border: 1px solid transparent;
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--ink);
   text-transform: none;
   overflow-wrap: anywhere;
-  transition: color 0.2s var(--ease);
+  transition:
+    background-color 0.2s var(--ease),
+    border-color 0.2s var(--ease),
+    color 0.2s var(--ease);
 }
 
-.person:hover h3 {
-  color: var(--accent);
+.person:hover h3,
+.person:active h3,
+.person:focus-within h3 {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
 }
 
 .person .role {
