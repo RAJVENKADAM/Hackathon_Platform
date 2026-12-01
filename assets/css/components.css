@@ -1113,6 +1113,72 @@ select.input {
   overflow-y: auto;
   flex: 1;
 }
+.photo-cropper {
+  display: grid;
+  gap: 14px;
+}
+.photo-cropper > p:first-child {
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+.photo-crop-stage {
+  width: min(360px, 100%);
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: var(--bg-3);
+}
+.photo-crop-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  touch-action: none;
+  cursor: grab;
+}
+.photo-crop-canvas.is-dragging {
+  cursor: grabbing;
+}
+.photo-crop-zoom {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.photo-crop-zoom input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.photo-crop-saved {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--bg-2);
+}
+.photo-crop-saved[hidden] {
+  display: none;
+}
+.photo-crop-saved img {
+  width: 72px;
+  height: 72px;
+  flex: none;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  object-fit: cover;
+}
+.photo-crop-saved > div {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  font-size: 0.84rem;
+}
 .modal-f {
   display: flex;
   justify-content: flex-end;

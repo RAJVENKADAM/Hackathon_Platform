@@ -406,19 +406,26 @@
     const m = $(".modal", wrap);
     m.focus();
     let done = false;
+    const isTopModal = () => {
+      const modals = document.querySelectorAll(".modal-wrap");
+      return modals[modals.length - 1] === wrap;
+    };
     const close = (val) => {
       if (done) return;
       done = true;
       wrap.classList.remove("in");
-      document.body.classList.remove("no-scroll");
       document.removeEventListener("keydown", key);
-      setTimeout(() => wrap.remove(), 220);
+      setTimeout(() => {
+        wrap.remove();
+        if (!document.querySelector(".modal-wrap"))
+          document.body.classList.remove("no-scroll");
+      }, 220);
       if (prev && prev.focus) prev.focus();
       if (o.onClose) o.onClose(val);
     };
     const key = (e) => {
-      if (e.key === "Escape") close(null);
-      if (e.key === "Tab") {
+      if (e.key === "Escape" && isTopModal()) close(null);
+      if (e.key === "Tab" && isTopModal()) {
         const f = $$(
           'a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])',
           m,
@@ -437,7 +444,7 @@
     };
     document.addEventListener("keydown", key);
     wrap.addEventListener("click", (e) => {
-      if (e.target.closest("[data-close]")) close(null);
+      if (isTopModal() && e.target.closest("[data-close]")) close(null);
     });
     return { el: wrap, body, footer: $(".modal-f", wrap), close };
   };
@@ -817,6 +824,150 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
         if (i) i.setAttribute("aria-invalid", errs[k] ? "true" : "false");
       });
     },
+  };
+
+  HX.cropSquarePhoto = async function (file) {
+    if (!file) throw new Error("Choose an image file to crop.");
+    const fileError = HX.fields.fileError(file);
+    if (fileError) throw new Error(fileError);
+    if (!file.type.startsWith("image/"))
+      throw new Error("Choose an image file to crop.");
+
+    const image = new Image();
+    const sourceUrl = URL.createObjectURL(file);
+    try {
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = () =>
+          reject(new Error("Could not read the selected photograph."));
+        image.src = sourceUrl;
+      });
+    } finally {
+      URL.revokeObjectURL(sourceUrl);
+    }
+
+    const sourceWidth = image.naturalWidth;
+    const sourceHeight = image.naturalHeight;
+    if (!sourceWidth || !sourceHeight)
+      throw new Error("The selected photograph has no usable image data.");
+
+    return new Promise((resolve) => {
+      const modal = HX.modal({
+        title: "Preview and crop profile photo",
+        size: "sm",
+        body: html`<div class="photo-cropper">
+          <p>Drag the photo to position it inside the square.</p>
+          <div class="photo-crop-stage">
+            <canvas
+              class="photo-crop-canvas"
+              width="360"
+              height="360"
+              aria-label="Square crop preview"
+            ></canvas>
+          </div>
+          <label class="photo-crop-zoom">
+            <span>Zoom</span>
+            <input
+              class="input"
+              type="range"
+              min="1"
+              max="3"
+              step="0.01"
+              value="1"
+              aria-label="Zoom photo"
+            />
+          </label>
+          <p class="field-hint">Square profile photo · 1:1 ratio</p>
+        </div>`,
+        footer: html`<button class="btn btn-ghost" data-crop-cancel>
+            Cancel
+          </button>
+          <button class="btn btn-primary" data-crop-confirm>
+            Use this crop
+          </button>`,
+        onClose: resolve,
+      });
+      const canvas = $(".photo-crop-canvas", modal.el);
+      const context = canvas.getContext("2d");
+      if (!context) {
+        HX.toast("This browser could not prepare the photo crop.", "err");
+        modal.close(null);
+        return;
+      }
+
+      const shortSide = Math.min(sourceWidth, sourceHeight);
+      let cropSize = shortSide;
+      let cropX = (sourceWidth - cropSize) / 2;
+      let cropY = (sourceHeight - cropSize) / 2;
+      let drag = null;
+      const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+      const draw = () => {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(
+          image,
+          cropX,
+          cropY,
+          cropSize,
+          cropSize,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+      };
+      const zoom = $(".photo-crop-zoom input", modal.el);
+      zoom.addEventListener("input", () => {
+        const centerX = cropX + cropSize / 2;
+        const centerY = cropY + cropSize / 2;
+        cropSize = shortSide / Number(zoom.value);
+        cropX = clamp(centerX - cropSize / 2, 0, sourceWidth - cropSize);
+        cropY = clamp(centerY - cropSize / 2, 0, sourceHeight - cropSize);
+        draw();
+      });
+      canvas.addEventListener("pointerdown", (event) => {
+        drag = {
+          clientX: event.clientX,
+          clientY: event.clientY,
+          cropX,
+          cropY,
+        };
+        canvas.setPointerCapture(event.pointerId);
+        canvas.classList.add("is-dragging");
+      });
+      canvas.addEventListener("pointermove", (event) => {
+        if (!drag) return;
+        const scale =
+          cropSize / Math.max(1, canvas.getBoundingClientRect().width);
+        cropX = clamp(
+          drag.cropX - (event.clientX - drag.clientX) * scale,
+          0,
+          sourceWidth - cropSize,
+        );
+        cropY = clamp(
+          drag.cropY - (event.clientY - drag.clientY) * scale,
+          0,
+          sourceHeight - cropSize,
+        );
+        draw();
+      });
+      const endDrag = () => {
+        drag = null;
+        canvas.classList.remove("is-dragging");
+      };
+      canvas.addEventListener("pointerup", endDrag);
+      canvas.addEventListener("pointercancel", endDrag);
+      $("[data-crop-cancel]", modal.el).addEventListener("click", () =>
+        modal.close(null),
+      );
+      $("[data-crop-confirm]", modal.el).addEventListener("click", () => {
+        try {
+          modal.close(canvas.toDataURL("image/jpeg", 0.88));
+        } catch (error) {
+          HX.toast("Could not create the cropped photograph.", "err");
+        }
+      });
+      draw();
+    });
   };
 
   /* ------------------------------ boot splash ------------------------------ */

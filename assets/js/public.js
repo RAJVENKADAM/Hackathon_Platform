@@ -992,13 +992,18 @@
       html`<article class="person reveal">
         <div class="person-ph">
           ${p.photo
-            ? html`<img src="${p.photo}" alt="${p.name}" loading="lazy" />`
+            ? html`<img
+                src="${p.photo}"
+                alt="${p.name}"
+                loading="lazy"
+                draggable="false"
+              />`
             : html`<b>${p.name.charAt(0)}</b>`}
         </div>
         <div class="person-info">
           <h3>${p.name}</h3>
           <span class="role">${p.designation || "Executive"}</span>
-          ${p.club ? html`<small>${p.club}</small>` : ""}
+          ${p.club ? html`<small class="person-club">${p.club}</small>` : ""}
         </div>
       </article>`;
     const draw = () => {
@@ -1009,7 +1014,6 @@
               (row) =>
                 html`<div class="grp-h">
                     <h2>${row.name}</h2>
-                    <span>${row.members.length}</span>
                   </div>
                   <div class="people">
                     ${row.members
@@ -1042,6 +1046,12 @@
           </div>
         </section>`,
     );
+    el.addEventListener("contextmenu", (event) => {
+      if (event.target.closest(".person-ph")) event.preventDefault();
+    });
+    el.addEventListener("dragstart", (event) => {
+      if (event.target.closest(".person-ph")) event.preventDefault();
+    });
     draw();
   };
 

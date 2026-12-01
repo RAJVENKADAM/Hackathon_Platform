@@ -147,15 +147,67 @@
     HX.setTitle('Executive registration'); const o = await HX.api.get('/public/options'); const st = {};
     if (!o.clubs.length || !o.designations.length) { HX.mount(el, html`<section class="section"><div class="container closed">${HX.empty({ icon: 'users', title: 'Executive registration is not set up yet', text: 'The admin must create at least one club and one designation first.' })}</div></section>`); return; }
     const steps = [
-      { title: 'Your details', desc: 'Submit your application for administrator review. Executive members do not need a password or sign-in.', fields: () => [{ name: 'name', label: 'Full name', required: true, autocomplete: 'name', hint: 'Will be saved in UPPERCASE.' }, { name: 'email', label: 'Email address', type: 'email', required: true }, { name: 'clubId', label: 'Club', type: 'select', required: true, options: o.clubs.map((c) => ({ value: c.id, label: c.name })) }, { name: 'designationId', label: 'Designation', type: 'select', required: true, options: o.designations.map((d) => ({ value: d.id, label: d.name })) }, { name: 'year', label: 'Year', type: 'select', required: true, options: yr() }, { name: 'section', label: 'Section', required: true, maxlength: 6 }, { name: 'photo', label: 'Photograph', type: 'file', required: true, full: true, accept: '.jpg,.jpeg,.png,.webp', fileHint: 'Clear head-and-shoulders photo · JPG, PNG or WebP · max 5 MB' }],
+      { title: 'Your details', desc: 'Submit your application for administrator review. Executive members do not need a password or sign-in.', fields: () => [{ name: 'name', label: 'Full name', required: true, autocomplete: 'name', hint: 'Will be saved in UPPERCASE.' }, { name: 'email', label: 'Email address', type: 'email', required: true }, { name: 'clubId', label: 'Club', type: 'select', required: true, options: o.clubs.map((c) => ({ value: c.id, label: c.name })) }, { name: 'designationId', label: 'Designation', type: 'select', required: true, options: o.designations.map((d) => ({ value: d.id, label: d.name })) }, { name: 'year', label: 'Year', type: 'select', required: true, options: yr() }, { name: 'section', label: 'Section', required: true, maxlength: 6 }, { name: 'photo', label: 'Photograph', type: 'file', required: true, full: true, accept: '.jpg,.jpeg,.png,.webp', fileHint: 'Choose a photo to preview and crop it to a square (1:1).' }],
+        bind: (form, state) => {
+          const field = form.querySelector('[data-field="photo"]');
+          const input = form.elements.photo;
+          const preview = document.createElement('div');
+          preview.className = 'photo-crop-saved';
+          preview.hidden = true;
+          HX.mount(preview, html`<img alt="Square crop preview" /><div>
+            <b>Square crop preview</b>
+            <button type="button" class="btn btn-ghost btn-sm" data-crop-adjust>
+              Adjust crop
+            </button>
+          </div>`);
+          field.append(preview);
+          const showPreview = (photo) => {
+            $('img', preview).src = photo;
+            preview.hidden = false;
+          };
+          if (state.photoCrop && state.photoCropSource === state.photo)
+            showPreview(state.photoCrop);
+          let cropping = false;
+          const crop = async (file) => {
+            if (!file || cropping) return;
+            cropping = true;
+            try {
+              const photo = await HX.cropSquarePhoto(file);
+              if (!photo) return;
+              state.photo = file;
+              state.photoCrop = photo;
+              state.photoCropSource = file;
+              showPreview(photo);
+            } catch (error) {
+              HX.toast(error.message, 'err');
+            } finally {
+              cropping = false;
+            }
+          };
+          input.addEventListener('change', () => {
+            const file = input.files[0];
+            if (!file) return;
+            state.photo = file;
+            state.photoCrop = null;
+            state.photoCropSource = null;
+            preview.hidden = true;
+            crop(file);
+          });
+          preview.addEventListener('click', (event) => {
+            if (event.target.closest('[data-crop-adjust]'))
+              crop(state.photoCropSource || state.photo);
+          });
+        },
         check: async (s) => {
+          if (!s.photoCrop || s.photoCropSource !== s.photo)
+            return 'Crop your photograph to a square before continuing.';
           const current = await HX.api.post('/auth/registration-status', { email: s.email });
           return current.registered ? (current.message || 'An application already exists for this email.') : null;
         } },
       { title: 'Review', confirm: 'I confirm the information is accurate.', desc: 'Your application stays pending until an admin approves it. Only approved executives appear on the public Our Team page.', render: (s) => html`${review([['Application', [['Name', (s.name || '').toUpperCase()], ['Email', s.email], ['Club', (o.clubs.find((c) => c.id === s.clubId) || {}).name], ['Designation', (o.designations.find((d) => d.id === s.designationId) || {}).name], ['Year', s.year], ['Section', s.section], ['Photograph', s.photo && s.photo.name]]]])}` }
     ];
     wizard(el, { title: 'Executive registration', steps, state: st, submitLabel: 'Submit application', needs: ['A clear photograph', 'Your club and designation'],
-      submit: (s) => HX.api.post('/register/executive', { name: s.name, email: s.email, clubId: s.clubId, designationId: s.designationId, year: s.year, section: s.section, photo: s.photo }),
+      submit: (s) => HX.api.post('/register/executive', { name: s.name, email: s.email, clubId: s.clubId, designationId: s.designationId, year: s.year, section: s.section, photo: { dataUrl: s.photoCrop } }),
       success: (host, r) => HX.mount(host, html`<section class="section"><div class="container success"><div class="success-mark">${icon('check', { size: 34, stroke: 2.5 })}</div><div><span class="eyebrow">Application received</span><h1 style="margin-top:14px">Thanks, ${r.name}.</h1></div><div class="row">${HX.status('exec', 'pending')}</div>${nextSteps([['Admin review', 'An admin reviews every application. Approval makes your membership active.'], ['Public profile', 'Approved executives appear on the Our Team page unless hidden by the admin.']])}<div class="row"><a class="btn btn-primary" href="${HX.url('index.html')}">Back to home</a></div></div></section>`) });
   };
 })(window.HX);

@@ -1773,9 +1773,9 @@
 /* ---------- people ---------- */
 .people {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(10, minmax(0, 1fr));
   align-items: start;
-  gap: 28px 22px;
+  gap: 24px 14px;
 }
 
 .person {
@@ -1792,34 +1792,32 @@
 .person-ph {
   position: relative;
   width: 100%;
-  aspect-ratio: 1 / 1; /* 1:1 square image */
+  aspect-ratio: 1 / 1;
   flex: none;
   overflow: hidden;
   display: grid;
   place-items: center;
   background: var(--bg-3);
-  border-radius: var(--r-lg);
-  /* Folder-tab angled cut on top-right corner */
-  clip-path: polygon(0 0, calc(100% - 34px) 0, 100% 34px, 100% 100%, 0 100%);
+  border-radius: var(--r);
+  user-select: none;
+  -webkit-user-select: none;
   transition:
     transform 0.3s var(--ease),
     filter 0.3s var(--ease);
 }
 
-/* Subtle folded-corner accent detail in the top-right */
 .person-ph::after {
   content: "";
   position: absolute;
   top: 0;
   right: 0;
-  width: 34px;
-  height: 34px;
-  background: linear-gradient(225deg, transparent 50%, var(--line) 50%);
-  border-bottom-left-radius: 6px;
+  width: 5px;
+  height: 5px;
+  background: var(--accent);
+  border-radius: 50%;
   pointer-events: none;
-  opacity: 0.65;
+  opacity: 0;
   transition:
-    background 0.3s var(--ease),
     opacity 0.3s var(--ease);
 }
 
@@ -1827,24 +1825,23 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: top center; /* Ensures faces/heads are never cropped */
-  filter: grayscale(100%) contrast(1.05); /* Greyed out by default */
+  object-position: top center;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-user-select: none;
   transition:
-    filter 0.35s var(--ease),
     transform 0.4s var(--ease);
 }
 
-/* Full color & subtle zoom on hover, touch, or keyboard focus */
 .person:hover .person-ph img,
 .person:active .person-ph img,
 .person:focus-within .person-ph img {
-  filter: grayscale(0%) contrast(1);
   transform: scale(1.04);
 }
 
 .person:hover .person-ph::after,
 .person:active .person-ph::after {
-  background: linear-gradient(225deg, transparent 50%, var(--accent) 50%);
   opacity: 0.9;
 }
 
@@ -1853,18 +1850,17 @@
   color: var(--line-2);
 }
 
-/* Clean, unboxed typography below the image */
 .person-info {
   display: grid;
   align-content: start;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
-  padding: 14px 2px 0;
+  padding: 9px 2px 0;
 }
 
 .person h3 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--ink);
   text-transform: none;
@@ -1878,73 +1874,97 @@
 
 .person .role {
   display: block;
-  font: 600 0.8rem var(--font-sans);
+  font: 600 0.68rem/1.3 var(--font-sans);
   color: var(--accent);
   letter-spacing: 0.01em;
 }
 
-.person small {
-  display: block;
-  font: 500 0.76rem var(--font-mono);
-  color: var(--muted);
+.person .person-club {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  max-width: 100%;
   margin-top: 2px;
+  padding: 4px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 2px 7px color-mix(in srgb, var(--accent) 18%, transparent);
+  font: 700 0.62rem/1.25 var(--font-sans);
+  overflow-wrap: anywhere;
+}
+.person .person-club::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.75;
 }
 
 /* ---------- responsive ---------- */
-@media (max-width: 1000px) {
+@media (max-width: 1200px) {
   .people {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .people {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 680px) {
   .people {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px 14px;
-  }
-  .person-ph {
-    clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 0 100%);
-  }
-  .person-ph::after {
-    width: 26px;
-    height: 26px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px 10px;
   }
   .person-info {
-    padding: 10px 2px 0;
+    padding: 7px 1px 0;
   }
   .person h3 {
-    font-size: 0.95rem;
-  }
-  .person .role,
-  .person small {
     font-size: 0.72rem;
   }
-}
-
-@media (max-width: 360px) {
-  .people {
-    grid-template-columns: 1fr;
+  .person .role,
+  .person .person-club {
+    font-size: 0.6rem;
   }
 }
 
 /* ---------- group header ---------- */
 .grp-h {
   display: flex;
-  align-items: baseline;
-  gap: 16px;
-  margin: 56px 0 28px;
-  padding-bottom: 12px;
-  border-bottom: 2px solid var(--ink);
+  align-items: center;
+  margin: 48px 0 20px;
 }
 .grp-h:first-child {
   margin-top: 0;
 }
 .grp-h h2 {
-  font-size: 1.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent-soft), var(--bg));
+  color: var(--accent);
+  font-size: 1.08rem;
+  line-height: 1.2;
 }
-.grp-h span {
-  font: 500 0.78rem var(--font-mono);
-  color: var(--muted);
+.grp-h h2::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
 }
 
 /* ---------- contact / results ---------- */
