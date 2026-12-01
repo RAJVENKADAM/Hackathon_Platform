@@ -1792,22 +1792,14 @@
 .team-section::before {
   position: absolute;
   z-index: 0;
-  top: var(--glow-y, 14%);
-  left: var(--glow-x, 78%);
-  width: clamp(280px, 42vw, 600px);
-  aspect-ratio: 1;
-  border-radius: 50%;
+  inset: 0;
   background: radial-gradient(
-    circle,
+    circle 340px at var(--glow-x, 78%) var(--glow-y, 14%),
     color-mix(in srgb, var(--accent) 18%, transparent),
     transparent 70%
   );
   content: "";
   pointer-events: none;
-  transform: translate(-50%, -50%);
-  transition:
-    top 0.18s ease-out,
-    left 0.18s ease-out;
 }
 
 .team-section > .container {
@@ -1988,7 +1980,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: clamp(12px, 3vw, 42px);
+  gap: 0;
   margin: 48px calc(-1 * var(--gutter)) 20px;
 }
 .grp-h::before,
