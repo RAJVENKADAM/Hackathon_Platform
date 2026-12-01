@@ -4,6 +4,7 @@
   const { html, raw, icon, $, $$ } = HX;
   const P = HX.pages;
   const reg = () => HX.url("register/index.html");
+  const dur = () => 24;
   const FAQS = [
     { q: "Who can participate in the hackathon?", a: "The hackathon is open to eligible students from recognised colleges and institutions. Please refer to the eligibility guidelines for complete details." },
     { q: "Can students from different colleges form a team?", a: "Yes. Students from different colleges may form a team, subject to the team size and eligibility requirements." },
