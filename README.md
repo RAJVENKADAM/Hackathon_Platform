@@ -11,7 +11,7 @@ Copy-Item .env.example .env
 npm start
 # open http://localhost:8321
 ```
-Team and executive applications, password hashes, sessions, content and approvals are stored in the MongoDB database configured by `MONGO_URI`. Passwords are hashed with Node.js `scrypt`; login sessions use HttpOnly, SameSite cookies and persist for 30 days. Admin credentials are read from `.env`; there are no first-login/default credentials. Admin approval generates a Team ID, and only the approved team leader can sign in.
+Team and executive applications, participant accounts, sessions, content and approvals are stored in the MongoDB database configured by `MONGO_URI`. Only team leaders and administrators use passwords; executive applications do not create login accounts. Passwords are hashed with Node.js `scrypt`, and login sessions use HttpOnly, SameSite cookies and persist for 30 days. Admin credentials are read from `.env`; there are no first-login/default credentials. Admin approval generates a Team ID, and only the approved team leader can sign in.
 
 Team leaders create the account and submit the complete roster. Members do not register or sign in separately. Emails and team names are unique, and team registration does not ask for ID/payment screenshots. Registration uses email and password without email ownership verification; use this only where administrators can review applications before granting access.
 

@@ -1772,27 +1772,36 @@
 
 /* ---------- people ---------- */
 .people {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 18px 26px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 20px;
 }
 .person {
   display: flex;
-  flex: 0 1 260px;
-  align-items: center;
-  gap: 11px;
+  flex-direction: column;
   min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-1);
+  transition:
+    transform 0.2s var(--ease),
+    box-shadow 0.2s var(--ease);
+}
+.person:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-2);
 }
 .person-ph {
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
-  background: var(--bg-3);
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  flex: none;
   overflow: hidden;
   display: grid;
   place-items: center;
-  border-radius: 50%;
+  background: var(--bg-3);
 }
 .person-ph img {
   width: 100%;
@@ -1801,30 +1810,63 @@
   transition: transform 0.3s var(--ease);
 }
 .person:hover .person-ph img {
-  transform: scale(1.04);
+  transform: scale(1.035);
 }
 .person-ph b {
-  font: 700 1rem var(--font-display);
+  font: 700 2rem var(--font-display);
   color: var(--line-2);
 }
 .person-info {
+  display: grid;
+  align-content: start;
+  gap: 5px;
   min-width: 0;
+  padding: 14px 16px 16px;
 }
 .person h3 {
-  margin: 0 0 2px;
-  font-size: 0.9rem;
+  margin: 0;
+  font-size: 1rem;
   text-transform: none;
   overflow-wrap: anywhere;
 }
 .person .role {
   display: block;
-  font: 500 0.72rem var(--font-sans);
+  font: 600 0.78rem var(--font-sans);
   color: var(--accent);
 }
 .person small {
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   display: block;
+}
+@media (max-width: 1000px) {
+  .people {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .people {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .person-info {
+    padding: 11px 12px 13px;
+  }
+  .person h3 {
+    font-size: 0.92rem;
+  }
+  .person .role,
+  .person small {
+    font-size: 0.72rem;
+  }
+}
+@media (max-width: 360px) {
+  .people {
+    grid-template-columns: 1fr;
+  }
+  .person-ph {
+    aspect-ratio: 16 / 10;
+  }
 }
 .grp-h {
   display: flex;

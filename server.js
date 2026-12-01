@@ -29,6 +29,10 @@ const {
 
 const app = express();
 const api = express.Router();
+api.use((req, res, next) => {
+  res.set("Cache-Control", "no-store, private");
+  next();
+});
 const frontendRoot = path.resolve(
   __dirname,
   process.env.NODE_ENV === "production" ? "dist" : ".",
@@ -295,7 +299,7 @@ const accountSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["participant", "member", "executive"],
+      enum: ["participant", "member"],
       required: true,
     },
     ownerId: { type: String, required: true },
@@ -1429,13 +1433,11 @@ api.post(
     required(body, [
       "name",
       "email",
-      "password",
       "clubId",
       "designationId",
       "year",
       "section",
     ]);
-    validatePassword(body.password);
     const email = String(body.email).trim().toLowerCase();
     validateEmail(email);
     const [club, designation] = await Promise.all([
@@ -1453,10 +1455,8 @@ api.post(
       throw fail(422, "Upload a JPEG, PNG or WebP photograph.", {
         photo: "A supported photograph is required.",
       });
-    const salt = crypto.randomBytes(16).toString("hex");
-    let application;
     try {
-      application = await Executive.create({
+      const application = await Executive.create({
         id: randomId("ex"),
         name: String(body.name).trim().toUpperCase(),
         email,
@@ -1467,18 +1467,10 @@ api.post(
         photo,
         status: "pending",
       });
-      await Account.create({
-        email,
-        role: "executive",
-        ownerId: application.id,
-        passwordSalt: salt,
-        passwordHash: hashPassword(body.password, salt),
-      });
       res
         .status(201)
         .json({ status: application.status, name: application.name });
     } catch (error) {
-      if (application) await Executive.deleteOne({ id: application.id });
       if (error.code === 11000)
         throw fail(409, "An application already exists for this email.");
       throw error;
@@ -1654,6 +1646,16 @@ api.post(
       ),
     );
     res.json({});
+  }),
+);
+api.get(
+  "/auth/session",
+  asyncRoute(async (req, res) => {
+    const role = String(req.query.role || "");
+    if (!["admin", "participant"].includes(role))
+      throw fail(400, "Choose a valid session role.");
+    await requireRole(req, role);
+    res.json({ authenticated: true, role });
   }),
 );
 
@@ -2585,7 +2587,7 @@ app.use(
     lastModified: true,
     setHeaders(res, filePath) {
       if (path.extname(filePath) === ".html")
-        res.setHeader("Cache-Control", "no-cache");
+        res.setHeader("Cache-Control", "no-store, private");
       else res.setHeader("Cache-Control", "public, max-age=300");
     },
   }),
@@ -2747,6 +2749,7 @@ async function start() {
       { upsert: true },
     ),
   ]);
+  await Account.deleteMany({ role: "executive" });
   await initializeExecutiveRows();
   httpServer = app.listen(port, () =>
     console.info(

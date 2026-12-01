@@ -81,7 +81,7 @@
     const page = HX.page;
     HX.mount($('#hx-side'), html`<div class="side-brand">${brandLink(HX.url('index.html'))}</div><nav aria-label="Workspace">${PNAV.map((n) => html`<a href="${n[0]}" ${page === n[3] ? raw('aria-current="page"') : ''}>${icon(n[2], { size: 18 })}<span>${n[1]}</span></a>`)}</nav><div class="side-foot"><a href="${HX.url('index.html')}">${icon('arrow-left', { size: 14 })} Public site</a></div>`);
     HX.mount($('#hx-header'), html`<div class="app-top-in"><span class="eyebrow" id="top-team">Team workspace</span><div class="nav-tools">${bell()}${themeBtn()}<button class="btn btn-ghost btn-sm" data-logout>${icon('log-out', { size: 15 })}<span class="hide-sm">Sign out</span></button></div></div>`);
-    $('[data-logout]').addEventListener('click', async () => { try { await HX.api.post('/auth/logout'); } catch (e) { HX.toast(e.message, 'err'); return; } HX.session.clear('participant'); location.href = 'login.html'; });
+    $('[data-logout]').addEventListener('click', async () => { try { await HX.api.post('/auth/logout'); } catch (e) { HX.toast(e.message, 'err'); return; } HX.session.clear('participant'); location.replace('login.html'); });
     initNotifs();
   }
 
@@ -101,7 +101,7 @@
     sideToggle.addEventListener('click', () => setSide(!document.body.classList.contains('side-open')));
     $('#main').addEventListener('click', () => setSide(false));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setSide(false); });
-    $('[data-logout]').addEventListener('click', async () => { try { await HX.api.post('/auth/logout'); } catch (e) { HX.toast(e.message, 'err'); return; } HX.session.clear('admin'); location.href = 'login.html'; });
+    $('[data-logout]').addEventListener('click', async () => { try { await HX.api.post('/auth/logout'); } catch (e) { HX.toast(e.message, 'err'); return; } HX.session.clear('admin'); location.replace('login.html'); });
     initNotifs();
   }
 

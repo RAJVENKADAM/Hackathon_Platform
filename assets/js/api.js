@@ -46,6 +46,7 @@
       path === '/notifications' ||
       path.startsWith('/auth/participant/') || path === '/auth/admin/login' ||
       path === '/auth/logout' || path === '/participant/me' ||
+      path === '/auth/session' ||
       path === '/participant/problem' ||
       path === '/admin/stats' || path === '/admin/audit' || path === '/admin/editions' ||
       path.startsWith('/admin/editions/') || path === '/admin/content' ||

@@ -869,11 +869,32 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
     HX.root = b.dataset.root || "";
     HX.splash();
     const main = $("#main");
+    const authScope = b.dataset.auth;
+    if (authScope) {
+      window.addEventListener("pageshow", async (event) => {
+        if (!event.persisted) return;
+        document.documentElement.style.visibility = "hidden";
+        try {
+          await HX.api.get("/auth/session", { query: { role: authScope } });
+          location.reload();
+        } catch (error) {
+          if (error.status === 401) {
+            HX.session.clear(authScope);
+            location.replace(
+              HX.root + authScope + "/login.html",
+            );
+            return;
+          }
+          HX.mount(main, HX.errorState(error));
+          document.documentElement.style.visibility = "";
+        }
+      });
+    }
     try {
-      if (b.dataset.auth && !HX.session.get(b.dataset.auth)) {
+      if (authScope && !HX.session.get(authScope)) {
         location.replace(
           HX.root +
-            b.dataset.auth +
+            authScope +
             "/login.html?next=" +
             encodeURIComponent(
               location.pathname.split("/").slice(-2).join("/"),
@@ -898,9 +919,9 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
           HX.reveal(main);
           HX.startTicker();
         } catch (e) {
-          if (e.status === 401 && b.dataset.auth) {
-            HX.session.clear(b.dataset.auth);
-            location.replace(HX.root + b.dataset.auth + "/login.html");
+          if (e.status === 401 && authScope) {
+            HX.session.clear(authScope);
+            location.replace(HX.root + authScope + "/login.html");
             return;
           }
           HX.mount(main, HX.errorState(e));
