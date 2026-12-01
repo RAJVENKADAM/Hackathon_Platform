@@ -1774,100 +1774,160 @@
 .people {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: stretch;
-  gap: 20px;
+  align-items: start;
+  gap: 28px 22px;
 }
+
 .person {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: var(--bg);
-  box-shadow: var(--shadow-1);
-  transition:
-    transform 0.2s var(--ease),
-    box-shadow 0.2s var(--ease);
+  /* Removed box border, background, and shadow for a clean editorial look */
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  cursor: pointer;
 }
-.person:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-2);
-}
+
 .person-ph {
+  position: relative;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 1 / 1; /* 1:1 square image */
   flex: none;
   overflow: hidden;
   display: grid;
   place-items: center;
   background: var(--bg-3);
+  border-radius: var(--r-lg);
+  /* Folder-tab angled cut on top-right corner */
+  clip-path: polygon(0 0, calc(100% - 34px) 0, 100% 34px, 100% 100%, 0 100%);
+  transition:
+    transform 0.3s var(--ease),
+    filter 0.3s var(--ease);
 }
+
+/* Subtle folded-corner accent detail in the top-right */
+.person-ph::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 34px;
+  height: 34px;
+  background: linear-gradient(225deg, transparent 50%, var(--line) 50%);
+  border-bottom-left-radius: 6px;
+  pointer-events: none;
+  opacity: 0.65;
+  transition:
+    background 0.3s var(--ease),
+    opacity 0.3s var(--ease);
+}
+
 .person-ph img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.3s var(--ease);
+  object-position: top center; /* Ensures faces/heads are never cropped */
+  filter: grayscale(100%) contrast(1.05); /* Greyed out by default */
+  transition:
+    filter 0.35s var(--ease),
+    transform 0.4s var(--ease);
 }
-.person:hover .person-ph img {
-  transform: scale(1.035);
+
+/* Full color & subtle zoom on hover, touch, or keyboard focus */
+.person:hover .person-ph img,
+.person:active .person-ph img,
+.person:focus-within .person-ph img {
+  filter: grayscale(0%) contrast(1);
+  transform: scale(1.04);
 }
+
+.person:hover .person-ph::after,
+.person:active .person-ph::after {
+  background: linear-gradient(225deg, transparent 50%, var(--accent) 50%);
+  opacity: 0.9;
+}
+
 .person-ph b {
-  font: 700 2rem var(--font-display);
+  font: 700 2.2rem var(--font-display);
   color: var(--line-2);
 }
+
+/* Clean, unboxed typography below the image */
 .person-info {
   display: grid;
   align-content: start;
-  gap: 5px;
+  gap: 3px;
   min-width: 0;
-  padding: 14px 16px 16px;
+  padding: 14px 2px 0;
 }
+
 .person h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink);
   text-transform: none;
   overflow-wrap: anywhere;
+  transition: color 0.2s var(--ease);
 }
-.person .role {
-  display: block;
-  font: 600 0.78rem var(--font-sans);
+
+.person:hover h3 {
   color: var(--accent);
 }
-.person small {
-  color: var(--muted);
-  font-size: 0.78rem;
+
+.person .role {
   display: block;
+  font: 600 0.8rem var(--font-sans);
+  color: var(--accent);
+  letter-spacing: 0.01em;
 }
+
+.person small {
+  display: block;
+  font: 500 0.76rem var(--font-mono);
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+/* ---------- responsive ---------- */
 @media (max-width: 1000px) {
   .people {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
 @media (max-width: 680px) {
   .people {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: 20px 14px;
+  }
+  .person-ph {
+    clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 0 100%);
+  }
+  .person-ph::after {
+    width: 26px;
+    height: 26px;
   }
   .person-info {
-    padding: 11px 12px 13px;
+    padding: 10px 2px 0;
   }
   .person h3 {
-    font-size: 0.92rem;
+    font-size: 0.95rem;
   }
   .person .role,
   .person small {
     font-size: 0.72rem;
   }
 }
+
 @media (max-width: 360px) {
   .people {
     grid-template-columns: 1fr;
   }
-  .person-ph {
-    aspect-ratio: 16 / 10;
-  }
 }
+
+/* ---------- group header ---------- */
 .grp-h {
   display: flex;
   align-items: baseline;
