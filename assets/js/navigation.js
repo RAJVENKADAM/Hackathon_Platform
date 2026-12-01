@@ -89,10 +89,18 @@
   function adminShell() {
     const page = HX.page;
     HX.mount($('#hx-side'), html`<div class="side-brand">${brandLink(HX.url('index.html'))}<span class="chip">Admin</span></div><nav aria-label="Admin">${ANAV.map((g) => html`<div class="side-group"><h4>${g[0]}</h4>${g[1].map((n) => html`<a href="${n[0]}" ${page === n[3] ? raw('aria-current="page"') : ''}>${icon(n[2], { size: 16 })}<span>${n[1]}</span></a>`)}</div>`)}</nav>`);
-    HX.mount($('#hx-header'), html`<div class="app-top-in"><button class="btn btn-icon btn-ghost side-toggle" aria-label="Open navigation" data-side>${icon('menu')}</button><span class="top-edition" id="top-ed"></span><div class="nav-tools">${bell()}${themeBtn()}<button class="btn btn-ghost btn-sm" data-logout>${icon('log-out', { size: 15 })}<span class="hide-sm">Sign out</span></button></div></div>`);
+    HX.mount($('#hx-header'), html`<div class="app-top-in"><button class="btn btn-icon btn-ghost side-toggle" aria-label="Open navigation" aria-controls="hx-side" aria-expanded="false" data-side>${icon('menu')}</button><span class="top-edition" id="top-ed"></span><div class="nav-tools">${bell()}${themeBtn()}<button class="btn btn-ghost btn-sm" data-logout>${icon('log-out', { size: 15 })}<span class="hide-sm">Sign out</span></button></div></div>`);
     $('#top-ed').innerHTML = '<span class="brand-k">K</span>Quest ' + HX.esc(HX.brand.year());
-    $('[data-side]').addEventListener('click', () => document.body.classList.toggle('side-open'));
-    $('#main').addEventListener('click', () => document.body.classList.remove('side-open'));
+    const sideToggle = $('[data-side]');
+    const setSide = (open) => {
+      document.body.classList.toggle('side-open', open);
+      sideToggle.setAttribute('aria-expanded', open);
+      sideToggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+      sideToggle.innerHTML = (open ? icon('x') : icon('menu')).s;
+    };
+    sideToggle.addEventListener('click', () => setSide(!document.body.classList.contains('side-open')));
+    $('#main').addEventListener('click', () => setSide(false));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setSide(false); });
     $('[data-logout]').addEventListener('click', async () => { try { await HX.api.post('/auth/logout'); } catch (e) { HX.toast(e.message, 'err'); return; } HX.session.clear('admin'); location.href = 'login.html'; });
     initNotifs();
   }

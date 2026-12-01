@@ -364,6 +364,18 @@
   /* registrations & teams */
   R('GET', '/admin/teams', (c) => { needAdmin(c); const ed = cur(); return teamsOf(ed).map((t) => Object.assign(publicTeam(t, ed), { domainName: (db.domains.find((d) => d.id === t.domainId) || {}).name, mentor: mentorOf(t) })).sort((a, b) => b.createdAt - a.createdAt); });
   const teamBy = (c) => { needAdmin(c); const t = db.teams.find((x) => x.id === c.params.id); if (!t) throw E(404, 'Team not found'); return t; };
+  R('DELETE', '/admin/teams/:id', (c) => {
+    needAdmin(c);
+    const t = db.teams.find((x) => x.id === c.params.id); if (!t) throw E(404, 'Team not found');
+    const emails = new Set((t.members || []).map((m) => String(m.email || '').toLowerCase()));
+    const memberIds = new Set((t.members || []).map((m) => m.id));
+    db.teams = db.teams.filter((x) => x.id !== t.id);
+    Object.keys(db.sessions).forEach((token) => { if (memberIds.has(db.sessions[token].id)) delete db.sessions[token]; });
+    Object.keys(db.otps).forEach((key) => { if (Array.from(emails).some((email) => key.startsWith(email + '|'))) delete db.otps[key]; });
+    Object.keys(db.verified).forEach((token) => { if (emails.has(db.verified[token].email)) delete db.verified[token]; });
+    db.audit = db.audit.filter((entry) => entry.target !== t.ref && entry.target !== t.id);
+    audit(c, 'team.delete', t.id, ''); save(); return { deleted: true };
+  });
   const push = (t, type, title, body, level) => t.events.push({ id: uid('ev'), type, title, body, at: now(), level: level || 'info' });
   R('POST', '/admin/teams/:id/payment', (c) => {
     const t = teamBy(c); const s = c.body.status; if (!['verified', 'rejected', 'pending'].includes(s)) throw E(400, 'Invalid status');
@@ -412,7 +424,19 @@
     const b = c.body; if (b.name) b.name = b.name.toUpperCase();
     Object.assign(x, b); if (b.status) audit(c, 'executive.' + b.status, x.id, x.name); save(); return x;
   });
-  R('DELETE', '/admin/executives/:id', (c) => { needAdmin(c); db.executives = db.executives.filter((e) => e.id !== c.params.id); db.committees.forEach((m) => { m.members = (m.members || []).filter((y) => y.execId !== c.params.id); }); audit(c, 'executive.delete', c.params.id, ''); save(); return {}; });
+  R('DELETE', '/admin/executives/:id', (c) => {
+    needAdmin(c);
+    const executive = db.executives.find((e) => e.id === c.params.id); if (!executive) throw E(404, 'Executive application not found.');
+    const email = String(executive.email || '').toLowerCase();
+    db.executives = db.executives.filter((e) => e.id !== executive.id);
+    db.committees.forEach((m) => { m.members = (m.members || []).filter((y) => y.execId !== executive.id); });
+    db.teams.forEach((t) => { if (t.mentorExecId === executive.id) delete t.mentorExecId; });
+    Object.keys(db.sessions).forEach((token) => { if (db.sessions[token].id === executive.id) delete db.sessions[token]; });
+    Object.keys(db.otps).forEach((key) => { if (key.startsWith(email + '|')) delete db.otps[key]; });
+    Object.keys(db.verified).forEach((token) => { if (db.verified[token].email === email) delete db.verified[token]; });
+    db.audit = db.audit.filter((entry) => entry.target !== executive.id);
+    audit(c, 'executive.delete', executive.id, ''); save(); return { deleted: true };
+  });
 
   /* github review */
   R('GET', '/admin/github/:id', async (c) => { const t = teamBy(c); if (!t.repoUrl) return { connected: false, reports: t.reports || [] }; return Object.assign({ connected: true, url: t.repoUrl, reports: t.reports || [] }, await ghActivity(t.repoUrl)); });

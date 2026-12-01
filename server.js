@@ -1841,6 +1841,33 @@ api.post(
     res.json(publicTeam(team, cfg));
   }),
 );
+api.delete(
+  "/admin/teams/:id",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const team = await Team.findOne({ id: req.params.id }).lean();
+    if (!team) throw fail(404, "Team not found.");
+    const emails = [
+      ...new Set(
+        (team.members || [])
+          .map((member) => String(member.email || "").toLowerCase())
+          .filter(Boolean),
+      ),
+    ];
+    await Promise.all([
+      Account.deleteMany({
+        $or: [{ ownerId: team.id }, { email: { $in: emails } }],
+      }),
+      Session.deleteMany({ email: { $in: emails } }),
+      Otp.deleteMany({ email: { $in: emails } }),
+      Verification.deleteMany({ email: { $in: emails } }),
+      TeamReview.deleteMany({ teamId: team.id }),
+      RepositoryAnalysis.deleteMany({ teamId: team.id }),
+    ]);
+    await Team.deleteOne({ id: team.id });
+    res.json({ deleted: true });
+  }),
+);
 api.get(
   "/admin/executives",
   asyncRoute(async (req, res) => {
@@ -1871,6 +1898,36 @@ api.put(
     ).lean();
     if (!executive) throw fail(404, "Executive application not found.");
     res.json(executive);
+  }),
+);
+api.delete(
+  "/admin/executives/:id",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const executive = await Executive.findOne({ id: req.params.id }).lean();
+    if (!executive) throw fail(404, "Executive application not found.");
+    const email = String(executive.email || "").toLowerCase();
+    await Promise.all([
+      Account.deleteMany({
+        $or: [
+          { ownerId: executive.id },
+          { email },
+        ],
+      }),
+      Session.deleteMany({ email }),
+      Otp.deleteMany({ email }),
+      Verification.deleteMany({ email }),
+      Team.collection.updateMany(
+        { mentorExecId: executive.id },
+        { $unset: { mentorExecId: "" } },
+      ),
+      Resource.collection.updateMany(
+        { bucket: "committees" },
+        { $pull: { "data.members": { execId: executive.id } } },
+      ),
+    ]);
+    await Executive.deleteOne({ id: executive.id });
+    res.json({ deleted: true });
   }),
 );
 api.get(
