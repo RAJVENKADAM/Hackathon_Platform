@@ -121,11 +121,7 @@
               )}
             </dl>
             <div class="row hero-cta">
-              ${regCta("btn-lg")}<a
-                class="btn btn-ghost btn-lg"
-                href="${HX.url("problem-statements.html")}"
-                >Explore problems</a
-              >
+              ${regCta("btn-lg")}
             </div>
             <aside
               class="hero-countdown"
