@@ -7,8 +7,6 @@
   const toast = (e) => HX.toast(e.message || String(e), 'err');
   const guard = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { toast(e); } };
   const clean = (v) => { const o = {}; Object.keys(v).forEach((k) => { if (v[k] instanceof File) return; o[k] = v[k]; }); return o; };
-  const colorOpts = [['blue', 'Blue'], ['amber', 'Amber'], ['green', 'Green'], ['coral', 'Coral']].map((x) => ({ value: x[0], label: x[1] }));
-  const iconOpts = ['cpu', 'landmark', 'leaf', 'lightbulb', 'target', 'zap', 'code', 'globe', 'trophy', 'users'].map((x) => ({ value: x, label: x }));
   const imgData = (file, max) => new Promise((res, rej) => { const i = new Image(), u = URL.createObjectURL(file); i.onload = () => { URL.revokeObjectURL(u); const r = Math.min(1, max / Math.max(i.width, i.height)), cv = document.createElement('canvas'); cv.width = i.width * r; cv.height = i.height * r; const ctx = cv.getContext('2d'); if (!ctx) return rej(new Error('Could not process the uploaded image.')); ctx.drawImage(i, 0, 0, cv.width, cv.height); res(cv.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.82)); }; i.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Could not read the uploaded image.')); }; i.src = u; });
   const sw = (on) => (on ? HX.badge('Yes', 'ok') : HX.badge('No'));
   const avatar = (p, n) => (p ? html`<img class="thumb" src="${p}" alt="">` : html`<span class="thumb">${(n || '?').charAt(0)}</span>`);
@@ -44,9 +42,9 @@
   const pageResource = (c) => async ({ el }) => { HX.setTitle(c.title); HX.mount(el, html`${head(c.title, c.sub, c.headActions ? c.headActions() : '')}<div id="rv"></div>`); const rv = await resourceView($('#rv', el), c); if (c.afterMount) c.afterMount(el, rv); };
 
   const D = {}; /* resource definitions */
-  D.domains = { res: 'domains', noun: 'domain', title: 'Domains', sub: 'Competition domains for the current edition.', defaults: { color: 'blue', icon: 'target', openInnovation: false },
-    cols: [{ label: 'Name', render: (r) => html`<span class="cell-main">${r.name}</span>` }, { label: 'Colour', render: (r) => html`<span data-c="${r.color}" style="color:var(--dc);font-weight:700">■ ${r.color}</span>` }, { label: 'Statements', key: 'problemCount', cls: 'num' }, { label: 'Open innovation', render: (r) => sw(r.openInnovation) }, { label: 'Order', key: 'order', cls: 'num' }],
-    fields: () => [{ name: 'name', label: 'Name', required: true }, { name: 'slug', label: 'Slug', required: true }, { name: 'description', label: 'Description', type: 'textarea', required: true, full: true }, { name: 'color', label: 'Colour', type: 'select', options: colorOpts, required: true }, { name: 'icon', label: 'Icon', type: 'select', options: iconOpts, required: true }, { name: 'order', label: 'Display order', type: 'number' }, { name: 'openInnovation', label: 'Open Innovation (teams may propose their own problem)', type: 'checkbox' }] };
+  D.domains = { res: 'domains', noun: 'domain', title: 'Domains', sub: 'Competition domains for the current edition.', defaults: { openInnovation: false },
+    cols: [{ label: 'Name', render: (r) => html`<span class="cell-main">${r.name}</span>` }, { label: 'Statements', key: 'problemCount', cls: 'num' }, { label: 'Open innovation', render: (r) => sw(r.openInnovation) }, { label: 'Order', key: 'order', cls: 'num' }],
+    fields: () => [{ name: 'name', label: 'Name', required: true }, { name: 'description', label: 'Description', type: 'textarea', required: true, full: true }, { name: 'order', label: 'Display order', type: 'number' }, { name: 'openInnovation', label: 'Open Innovation (teams may propose their own problem)', type: 'checkbox' }] };
   D.problems = { res: 'problems', noun: 'problem statement', title: 'Problem statements', sub: 'Only published statements whose release time has passed are visible to the public.', defaults: { status: 'draft' },
     loadOptions: async () => ({ domains: await api.get('/admin/domains') }),
     cols: [{ label: 'Title', render: (r) => html`<span class="cell-main">${r.title}</span>` }, { label: 'Domain', render: (r) => r.domainName || '' }, { label: 'Release', render: (r) => (r.releaseAt ? HX.fmt.dateTime(r.releaseAt) : 'Immediately') }, { label: 'Status', render: (r) => HX.status('publish', r.status) }],

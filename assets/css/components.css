@@ -946,6 +946,26 @@ select.input {
   color: var(--muted);
   font-size: 0.88rem;
 }
+@media (max-width: 640px) {
+  .notif-panel {
+    position: fixed;
+    top: calc(var(--nav-h) + 8px);
+    right: 12px;
+    width: min(380px, calc(100vw - 24px));
+    max-height: calc(100vh - var(--nav-h) - 24px);
+  }
+  .notif-item > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+@supports (height: 100dvh) {
+  @media (max-width: 640px) {
+    .notif-panel {
+      max-height: calc(100dvh - var(--nav-h) - 24px);
+    }
+  }
+}
 
 /* ---------- footer ---------- */
 .site-footer {

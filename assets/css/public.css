@@ -1386,6 +1386,7 @@
   justify-items: start;
   gap: 4px;
   min-height: 0;
+  margin-top: auto;
   padding: 10px 0 0 40px;
   box-sizing: border-box;
   counter-reset: about-step;
