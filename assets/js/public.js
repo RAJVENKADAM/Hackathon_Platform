@@ -728,8 +728,8 @@
         "A clear path from registration to Team ID",
         html`<ol class="team-steps">
           <li><div><b>Team leader applies</b><p>The leader submits the team application and complete roster.</p></div></li>
-          <li><div><b>Organisers verify</b><p>The committee reviews the application and shares the Team ID with the leader after approval.</p></div></li>
-          <li><div><b>Members join</b><p>Each teammate uses the valid Team ID to complete their own registration details.</p></div></li>
+          <li><div><b>One account per team</b><p>The team leader is the only person who registers and signs in. Teammates are listed on the roster and do not create or join separate accounts.</p></div></li>
+          <li><div><b>Organisers verify</b><p>After approval, the committee issues the Team ID to the leader, who manages the team through that account.</p></div></li>
         </ol>`,
       ],
       [
@@ -930,10 +930,8 @@
             ${o.length
               ? html`<div class="org-big">
                   ${o.map(
-                    (x, i) =>
-                      html`<article
-                        class="reveal"
-                      >
+                    (x) =>
+                      html`<article class="reveal">
                         ${x.logo
                           ? html`<img
                               class="org-logo"
@@ -949,19 +947,22 @@
                           <span class="role-l">${x.role}</span>
                           <h3>${x.name}</h3>
                         </div>
-                        <p class="muted">
-                          ${x.description ||
-                          "The organisers have not added a description yet."}
+                        <div class="org-description">
+                          <p class="muted">
+                            ${x.description ||
+                            "The organisers have not added a description yet."}
+                          </p>
                           ${x.url
                             ? html`<a
-                                class="link"
+                                class="org-visit"
                                 href="${x.url}"
                                 target="_blank"
-                                rel="noopener"
-                                >Visit website ↗</a
+                                rel="noopener noreferrer"
+                                >${icon("external-link", { size: 15 })} Visit
+                                website</a
                               >`
                             : ""}
-                        </p>
+                        </div>
                       </article>`,
                   )}
                 </div>`
