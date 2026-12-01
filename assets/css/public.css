@@ -1773,13 +1773,19 @@
 /* ---------- people ---------- */
 .team-section {
   isolation: isolate;
-  background:
-    radial-gradient(
-      ellipse at 50% 0%,
-      color-mix(in srgb, var(--accent-soft) 80%, transparent),
-      transparent 68%
+  background-color: var(--bg-2);
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--line-2) 24%, transparent) 1px,
+      transparent 1px
     ),
-    linear-gradient(180deg, var(--bg-2), var(--bg));
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--line-2) 24%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 48px 48px;
 }
 
 .team-section > .container {
@@ -1828,35 +1834,18 @@
   overflow: hidden;
   display: grid;
   place-items: center;
-  background: var(--bg-3);
+  background: transparent;
   border: 1px solid var(--line-2);
   border-radius: 0;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 25px) 0,
+    100% 25px,
+    100% 100%,
+    0 100%
+  );
   user-select: none;
   -webkit-user-select: none;
-}
-
-.person-ph::before,
-.person-ph::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  clip-path: polygon(0 0, 100% 0, 100% 100%);
-  pointer-events: none;
-}
-
-.person-ph::before {
-  z-index: 2;
-  width: 25px;
-  height: 25px;
-  background: var(--line-2);
-}
-
-.person-ph::after {
-  z-index: 3;
-  width: 21px;
-  height: 21px;
-  background: var(--bg-2);
 }
 
 .person-ph img {
@@ -1879,19 +1868,6 @@
 .person-photo-link:active .person-ph img,
 .person-photo-link:focus-visible .person-ph img {
   filter: grayscale(0);
-}
-
-.person-watermark {
-  position: absolute;
-  z-index: 4;
-  right: 5px;
-  bottom: 5px;
-  padding: 3px 5px;
-  background: rgb(0 0 0 / 48%);
-  color: #fff;
-  font: 600 0.48rem/1.2 var(--font-mono);
-  letter-spacing: 0.08em;
-  pointer-events: none;
 }
 
 .person-ph b {

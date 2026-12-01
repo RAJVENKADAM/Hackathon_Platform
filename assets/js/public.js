@@ -998,7 +998,6 @@
                 draggable="false"
               />`
             : html`<b>${p.name.charAt(0)}</b>`}
-          <span class="person-watermark" aria-hidden="true">KQUEST · OFFICIAL</span>
         </div>`;
     const card = (p) =>
       html`<article class="person reveal">
