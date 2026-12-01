@@ -1,0 +1,918 @@
+/* app.js — core utilities, templating, formatting, UI primitives and boot sequence */
+(function (HX) {
+  "use strict";
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  HX.$ = $;
+  HX.$$ = $$;
+
+  /* ------------------------------ safe templating ------------------------------ */
+  class Safe {
+    constructor(s) {
+      this.s = s;
+    }
+    toString() {
+      return this.s;
+    }
+  }
+  HX.raw = (s) => new Safe(s);
+  HX.esc = (v) =>
+    String(v == null ? "" : v).replace(
+      /[&<>"']/g,
+      (c) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[c],
+    );
+  const part = (v) =>
+    v instanceof Safe
+      ? v.s
+      : Array.isArray(v)
+        ? v.map(part).join("")
+        : v === false || v == null
+          ? ""
+          : HX.esc(v);
+  HX.html = (strs, ...vals) => {
+    let o = strs[0];
+    vals.forEach((v, i) => {
+      o += part(v) + strs[i + 1];
+    });
+    return new Safe(o);
+  };
+  HX.mount = (el, safe) => {
+    el.innerHTML = safe instanceof Safe ? safe.s : String(safe);
+    return el;
+  };
+  const html = HX.html,
+    raw = HX.raw,
+    icon = (n, o) => HX.icon(n, o);
+
+  HX.on = (root, evt, sel, fn) =>
+    root.addEventListener(evt, (e) => {
+      const t = e.target.closest(sel);
+      if (t && root.contains(t)) fn(e, t);
+    });
+  HX.debounce = (fn, ms) => {
+    let t;
+    return (...a) => {
+      clearTimeout(t);
+      t = setTimeout(() => fn(...a), ms || 200);
+    };
+  };
+  HX.params = () => new URLSearchParams(location.search);
+  HX.url = (p) => (HX.root || "") + p;
+  HX.store = {
+    get(k, d) {
+      try {
+        const v = localStorage.getItem(k);
+        return v == null ? d : JSON.parse(v);
+      } catch (e) {
+        return d;
+      }
+    },
+    set(k, v) {
+      try {
+        localStorage.setItem(k, JSON.stringify(v));
+      } catch (e) {
+        /* ignore */
+      }
+    },
+  };
+
+  /* ------------------------------ time (Asia/Kolkata, server-authoritative) ------------------------------ */
+  HX.clock = { offset: 0 };
+  HX.setClock = (serverTime) => {
+    if (serverTime) HX.clock.offset = serverTime - Date.now();
+  };
+  HX.now = () => Date.now() + HX.clock.offset;
+  const TZ = HX.cfg.timezone,
+    LOC = HX.cfg.locale;
+  const dtf = (o) =>
+    new Intl.DateTimeFormat(LOC, Object.assign({ timeZone: TZ }, o));
+  const P = (v) => (typeof v === "number" ? v : Date.parse(v));
+  HX.fmt = {
+    date: (v) =>
+      v
+        ? dtf({ day: "numeric", month: "short", year: "numeric" }).format(P(v))
+        : "—",
+    dateLong: (v) =>
+      v
+        ? dtf({
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          }).format(P(v))
+        : "—",
+    day: (v) => dtf({ day: "2-digit" }).format(P(v)),
+    mon: (v) => dtf({ month: "short" }).format(P(v)).toUpperCase(),
+    time: (v) =>
+      v
+        ? dtf({ hour: "numeric", minute: "2-digit", hour12: true }).format(P(v))
+        : "—",
+    dateTime: (v) =>
+      v
+        ? dtf({
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true,
+          }).format(P(v)) + " IST"
+        : "—",
+    clock12(hhmm) {
+      if (!hhmm) return "";
+      const [h, m] = hhmm.split(":").map(Number);
+      return (
+        (h % 12 || 12) +
+        ":" +
+        String(m).padStart(2, "0") +
+        " " +
+        (h < 12 ? "AM" : "PM")
+      );
+    },
+    money: (n) => "₹" + Number(n || 0).toLocaleString(LOC),
+    rel(v) {
+      const d = P(v) - HX.now(),
+        a = Math.abs(d),
+        s = d < 0 ? " ago" : "";
+      const pre = d >= 0 ? "in " : "";
+      if (a < 6e4) return "just now";
+      if (a < 36e5) return pre + Math.round(a / 6e4) + " min" + s;
+      if (a < 864e5) return pre + Math.round(a / 36e5) + " h" + s;
+      return pre + Math.round(a / 864e5) + " d" + s;
+    },
+    /* "2026-12-20" + "09:00" (IST wall time) -> epoch ms */
+    wall: (date, hhmm) =>
+      Date.parse(date + "T" + (hhmm || "00:00") + ":00+05:30"),
+    istLocalToIso: (v) => (v ? v + ":00+05:30" : null),
+    isoToIstLocal(iso) {
+      if (!iso) return "";
+      const d = new Date(P(iso) + 5.5 * 36e5);
+      return d.toISOString().slice(0, 16);
+    },
+    hms(ms) {
+      ms = Math.max(0, ms);
+      const s = Math.floor(ms / 1000);
+      return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60]
+        .map((n) => String(n).padStart(2, "0"))
+        .join(":");
+    },
+    bytes: (n) =>
+      n > 1048576
+        ? (n / 1048576).toFixed(1) + " MB"
+        : Math.ceil(n / 1024) + " KB",
+  };
+
+  /* ------------------------------ brand + event state ------------------------------ */
+  HX.brand = {
+    year: () => String((HX.ed && HX.ed.edition) || "2027").trim(),
+    name: () => "KQuest " + HX.brand.year(),
+  };
+  HX.eventState = function (cfg) {
+    cfg = cfg || HX.ed;
+    if (!cfg) return { key: "none", label: "Not announced", tone: "neutral" };
+    const now = HX.now(),
+      dl = cfg.registrationDeadline
+        ? Date.parse(cfg.registrationDeadline)
+        : null,
+      ev = cfg.eventDate ? Date.parse(cfg.eventDate) : null;
+    if (cfg.registrationStatus === "open" && (!dl || now < dl))
+      return { key: "open", label: "Registration open", tone: "ok" };
+    if (cfg.registrationStatus === "upcoming")
+      return {
+        key: "upcoming",
+        label: "Registration opening soon",
+        tone: "info",
+      };
+    if (
+      cfg.registrationStatus === "ended" ||
+      (ev && now > ev + (cfg.eventDuration || 24) * 36e5 + 864e5)
+    )
+      return { key: "ended", label: "Event concluded", tone: "neutral" };
+    return { key: "closed", label: "Registration closed", tone: "warn" };
+  };
+  HX.setTitle = (t) => {
+    document.title = (t ? t + " · " : "") + HX.brand.name();
+  };
+
+  /* ------------------------------ UI snippets ------------------------------ */
+  HX.badge = (text, tone) =>
+    html`<span class="badge badge-${tone || "neutral"}">${text}</span>`;
+  const MAP = {
+    payment: {
+      pending: ["Pending verification", "warn"],
+      verified: ["Verified", "ok"],
+      rejected: ["Rejected", "err"],
+      not_required: ["Not required", "neutral"],
+    },
+    approval: {
+      pending: ["Pending review", "warn"],
+      approved: ["Approved", "ok"],
+      rejected: ["Rejected", "err"],
+      correction: ["Correction requested", "info"],
+    },
+    challenge: {
+      not_started: ["Not started", "neutral"],
+      running: ["In progress", "info"],
+      ended: ["Ended", "neutral"],
+    },
+    exec: {
+      pending: ["Pending", "warn"],
+      approved: ["Approved", "ok"],
+      rejected: ["Rejected", "err"],
+    },
+    publish: {
+      published: ["Published", "ok"],
+      draft: ["Draft", "neutral"],
+      completed: ["Completed", "neutral"],
+    },
+  };
+  HX.status = (kind, v) => {
+    const m = (MAP[kind] || {})[v] || [v || "—", "neutral"];
+    return html`<span class="badge badge-${m[1]}"
+      ><i class="dot"></i>${m[0]}</span
+    >`;
+  };
+  HX.empty = (o) =>
+    html`<div class="empty">
+      <div class="empty-ic">${icon(o.icon || "layers", { size: 22 })}</div>
+      <h3>${o.title}</h3>
+      ${o.text ? html`<p>${o.text}</p>` : ""}${o.action ? raw(o.action) : ""}
+    </div>`;
+  HX.skeleton = (n, cls) =>
+    html`<div
+      class="skel-wrap ${cls || ""}"
+      aria-busy="true"
+      aria-label="Loading"
+    >
+      ${Array.from({ length: n || 3 }, () => html`<div class="skel"></div>`)}
+    </div>`;
+  HX.errorState = (e) =>
+    html`<div class="empty empty-err">
+      <div class="empty-ic">${icon("alert-triangle", { size: 22 })}</div>
+      <h3>Something went wrong</h3>
+      <p>${(e && e.message) || "Unexpected error."}</p>
+      <button class="btn btn-ghost btn-sm" data-retry>
+        ${icon("refresh", { size: 14 })} Try again
+      </button>
+    </div>`;
+  HX.copy = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      HX.toast("Copied to clipboard", "ok");
+    } catch (e) {
+      HX.toast("Copy failed", "err");
+    }
+  };
+
+  /* reveal on scroll */
+  HX.reveal = function (root) {
+    const els = $$(".reveal:not(.in)", root || document);
+    if (!els.length) return;
+    if (
+      !("IntersectionObserver" in window) ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      els.forEach((e) => e.classList.add("in"));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (en) =>
+        en.forEach((x) => {
+          if (x.isIntersecting) {
+            x.target.classList.add("in");
+            io.unobserve(x.target);
+          }
+        }),
+      { threshold: 0.12, rootMargin: "0px 0px -6% 0px" },
+    );
+    els.forEach((e) => io.observe(e));
+    /* safety: nothing may stay invisible forever (print, bots, odd viewports) */
+    setTimeout(() => els.forEach((e) => e.classList.add("in")), 2500);
+  };
+
+  /* countdown ticker */
+  HX.countdownHtml = (iso, label, cls) =>
+    html`<div
+      class="cd ${cls || ""}"
+      data-target="${iso}"
+      role="timer"
+      aria-label="${label}"
+    >
+      <div><b data-u="d">--</b><span>days</span></div>
+      <div><b data-u="h">--</b><span>hrs</span></div>
+      <div><b data-u="m">--</b><span>min</span></div>
+      <div><b data-u="s">--</b><span>sec</span></div>
+    </div>`;
+  function tick() {
+    $$(".cd[data-target]").forEach((el) => {
+      let ms = Math.max(0, Date.parse(el.dataset.target) - HX.now());
+      const s = Math.floor(ms / 1000);
+      const v = {
+        d: Math.floor(s / 86400),
+        h: Math.floor((s % 86400) / 3600),
+        m: Math.floor((s % 3600) / 60),
+        s: s % 60,
+      };
+      Object.keys(v).forEach((k) => {
+        const b = el.querySelector('[data-u="' + k + '"]');
+        const t = String(v[k]).padStart(2, "0");
+        if (b && b.textContent !== t) {
+          b.textContent = t;
+          if (k === "s") {
+            b.classList.remove("tick");
+            void b.offsetWidth;
+            b.classList.add("tick");
+          }
+        }
+      });
+      el.classList.toggle("is-zero", ms === 0);
+    });
+  }
+  HX.startTicker = () => {
+    tick();
+    if (!HX._tk) HX._tk = setInterval(tick, 1000);
+  };
+
+  /* ------------------------------ toast / modal ------------------------------ */
+  function layer() {
+    let l = $("#hx-layer");
+    if (!l) {
+      l = document.createElement("div");
+      l.id = "hx-layer";
+      document.body.appendChild(l);
+    }
+    return l;
+  }
+  HX.toast = function (msg, tone) {
+    let t = $(".toasts", layer());
+    if (!t) {
+      t = document.createElement("div");
+      t.className = "toasts";
+      t.setAttribute("aria-live", "polite");
+      layer().appendChild(t);
+    }
+    const el = document.createElement("div");
+    el.className = "toast toast-" + (tone || "info");
+    el.innerHTML =
+      '<span class="toast-ic">' +
+      icon(
+        tone === "err"
+          ? "alert-triangle"
+          : tone === "ok"
+            ? "check-circle"
+            : "info",
+        { size: 16 },
+      ).s +
+      "</span><span>" +
+      HX.esc(msg) +
+      "</span>";
+    t.appendChild(el);
+    requestAnimationFrame(() => el.classList.add("in"));
+    setTimeout(
+      () => {
+        el.classList.remove("in");
+        setTimeout(() => el.remove(), 300);
+      },
+      tone === "err" ? 6000 : 3800,
+    );
+  };
+  HX.modal = function (o) {
+    const prev = document.activeElement;
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap" + (o.drawer ? " is-drawer" : "");
+    wrap.innerHTML =
+      '<div class="modal-scrim" data-close></div><div class="modal ' +
+      (o.size ? "modal-" + o.size : "") +
+      '" role="dialog" aria-modal="true" aria-labelledby="mdl-t" tabindex="-1"><header class="modal-h"><h2 id="mdl-t">' +
+      HX.esc(o.title || "") +
+      '</h2><button class="btn btn-icon btn-subtle" data-close aria-label="Close">' +
+      icon("x").s +
+      '</button></header><div class="modal-b"></div>' +
+      (o.footer ? '<footer class="modal-f"></footer>' : "") +
+      "</div>";
+    layer().appendChild(wrap);
+    const body = $(".modal-b", wrap);
+    HX.mount(body, o.body || "");
+    if (o.footer) HX.mount($(".modal-f", wrap), o.footer);
+    document.body.classList.add("no-scroll");
+    requestAnimationFrame(() => wrap.classList.add("in"));
+    const m = $(".modal", wrap);
+    m.focus();
+    let done = false;
+    const close = (val) => {
+      if (done) return;
+      done = true;
+      wrap.classList.remove("in");
+      document.body.classList.remove("no-scroll");
+      document.removeEventListener("keydown", key);
+      setTimeout(() => wrap.remove(), 220);
+      if (prev && prev.focus) prev.focus();
+      if (o.onClose) o.onClose(val);
+    };
+    const key = (e) => {
+      if (e.key === "Escape") close(null);
+      if (e.key === "Tab") {
+        const f = $$(
+          'a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])',
+          m,
+        ).filter((x) => x.offsetParent !== null);
+        if (!f.length) return;
+        const a = f[0],
+          z = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === a) {
+          e.preventDefault();
+          z.focus();
+        } else if (!e.shiftKey && document.activeElement === z) {
+          e.preventDefault();
+          a.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", key);
+    wrap.addEventListener("click", (e) => {
+      if (e.target.closest("[data-close]")) close(null);
+    });
+    return { el: wrap, body, footer: $(".modal-f", wrap), close };
+  };
+  HX.confirm = (o) =>
+    new Promise((res) => {
+      const needs = o.typeText
+        ? html`<div class="field">
+            <label for="cf-t"
+              >Type <b class="mono">${o.typeText}</b> to confirm</label
+            ><input class="input" id="cf-t" autocomplete="off" />
+          </div>`
+        : "";
+      const m = HX.modal({
+        title: o.title,
+        size: "sm",
+        body: html`<p class="modal-text">${o.message}</p>
+          ${needs}`,
+        footer: html`<button class="btn btn-ghost" data-close>Cancel</button
+          ><button
+            class="btn ${o.tone === "danger" ? "btn-danger" : "btn-primary"}"
+            data-ok
+            ${o.typeText ? "disabled" : ""}
+          >
+            ${o.confirmLabel || "Confirm"}
+          </button>`,
+        onClose: (v) => res(v === true),
+      });
+      const ok = $("[data-ok]", m.el);
+      if (o.typeText)
+        $("#cf-t", m.el).addEventListener("input", (e) => {
+          ok.disabled = e.target.value.trim() !== o.typeText;
+        });
+      ok.addEventListener("click", () => m.close(true));
+    });
+  /* form modal: fields + async submit (errors shown inline) -> resolves result or null */
+  HX.formModal = (o) =>
+    new Promise((res) => {
+      const m = HX.modal({
+        title: o.title,
+        size: o.size || "md",
+        drawer: o.drawer,
+        body: html`<form class="form-grid" novalidate id="fm">
+          ${o.intro
+            ? html`<p class="field-full modal-text">${o.intro}</p>`
+            : ""}${HX.fields.render(o.fields, o.values || {})}
+          <p class="form-err field-full" role="alert" hidden></p>
+        </form>`,
+        footer: html`<button class="btn btn-ghost" data-close>Cancel</button
+          ><button
+            class="btn ${o.tone === "danger" ? "btn-danger" : "btn-primary"}"
+            data-submit
+          >
+            ${o.submitLabel || "Save"}
+          </button>`,
+        onClose: (v) => res(v === undefined ? null : v),
+      });
+      const form = $("#fm", m.el),
+        btn = $("[data-submit]", m.el);
+      HX.fields.bind(form);
+      const go = async () => {
+        const vals = HX.fields.read(form, o.fields),
+          errs = HX.fields.validate(o.fields, vals);
+        HX.fields.showErrors(form, errs);
+        if (Object.keys(errs).length) {
+          const f = form.querySelector('[aria-invalid="true"]');
+          if (f) f.focus();
+          return;
+        }
+        btn.disabled = true;
+        btn.classList.add("is-loading");
+        const fe = $(".form-err", form);
+        fe.hidden = true;
+        try {
+          const r = o.onSubmit ? await o.onSubmit(vals) : vals;
+          m.close(r === undefined ? true : r);
+        } catch (e) {
+          btn.disabled = false;
+          btn.classList.remove("is-loading");
+          if (e.fields) HX.fields.showErrors(form, e.fields);
+          fe.textContent = e.message;
+          fe.hidden = false;
+        }
+      };
+      btn.addEventListener("click", go);
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        go();
+      });
+    });
+
+  /* ------------------------------ form fields ------------------------------ */
+  const fid = (n) => "f-" + n;
+  HX.fields = {
+    render(defs, values) {
+      values = values || {};
+      return defs.map((d) => {
+        if (d.type === "heading")
+          return html`<h3 class="field-full form-sub">${d.label}</h3>`;
+        const id = fid(d.name),
+          v =
+            values[d.name] == null
+              ? d.default == null
+                ? ""
+                : d.default
+              : values[d.name];
+        const req = d.required ? " required" : "",
+          ar =
+            ' aria-describedby="' +
+            id +
+            "-err" +
+            (d.hint ? " " + id + "-h" : "") +
+            '"';
+        let c;
+        const attrs =
+          (d.placeholder
+            ? ' placeholder="' + HX.esc(d.placeholder) + '"'
+            : "") +
+          (d.autocomplete ? ' autocomplete="' + d.autocomplete + '"' : "") +
+          (d.readonly ? " readonly" : "") +
+          (d.maxlength ? ' maxlength="' + d.maxlength + '"' : "") +
+          (d.minlength ? ' minlength="' + d.minlength + '"' : "") +
+          (d.min != null ? ' min="' + d.min + '"' : "") +
+          (d.max != null ? ' max="' + d.max + '"' : "");
+        const t = d.type || "text";
+        if (t === "textarea")
+          c = html`<textarea
+            class="input"
+            id="${id}"
+            name="${d.name}"
+            rows="${d.rows || 4}"
+            ${raw(req + ar + attrs)}
+          >
+${v}</textarea
+          >`;
+        else if (t === "list")
+          c = html`<textarea
+            class="input"
+            id="${id}"
+            name="${d.name}"
+            rows="${d.rows || 4}"
+            ${raw(req + ar + attrs)}
+          >
+${Array.isArray(v) ? v.join("\n") : v}</textarea
+          >`;
+        else if (t === "select")
+          c = html`<select
+            class="input"
+            id="${id}"
+            name="${d.name}"
+            ${raw(req + ar)}
+          >
+            <option value="">${d.placeholder || "Select…"}</option>
+            ${(d.options || []).map((o) => {
+              const ov = typeof o === "object" ? o.value : o,
+                ol = typeof o === "object" ? o.label : o;
+              return html`<option
+                value="${ov}"
+                ${String(ov) === String(v) ? raw("selected") : ""}
+              >
+                ${ol}
+              </option>`;
+            })}
+          </select>`;
+        else if (t === "checkbox")
+          return html`<div
+            class="field ${d.full === false ? "" : "field-full"}"
+            data-field="${d.name}"
+          >
+            <label class="check"
+              ><input
+                type="checkbox"
+                id="${id}"
+                name="${d.name}"
+                ${v ? raw("checked") : ""}
+              /><span class="check-box"
+                >${icon("check", { size: 12, stroke: 3 })}</span
+              ><span>${d.label}</span></label
+            >${d.hint
+              ? html`<p class="field-hint" id="${id}-h">${d.hint}</p>`
+              : ""}
+            <p class="field-err" id="${id}-err" role="alert"></p>
+          </div>`;
+        else if (t === "file")
+          c = html`<div class="file">
+            <input
+              class="file-input"
+              type="file"
+              id="${id}"
+              name="${d.name}"
+              accept="${d.accept || HX.cfg.uploads.acceptAttr}"
+              ${raw(req + ar)}
+            /><label for="${id}" class="file-drop"
+              >${icon("upload", { size: 18 })}<span class="file-main"
+                ><b class="file-name"
+                  >${d.current
+                    ? "Current file kept — choose to replace"
+                    : "Choose a file"}</b
+                ><small
+                  >${d.fileHint || "PDF, JPG, PNG or WebP · max 5 MB"}</small
+                ></span
+              ><img class="file-thumb" alt="" hidden
+            /></label>
+          </div>`;
+        else if (t === "datetime")
+          c = html`<input
+            class="input"
+            type="datetime-local"
+            id="${id}"
+            name="${d.name}"
+            value="${HX.fmt.isoToIstLocal(v)}"
+            ${raw(req + ar)}
+          />`;
+        else
+          c = html`<input
+            class="input"
+            type="${t}"
+            id="${id}"
+            name="${d.name}"
+            value="${v}"
+            ${raw(
+              req +
+                ar +
+                attrs +
+                (t === "number"
+                  ? ' step="' + (d.step || 1) + '" inputmode="numeric"'
+                  : ""),
+            )}
+          />`;
+        return html`<div
+          class="field ${d.full ? "field-full" : ""}"
+          data-field="${d.name}"
+        >
+          <label for="${id}"
+            >${d.label}${d.required
+              ? html`<i class="req" aria-hidden="true">*</i>`
+              : ""}${d.optional
+              ? html`<small class="opt">Optional</small>`
+              : ""}</label
+          >${c}${d.hint
+            ? html`<p class="field-hint" id="${id}-h">${d.hint}</p>`
+            : ""}
+          <p class="field-err" id="${id}-err" role="alert"></p>
+        </div>`;
+      });
+    },
+    bind(form) {
+      form.addEventListener("change", (e) => {
+        const i = e.target;
+        if (i.type !== "file") return;
+        const f = i.files[0],
+          lab = form.querySelector('label.file-drop[for="' + i.id + '"]');
+        if (!lab) return;
+        const n = lab.querySelector(".file-name"),
+          th = lab.querySelector(".file-thumb");
+        if (!f) {
+          n.textContent = "Choose a file";
+          th.hidden = true;
+          return;
+        }
+        n.textContent = f.name + " · " + HX.fmt.bytes(f.size);
+        if (/^image\//.test(f.type)) {
+          th.src = URL.createObjectURL(f);
+          th.hidden = false;
+        } else th.hidden = true;
+        const err = HX.fields.fileError(f);
+        HX.fields.showErrors(form, { [i.name]: err || "" });
+      });
+      form.addEventListener(
+        "blur",
+        (e) => {
+          const i = e.target;
+          if (
+            i.dataset &&
+            i.closest("[data-field]") &&
+            i.required &&
+            i.type !== "file"
+          ) {
+            const w = i.closest("[data-field]");
+            if (!i.value.trim())
+              HX.fields.showErrors(form, { [w.dataset.field]: "Required" });
+            else HX.fields.showErrors(form, { [w.dataset.field]: "" });
+          }
+        },
+        true,
+      );
+    },
+    fileError(f) {
+      if (!f) return null;
+      if (f.size > HX.cfg.uploads.maxBytes) return "File exceeds 5 MB";
+      if (!HX.cfg.uploads.accept.includes(f.type))
+        return "Only PDF, JPG, PNG or WebP files";
+      return null;
+    },
+    read(form, defs) {
+      const v = {};
+      defs.forEach((d) => {
+        if (d.type === "heading") return;
+        const el = form.elements[d.name];
+        if (!el) return;
+        const t = d.type || "text";
+        if (t === "checkbox") v[d.name] = el.checked;
+        else if (t === "file") v[d.name] = el.files[0] || null;
+        else if (t === "list")
+          v[d.name] = el.value
+            .split("\n")
+            .map((x) => x.trim())
+            .filter(Boolean);
+        else if (t === "number")
+          v[d.name] = el.value === "" ? null : Number(el.value);
+        else if (t === "datetime") v[d.name] = HX.fmt.istLocalToIso(el.value);
+        else v[d.name] = t === "password" ? el.value : el.value.trim();
+      });
+      return v;
+    },
+    validate(defs, v) {
+      const e = {};
+      const em = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      defs.forEach((d) => {
+        if (d.type === "heading" || d.skip) return;
+        const val = v[d.name],
+          t = d.type || "text";
+        const empty =
+          val == null ||
+          val === "" ||
+          (Array.isArray(val) && !val.length) ||
+          (val === false && t !== "checkbox");
+        if (
+          d.required &&
+          (empty || (t === "checkbox" && !val)) &&
+          !(t === "file" && d.current)
+        ) {
+          e[d.name] =
+            t === "file"
+              ? "Upload required"
+              : t === "checkbox"
+                ? "Please accept to continue"
+                : "Required";
+          return;
+        }
+        if (empty) return;
+        if (t === "email" && !em.test(val))
+          e[d.name] = "Enter a valid email address";
+        else if (
+          t === "tel" &&
+          !/^\+?[0-9]{10,13}$/.test(String(val).replace(/[\s-]/g, ""))
+        )
+          e[d.name] = "Enter a valid phone number";
+        else if (t === "url" && !/^https?:\/\/\S+\.\S+/i.test(val))
+          e[d.name] = "Enter a full URL starting with https://";
+        else if (
+          t === "number" &&
+          ((d.min != null && val < d.min) || (d.max != null && val > d.max))
+        )
+          e[d.name] = "Must be between " + d.min + " and " + d.max;
+        else if (d.minlength && val.length < d.minlength)
+          e[d.name] = "Use at least " + d.minlength + " characters.";
+        else if (t === "file") {
+          const fe = HX.fields.fileError(val);
+          if (fe) e[d.name] = fe;
+        } else if (d.pattern && !new RegExp(d.pattern).test(val))
+          e[d.name] = d.patternMsg || "Invalid format";
+        if (!e[d.name] && d.validate) {
+          const m = d.validate(val, v);
+          if (m) e[d.name] = m;
+        }
+      });
+      return e;
+    },
+    showErrors(form, errs) {
+      Object.keys(errs).forEach((k) => {
+        const w = form.querySelector('[data-field="' + k + '"]');
+        if (!w) return;
+        const p = w.querySelector(".field-err"),
+          i = w.querySelector("input,select,textarea");
+        p.textContent = errs[k] || "";
+        w.classList.toggle("has-err", !!errs[k]);
+        if (i) i.setAttribute("aria-invalid", errs[k] ? "true" : "false");
+      });
+    },
+  };
+
+  /* ------------------------------ boot splash ------------------------------ */
+  HX.splash = function () {
+    const overlay = document.createElement("div");
+    overlay.id = "kq-splash-overlay";
+    overlay.innerHTML = `
+    <div class="kq-splash-inner" aria-hidden="true">
+      <span class="kq-logo-wrap">
+        <span class="kq-k">K</span><span class="kq-collapse-part">nowledge </span><span class="kq-quest">Quest</span>
+      </span>
+    </div>
+  `;
+    document.body.appendChild(overlay);
+
+    const middleText = overlay.querySelector(".kq-collapse-part");
+
+    if (middleText) {
+      // 1. Lock in the full pixel width of "nowledge " right away
+      middleText.style.maxWidth = middleText.scrollWidth + "px";
+
+      // 2. Hold "Knowledge Quest" for 500ms, then collapse into "KQuest"
+      setTimeout(() => {
+        requestAnimationFrame(() => {
+          middleText.classList.add("is-shrunk");
+        });
+      }, 500);
+    }
+
+    const finishSplash = () => {
+      if (!overlay.isConnected) return;
+      overlay.classList.add("is-hidden");
+      setTimeout(() => overlay.remove(), 600);
+    };
+
+    // Dismiss after the shrink finishes, with a max fallback timer
+    if (document.readyState === "complete") {
+      setTimeout(finishSplash, 1400);
+    } else {
+      window.addEventListener("load", () => setTimeout(finishSplash, 1400));
+    }
+    setTimeout(finishSplash, 2400);
+  };
+
+  /* ------------------------------ boot ------------------------------ */
+  HX.boot = async function () {
+    const b = document.body;
+    HX.scope = b.dataset.scope;
+    HX.page = b.dataset.page;
+    HX.root = b.dataset.root || "";
+    HX.splash();
+    const main = $("#main");
+    try {
+      if (b.dataset.auth && !HX.session.get(b.dataset.auth)) {
+        location.replace(
+          HX.root +
+            b.dataset.auth +
+            "/login.html?next=" +
+            encodeURIComponent(
+              location.pathname.split("/").slice(-2).join("/"),
+            ),
+        );
+        return;
+      }
+      HX.mount(main, HX.skeleton(4, "page-skel"));
+      const site = await HX.api.get("/public/site");
+      HX.site = site;
+      HX.setClock(site.serverTime);
+      HX.ed = site.edition ? site.edition.cfg : null;
+      HX.theme.applyDefault(
+        site.content && site.content.theme && site.content.theme.default,
+      );
+      HX.nav.render();
+      const fn = HX.pages[HX.page];
+      const run = async () => {
+        try {
+          HX.mount(main, HX.skeleton(4, "page-skel"));
+          await fn({ el: main, site });
+          HX.reveal(main);
+          HX.startTicker();
+        } catch (e) {
+          if (e.status === 401 && b.dataset.auth) {
+            HX.session.clear(b.dataset.auth);
+            location.replace(HX.root + b.dataset.auth + "/login.html");
+            return;
+          }
+          HX.mount(main, HX.errorState(e));
+        }
+      };
+      main.addEventListener("click", (e) => {
+        if (e.target.closest("[data-retry]")) run();
+      });
+      if (fn) await run();
+      HX.startTicker();
+    } catch (e) {
+      HX.mount(main, HX.errorState(e));
+    }
+  };
+})(window.HX);

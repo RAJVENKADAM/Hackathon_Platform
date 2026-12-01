@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Focused tasks for Render + Atlas backend and GitHub Pages frontend production readiness.",
+  "tasks": [
+    {
+      "type": "transform",
+      "id": "001-configure-frontend-api-origins",
+      "description": "Allow the GitHub Pages frontend to reach the separately hosted API while preserving local same-origin use.",
+      "reason": "The assessment identifies a relative API URL, default-on mock mode, and no explicit CORS policy as deployment blockers.",
+      "requirements": "Addresses assessment issues: “Production blocker: legacy mock mode is enabled by default” and “Origin coupling and missing CORS policy are deployment blockers.” Add a documented, non-secret frontend API-base configuration suitable for a static frontend and an explicit backend allowed-origin configuration. Preserve credentials: include for session requests and allow credentials only for exact configured origins; reject unapproved origins and do not use wildcard origins with credentials. Keep local same-origin behavior. Ensure mock-backed behavior cannot silently become the production data path; make mock use an explicit development choice or fail closed in production. Update impacted frontend request/configuration behavior and add focused tests for same-origin, approved-origin, rejected-origin, credential, and production mock-mode cases. Do not put secret values in frontend assets.",
+      "dependencies": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "002-separate-health-and-shutdown",
+      "description": "Report process liveness separately from MongoDB readiness and close resources cleanly on termination.",
+      "reason": "The assessment found an always-successful health response and no graceful shutdown behavior.",
+      "requirements": "Addresses assessment issues: “Health endpoint is liveness-only, not readiness” and “No graceful shutdown is implemented.” Provide a liveness response that indicates only whether the process can respond, and a readiness response that fails with a non-success status when MongoDB is not ready. Preserve the existing health URL as a compatibility alias or document any necessary compatibility change. Handle SIGTERM and SIGINT by stopping new HTTP work, allowing in-flight requests a bounded drain period, then closing the HTTP server and Mongoose connection; make shutdown idempotent and ensure forced termination remains bounded. Test ready/disconnected database semantics and graceful/forced shutdown without contacting Atlas or deploying.",
+      "dependencies": [
+        "001-configure-frontend-api-origins"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "003-bound-database-and-upstream-work",
+      "description": "Bound collection reads and external request duration without changing established workflows unnecessarily.",
+      "reason": "The assessment identifies unbounded admin collection reads and GitHub fetches without explicit timeouts.",
+      "requirements": "Addresses assessment issues: “Several API collection reads are unbounded and can raise CPU/heap pressure,” “GitHub upstream calls have weaker timeout/resilience controls than Groq,” and “Request and upload boundaries are partly constrained.” Add bounded pagination to the evidenced collection-wide admin team, executive, and review-form reads, and update their current UI consumers in the same change so existing sorting, filtering, and record access remain usable. Use bounded projections only where the response contract supports them, and add/adjust indexes only when query shape or explain/measurement supports the change. Apply an explicit timeout to GitHub metadata and commit calls; do not add unbounded retries. Retain the existing 1 MB JSON, two-file, 5 MB-per-file upload limits. Test pagination boundaries, upload rejection limits, and upstream timeout behavior. Measure concurrent in-memory upload pressure and document a safe aggregate concurrency ceiling against the intended Render memory budget before setting one; do not guess a number or move storage services speculatively. Record a local baseline for relevant query/response cost and make CPU/load tuning only where that evidence identifies a bottleneck.",
+      "dependencies": [
+        "002-separate-health-and-shutdown"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "security",
+      "id": "004-session-otp-security-validation",
+      "description": "Make production session behavior explicit and close the OTP delivery gap safely.",
+      "reason": "The assessment found deployment-sensitive session settings, no production OTP provider, and insufficient HTTP production-readiness tests.",
+      "requirements": "Addresses assessment issues: “Session and authentication controls need deployment verification” and “The current focused test suite passes but does not cover HTTP production readiness.” Preserve HttpOnly and Secure production cookies, make the SameSite policy explicit and configurable only within valid secure-cookie constraints, and document that the correct policy depends on the unresolved custom-domain/cross-site decision and browser third-party-cookie behavior. Do not weaken the current production OTP fail-closed behavior or claim a code was delivered: keep production OTP requests unsuccessful until a real provider is selected and configured, and document this as a release blocker. Add focused tests for production cookie flags, origin/session behavior, OTP production failure and local development behavior, plus regression coverage for readiness, shutdown, pagination, upload limits, and upstream timeout. Update operator/developer documentation with configuration names, setup expectations, local compatibility, and the unresolved domain/cookie and mail-provider decisions. Do not add a generic dependency/CVE scan or choose a provider.",
+      "dependencies": [
+        "003-bound-database-and-upstream-work"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    }
+  ],
+  "metadata": {
+    "planName": "render-atlas-production-readiness",
+    "projectName": "knowledge-quest-platform",
+    "language": "javascript",
+    "createdAt": "2026-12-01T08:52:18+05:30",
+    "version": "1.0"
+  }
+}

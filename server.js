@@ -1,0 +1,2460 @@
+"use strict";
+
+require("dotenv").config();
+const path = require("path");
+const crypto = require("crypto");
+const express = require("express");
+const mongoose = require("mongoose");
+const multer = require("multer");
+const {
+  allowedOriginMiddleware,
+  parsePagination,
+  sessionCookiePolicy,
+  positiveInteger,
+  DEFAULT_JSON_LIMIT,
+  DEFAULT_FILE_SIZE,
+  DEFAULT_FILE_COUNT,
+} = require("./production-config");
+const {
+  groqUpstreamFailure,
+  normalizeRepoAnalysis,
+  repoReviewSignals,
+  reviewScores,
+} = require("./review-utils");
+
+const app = express();
+const api = express.Router();
+app.use(allowedOriginMiddleware(process.env));
+const port = Number(process.env.PORT) || 8321;
+const shutdownTimeoutMs = positiveInteger(
+  process.env.SHUTDOWN_TIMEOUT_MS,
+  10000,
+);
+const githubTimeoutMs = positiveInteger(
+  process.env.GITHUB_REQUEST_TIMEOUT_MS,
+  10000,
+);
+sessionCookiePolicy(process.env);
+const mongoUri =
+  process.env.MONGO_URI || "mongodb://127.0.0.1:27017/knowledge_quest";
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const now = () => new Date();
+const randomId = (prefix) =>
+  prefix + "_" + crypto.randomBytes(8).toString("hex");
+const digest = (value) =>
+  crypto.createHash("sha256").update(value).digest("hex");
+const fail = (status, message, fields) =>
+  Object.assign(new Error(message), { status, fields });
+const sameSecret = (candidate, actual) => {
+  const a = Buffer.from(String(candidate || ""));
+  const b = Buffer.from(String(actual || ""));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+
+const configSchema = new mongoose.Schema(
+  {
+    key: { type: String, unique: true, required: true },
+    value: { type: mongoose.Schema.Types.Mixed, required: true },
+  },
+  { versionKey: false },
+);
+const domainSchema = new mongoose.Schema(
+  {
+    _id: String,
+    name: String,
+    slug: String,
+    description: String,
+    color: String,
+    icon: String,
+    order: Number,
+    openInnovation: Boolean,
+  },
+  { versionKey: false },
+);
+const catalogSchema = new mongoose.Schema(
+  { _id: String, name: String, priority: Number },
+  { versionKey: false },
+);
+const memberSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true },
+    name: { type: String, required: true },
+    email: { type: String, required: true, lowercase: true, trim: true },
+    phone: String,
+    college: String,
+    department: String,
+    year: String,
+    section: String,
+    role: { type: String, enum: ["leader", "member"], required: true },
+  },
+  { _id: false },
+);
+const teamSchema = new mongoose.Schema(
+  {
+    id: { type: String, unique: true, required: true },
+    ref: { type: String, unique: true, required: true },
+    teamId: { type: String, unique: true, sparse: true },
+    name: { type: String, required: true, trim: true },
+    nameCanonical: { type: String, required: true },
+    size: { type: Number, required: true },
+    domainId: { type: String, required: true },
+    repoUrl: { type: String, default: "" },
+    problemId: { type: String, default: "" },
+    customProblem: { type: mongoose.Schema.Types.Mixed, default: null },
+    submission: { type: mongoose.Schema.Types.Mixed, default: null },
+    members: { type: [memberSchema], required: true },
+    payment: { type: mongoose.Schema.Types.Mixed, default: null },
+    paymentStatus: {
+      type: String,
+      enum: ["pending", "verified", "rejected", "not_required"],
+      required: true,
+    },
+    approvalStatus: {
+      type: String,
+      enum: ["pending", "approved", "rejected", "correction"],
+      default: "pending",
+    },
+    rejectionReason: { type: String, default: "" },
+    createdAt: { type: Date, default: now },
+  },
+  { timestamps: false },
+);
+teamSchema.index({ "members.email": 1 }, { unique: true });
+teamSchema.index({ nameCanonical: 1 }, { unique: true, sparse: true });
+
+const reviewCriterionSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true },
+    label: { type: String, required: true, trim: true },
+    maxScore: { type: Number, required: true, min: 1, max: 100 },
+  },
+  { _id: false },
+);
+const reviewFormSchema = new mongoose.Schema(
+  {
+    id: { type: String, unique: true, required: true },
+    title: { type: String, required: true, trim: true },
+    criteria: { type: [reviewCriterionSchema], required: true },
+    createdBy: { type: String, required: true },
+    createdAt: { type: Date, default: now },
+    updatedAt: { type: Date, default: now },
+  },
+  { versionKey: false },
+);
+const teamReviewSchema = new mongoose.Schema(
+  {
+    id: { type: String, unique: true, required: true },
+    formId: { type: String, required: true },
+    formTitle: { type: String, required: true },
+    teamId: { type: String, required: true },
+    scores: { type: mongoose.Schema.Types.Mixed, default: {} },
+    reviewerNotes: { type: String, default: "" },
+    updatedBy: { type: String, required: true },
+    createdAt: { type: Date, default: now },
+    updatedAt: { type: Date, default: now },
+  },
+  { versionKey: false },
+);
+teamReviewSchema.index({ formId: 1, teamId: 1 }, { unique: true });
+const repositoryAnalysisSchema = new mongoose.Schema(
+  {
+    teamId: { type: String, unique: true, required: true },
+    repoUrl: { type: String, required: true },
+    report: { type: mongoose.Schema.Types.Mixed, required: true },
+    updatedAt: { type: Date, default: now },
+  },
+  { versionKey: false },
+);
+
+const executiveSchema = new mongoose.Schema(
+  {
+    id: { type: String, unique: true, required: true },
+    name: { type: String, required: true },
+    email: {
+      type: String,
+      unique: true,
+      required: true,
+      lowercase: true,
+      trim: true,
+    },
+    clubId: String,
+    designationId: String,
+    year: String,
+    section: String,
+    photo: String,
+    status: {
+      type: String,
+      enum: ["pending", "approved", "rejected"],
+      default: "pending",
+    },
+    visible: { type: Boolean, default: true },
+    isMentor: { type: Boolean, default: false },
+    order: { type: Number, default: 1 },
+    createdAt: { type: Date, default: now },
+  },
+  { versionKey: false },
+);
+const otpSchema = new mongoose.Schema(
+  {
+    email: { type: String, required: true, lowercase: true, trim: true },
+    purpose: { type: String, required: true },
+    codeHash: { type: String, required: true },
+    attempts: { type: Number, default: 0 },
+    sentAt: { type: Date, required: true },
+    expiresAt: { type: Date, required: true },
+  },
+  { versionKey: false },
+);
+otpSchema.index({ email: 1, purpose: 1 }, { unique: true });
+otpSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+const verificationSchema = new mongoose.Schema(
+  {
+    tokenHash: { type: String, unique: true, required: true },
+    email: { type: String, required: true, lowercase: true },
+    purpose: { type: String, required: true },
+    expiresAt: { type: Date, required: true },
+  },
+  { versionKey: false },
+);
+verificationSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+const sessionSchema = new mongoose.Schema(
+  {
+    tokenHash: { type: String, unique: true, required: true },
+    role: { type: String, enum: ["admin", "participant"], required: true },
+    email: { type: String, required: true, lowercase: true },
+    expiresAt: { type: Date, required: true },
+  },
+  { versionKey: false },
+);
+sessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+const accountSchema = new mongoose.Schema(
+  {
+    email: {
+      type: String,
+      unique: true,
+      required: true,
+      lowercase: true,
+      trim: true,
+    },
+    role: {
+      type: String,
+      enum: ["participant", "member", "executive"],
+      required: true,
+    },
+    ownerId: { type: String, required: true },
+    passwordSalt: String,
+    passwordHash: String,
+    loginFailures: { type: Number, default: 0 },
+    lockedUntil: Date,
+    createdAt: { type: Date, default: now },
+  },
+  { versionKey: false },
+);
+
+const Config = mongoose.model("Config", configSchema);
+const Domain = mongoose.model("Domain", domainSchema);
+const Club = mongoose.model("Club", catalogSchema);
+const Designation = mongoose.model("Designation", catalogSchema);
+const Team = mongoose.model("Team", teamSchema);
+const ReviewForm = mongoose.model("ReviewForm", reviewFormSchema);
+const TeamReview = mongoose.model("TeamReview", teamReviewSchema);
+const RepositoryAnalysis = mongoose.model(
+  "RepositoryAnalysis",
+  repositoryAnalysisSchema,
+);
+const Executive = mongoose.model("Executive", executiveSchema);
+const Otp = mongoose.model("Otp", otpSchema);
+const Verification = mongoose.model("Verification", verificationSchema);
+const Session = mongoose.model("Session", sessionSchema);
+const Account = mongoose.model("Account", accountSchema);
+const resourceSchema = new mongoose.Schema(
+  {
+    bucket: { type: String, required: true },
+    id: { type: String, required: true },
+    data: { type: mongoose.Schema.Types.Mixed, required: true },
+  },
+  { versionKey: false, timestamps: true },
+);
+resourceSchema.index({ bucket: 1, id: 1 }, { unique: true });
+const Resource = mongoose.model("Resource", resourceSchema);
+
+function asyncRoute(handler) {
+  return (req, res, next) =>
+    Promise.resolve(handler(req, res, next)).catch(next);
+}
+function required(body, fields) {
+  const missing = {};
+  fields.forEach((field) => {
+    if (body[field] == null || String(body[field]).trim() === "")
+      missing[field] = "Required";
+  });
+  if (Object.keys(missing).length)
+    throw fail(422, "Please complete the required fields.", missing);
+}
+function validateEmail(email) {
+  if (!emailPattern.test(String(email || "")))
+    throw fail(422, "Enter a valid email address.", {
+      email: "Enter a valid email address.",
+    });
+}
+function reviewFormData(body, current) {
+  const title = String(body.title || "").trim();
+  if (!title || title.length > 120)
+    throw fail(422, "Enter a review form title up to 120 characters.", {
+      title: "A title is required (maximum 120 characters).",
+    });
+  if (!Array.isArray(body.criteria) || body.criteria.length < 3)
+    throw fail(422, "Add at least three review criteria.", {
+      criteria: "Add at least three criteria.",
+    });
+  if (body.criteria.length > 12)
+    throw fail(422, "A review form can contain at most 12 criteria.", {
+      criteria: "Use 12 criteria or fewer.",
+    });
+  const knownIds = new Set((current && current.criteria || []).map((item) => item.id));
+  const criterionIds = new Set();
+  const labels = new Set();
+  const criteria = body.criteria.map((item, index) => {
+    const label = String((item && item.label) || "").trim();
+    const maxScore = Number(item && item.maxScore);
+    const normalized = label.toLowerCase();
+    if (!label || label.length > 100)
+      throw fail(422, "Every criterion needs a name up to 100 characters.", {
+        criteria: "Criterion " + (index + 1) + " needs a valid name.",
+      });
+    if (labels.has(normalized))
+      throw fail(422, "Review criterion names must be unique.", {
+        criteria: "Remove duplicate criterion names.",
+      });
+    labels.add(normalized);
+    if (!Number.isInteger(maxScore) || maxScore < 1 || maxScore > 100)
+      throw fail(422, "Each criterion must have a maximum from 1 to 100.", {
+        criteria: "Criterion " + (index + 1) + " needs a maximum from 1 to 100.",
+      });
+    const requestedId = String((item && item.id) || "");
+    const id = knownIds.has(requestedId) ? requestedId : randomId("criterion");
+    if (criterionIds.has(id))
+      throw fail(422, "Review criterion IDs must be unique.", {
+        criteria: "Remove duplicate criteria.",
+      });
+    criterionIds.add(id);
+    return {
+      id,
+      label,
+      maxScore,
+    };
+  });
+  return { title, criteria };
+}
+function parsePayload(req, res, next) {
+  if (!req.is("multipart/form-data")) return next();
+  try {
+    const body = JSON.parse(req.body.payload || "{}");
+    (req.files || []).forEach((file) => {
+      const field = file.fieldname
+        .replace(/\[\d+\]/g, "")
+        .split(".")
+        .pop();
+      body[field] = {
+        name: file.originalname,
+        size: file.size,
+        type: file.mimetype,
+        dataUrl:
+          "data:" + file.mimetype + ";base64," + file.buffer.toString("base64"),
+      };
+    });
+    req.body = body;
+    next();
+  } catch (error) {
+    next(fail(400, "Invalid multipart request payload."));
+  }
+}
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: DEFAULT_FILE_SIZE, files: DEFAULT_FILE_COUNT },
+});
+api.use(express.json({ limit: DEFAULT_JSON_LIMIT }));
+api.use(upload.any());
+api.use(parsePayload);
+
+async function siteConfig() {
+  const doc = await Config.findOne({ key: "site" }).lean();
+  return doc && doc.value;
+}
+async function siteValue() {
+  const doc = await Config.findOne({ key: "site" }).lean();
+  return (doc && doc.value) || {};
+}
+async function resourceRows(collection) {
+  const rows = await Resource.find({ bucket: collection })
+    .sort({ "data.order": 1, createdAt: 1 })
+    .lean();
+  return rows.map((row) => Object.assign({ id: row.id }, row.data));
+}
+const resourceCollections = new Set([
+  "problems",
+  "timeline",
+  "faqs",
+  "organisers",
+  "sponsors",
+  "faculty",
+  "committees",
+]);
+const catalogCollections = new Set(["clubs", "designations"]);
+function mapDomain(row) {
+  return Object.assign({ id: row._id }, row);
+}
+async function useVerification(token, email, purpose) {
+  const doc = await Verification.findOneAndDelete({
+    tokenHash: digest(String(token || "")),
+    email: String(email).toLowerCase(),
+    purpose,
+    expiresAt: { $gt: now() },
+  });
+  if (!doc)
+    throw fail(
+      403,
+      "Email verification expired or missing. Verify your email again.",
+    );
+}
+async function createOtp(email, purpose) {
+  if (process.env.NODE_ENV === "production") {
+    throw fail(
+      503,
+      "Email delivery is not configured. Configure an OTP mail provider before production use.",
+    );
+  }
+  const previous = await Otp.findOne({ email, purpose }).lean();
+  const wait = previous
+    ? 30 - Math.floor((Date.now() - previous.sentAt.getTime()) / 1000)
+    : 0;
+  if (wait > 0)
+    throw fail(429, "Please wait before requesting another code.", {
+      resendAfter: wait,
+    });
+  const code = String(crypto.randomInt(100000, 1000000));
+  const sentAt = now();
+  await Otp.findOneAndUpdate(
+    { email, purpose },
+    {
+      codeHash: digest(code),
+      attempts: 0,
+      sentAt,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
+  );
+  console.info("[local OTP]", email, code);
+  return { sent: true, resendAfter: 30, devOtp: code };
+}
+async function issueSession(email, role) {
+  const token = crypto.randomBytes(32).toString("base64url");
+  await Session.create({
+    tokenHash: digest(token),
+    role,
+    email,
+    expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+  });
+  return token;
+}
+function sessionCookieName(role) {
+  return role === "admin" ? "kquest_admin" : "kquest_participant";
+}
+function setSessionCookie(res, token, role) {
+  const policy = sessionCookiePolicy(process.env);
+  const flags = [
+    "Path=/api/v1",
+    "HttpOnly",
+    `SameSite=${policy.sameSite}`,
+    "Max-Age=2592000",
+  ];
+  if (policy.secure) flags.push("Secure");
+  res.append(
+    "Set-Cookie",
+    sessionCookieName(role) + "=" + token + "; " + flags.join("; "),
+  );
+}
+function sessionToken(req, role) {
+  const name = sessionCookieName(role);
+  const cookie = (req.headers.cookie || "")
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(name + "="));
+  return cookie ? cookie.slice(name.length + 1) : "";
+}
+async function requireRole(req, role) {
+  const token = sessionToken(req, role);
+  const session = await Session.findOne({
+    tokenHash: digest(token),
+    role,
+    expiresAt: { $gt: now() },
+  }).lean();
+  if (!session)
+    throw fail(
+      401,
+      role === "admin" ? "Admin sign-in required." : "Sign in to continue.",
+    );
+  req.auth = session;
+  return session;
+}
+function hashPassword(password, salt) {
+  return crypto.scryptSync(password, salt, 64).toString("hex");
+}
+function validatePassword(password) {
+  if (
+    typeof password !== "string" ||
+    password.length < 12 ||
+    password.length > 128
+  ) {
+    throw fail(422, "Use a password between 12 and 128 characters.", {
+      password: "Use at least 12 characters (maximum 128).",
+    });
+  }
+}
+function globalChallenge(config) {
+  const startValue = config.challengeOpensAt || config.eventDate;
+  const start = startValue ? new Date(startValue).getTime() : NaN;
+  if (!Number.isFinite(start)) return { state: "not_started", challenge: null };
+  const endsAt = start + 24 * 60 * 60 * 1000,
+    time = Date.now();
+  return {
+    state: time < start ? "not_started" : time < endsAt ? "running" : "ended",
+    challenge: { startedAt: start, endsAt, extensions: [] },
+  };
+}
+function canonicalEdition(edition) {
+  if (!edition) return null;
+  const cfg = Object.assign({}, edition.cfg || {});
+  cfg.eventName = "KQuest";
+  cfg.eventShortName = "KQuest";
+  cfg.edition = String(cfg.edition || "2027");
+  delete cfg.tagline;
+  delete cfg.eventLogo;
+  delete cfg.heroHeadline;
+  delete cfg.heroCTA;
+  delete cfg.secondaryCTA;
+  return Object.assign({}, edition, { cfg });
+}
+function githubCoordinates(value) {
+  const match =
+    /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/.exec(
+      String(value || "").trim(),
+    );
+  if (!match)
+    throw fail(422, "Enter a public GitHub repository URL.", {
+      url: "Use https://github.com/owner/repository.",
+    });
+  return { owner: match[1], repo: match[2] };
+}
+async function githubData(url) {
+  const { owner, repo } = githubCoordinates(url);
+  const base =
+    "https://api.github.com/repos/" +
+    encodeURIComponent(owner) +
+    "/" +
+    encodeURIComponent(repo);
+  const headers = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "KQuest-2027",
+  };
+  const upstream = new AbortController();
+  const timeout = setTimeout(() => upstream.abort(), githubTimeoutMs);
+  let repoResponse;
+  let commitResponse;
+  try {
+    [repoResponse, commitResponse] = await Promise.all([
+      fetch(base, { headers, signal: upstream.signal }),
+      fetch(base + "/commits?per_page=30", {
+        headers,
+        signal: upstream.signal,
+      }),
+    ]);
+  } catch (error) {
+    if (upstream.signal.aborted) {
+      throw fail(504, "GitHub did not respond before the configured timeout.");
+    }
+    throw fail(502, "GitHub could not provide repository details right now.");
+  } finally {
+    clearTimeout(timeout);
+  }
+  if (repoResponse.status === 404)
+    throw fail(
+      422,
+      "Repository not found or private. Connect a public repository.",
+    );
+  if (!repoResponse.ok || !commitResponse.ok)
+    throw fail(502, "GitHub could not provide repository details right now.");
+  const info = await repoResponse.json(),
+    commits = await commitResponse.json();
+  return {
+    repo: {
+      fullName: info.full_name,
+      url: info.html_url,
+      defaultBranch: info.default_branch,
+      language: info.language,
+      createdAt: info.created_at,
+      pushedAt: info.pushed_at,
+      stars: info.stargazers_count,
+      forks: info.forks_count,
+      openIssues: info.open_issues_count,
+      sizeKb: info.size,
+    },
+    commits: commits.map((item) => ({
+      sha: item.sha,
+      message: (item.commit.message || "").split("\n")[0],
+      author:
+        (item.author && item.author.login) ||
+        (item.commit.author && item.commit.author.name) ||
+        "Unknown",
+      date: item.commit.author && item.commit.author.date,
+      url: item.html_url,
+    })),
+    branches: [],
+    pushes: [],
+    latestFiles: [],
+  };
+}
+async function groqRepositoryAnalysis(data) {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey)
+    throw fail(503, "Groq analysis is unavailable: GROQ_API_KEY is not configured.");
+  const repositoryActivity = repoReviewSignals(data);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
+  let response;
+  try {
+    response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Authorization: "Bearer " + apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
+        temperature: 0.15,
+        max_tokens: 900,
+        response_format: { type: "json_object" },
+        messages: [
+          {
+            role: "system",
+            content:
+              "Act as a neutral hackathon judging assistant. Use only the supplied anonymized GitHub repository metadata to write a concise qualitative summary, 2 to 4 evidence-based strengths, and 2 to 4 constructive improvement areas. Repository activity is not proof of code quality, functionality, project impact, or individual contribution. Do not claim to have inspected source files. Do not score, rate, rank, compare teams, recommend a winner, or mention marks or placements. Return only JSON with string fields summary and arrays strengths and improvements.",
+          },
+          {
+            role: "user",
+            content: JSON.stringify({ repositoryActivity }),
+          },
+        ],
+      }),
+    });
+  } catch (error) {
+    if (error.name === "AbortError")
+      throw fail(504, "Groq analysis timed out. Try again.");
+    throw fail(502, "Could not reach the Groq AI service.");
+  } finally {
+    clearTimeout(timeout);
+  }
+  if (response.status === 429)
+    throw fail(503, "Groq is temporarily rate-limited. Try again shortly.");
+  if (!response.ok) {
+    let providerCode;
+    try {
+      const body = await response.json();
+      const code = body.error && body.error.code;
+      if (typeof code === "string")
+        providerCode = code.replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 64);
+    } catch (error) {
+      providerCode = undefined;
+    }
+    console.error("Groq repository analysis request failed", {
+      status: response.status,
+      code: providerCode,
+      requestId: response.headers.get("x-request-id") || undefined,
+    });
+    const failure = groqUpstreamFailure(response.status);
+    throw fail(failure.status, failure.message);
+  }
+  let result;
+  try {
+    result = await response.json();
+  } catch (error) {
+    throw fail(502, "Groq returned an unreadable response.");
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(result.choices[0].message.content);
+  } catch (error) {
+    throw fail(502, "Groq returned a summary in an invalid format.");
+  }
+  return Object.assign(normalizeRepoAnalysis(parsed), {
+    analyzedAt: now(),
+    limitations: [
+      "This qualitative summary uses repository metadata only; source files were not sent to Groq or inspected.",
+      "Repository activity alone cannot establish code quality, project functionality, or individual contribution.",
+    ],
+  });
+}
+function publicTeam(team, config) {
+  const members = team.members.map((member) => ({
+    id: member.id,
+    name: member.name,
+    email: member.email,
+    phone: member.phone,
+    college: member.college,
+    department: member.department,
+    year: member.year,
+    section: member.section,
+    role: member.role,
+  }));
+  const fee = (Number(config.registrationFee) || 0) * team.size;
+  return Object.assign(team.toObject ? team.toObject() : team, {
+    members,
+    fee,
+    domainName: team.domainId,
+    challengeState: "not_started",
+  });
+}
+
+api.get("/health/live", (req, res) =>
+  res.status(200).json({ ok: true, database: "not_checked" }),
+);
+api.get("/health/ready", (req, res) => {
+  const ready = mongoose.connection.readyState === 1;
+  res.status(ready ? 200 : 503).json({ ok: ready, database: ready ? "ready" : "unavailable" });
+});
+api.get("/health", (req, res) => {
+  const ready = mongoose.connection.readyState === 1;
+  res.status(ready ? 200 : 503).json({ ok: ready, database: ready ? "ready" : "unavailable" });
+});
+api.get(
+  "/public/site",
+  asyncRoute(async (req, res) => {
+    const [site, organisers, domains, problems] = await Promise.all([
+      siteValue(),
+      resourceRows("organisers"),
+      Domain.find().sort({ order: 1 }).lean(),
+      resourceRows("problems"),
+    ]);
+    const edition = canonicalEdition(site.edition);
+    res.json({
+      serverTime: Date.now(),
+      edition,
+      organisers,
+      sponsors: await resourceRows("sponsors"),
+      content: site.content || { footer: {}, social: {} },
+      counts: {
+        domains: domains.length,
+        problems: problems.filter((item) => item.status === "published").length,
+      },
+      mock: false,
+    });
+  }),
+);
+api.get(
+  "/public/domains",
+  asyncRoute(async (req, res) => {
+    const [domains, problems] = await Promise.all([
+      Domain.find().sort({ order: 1 }).lean(),
+      resourceRows("problems"),
+    ]);
+    const currentTime = Date.now();
+    res.json(
+      domains.map((domain) =>
+        Object.assign(mapDomain(domain), {
+          problemCount: problems.filter(
+            (problem) =>
+              problem.domainId === domain._id &&
+              problem.status === "published" &&
+              (!problem.releaseAt ||
+                Date.parse(problem.releaseAt) <= currentTime),
+          ).length,
+        }),
+      ),
+    );
+  }),
+);
+api.get(
+  "/public/problems",
+  asyncRoute(async (req, res) => {
+    const currentTime = Date.now();
+    const [problems, site] = await Promise.all([
+      resourceRows("problems"),
+      siteValue(),
+    ]);
+    res.json(
+      problems
+        .filter(
+          (problem) =>
+            problem.status === "published" &&
+            (!problem.releaseAt ||
+              Date.parse(problem.releaseAt) <= currentTime),
+        )
+        .map((problem) =>
+          Object.assign(problem, {
+            selectedBy: "available",
+            locked: !!(site.edition && site.edition.cfg.problemSelectionLocked),
+          }),
+        ),
+    );
+  }),
+);
+api.get(
+  "/public/timeline",
+  asyncRoute(async (req, res) => {
+    const rows = await resourceRows("timeline");
+    res.json(
+      rows
+        .filter((item) => item.published)
+        .sort((a, b) =>
+          (a.date + (a.startTime || "")).localeCompare(
+            b.date + (b.startTime || ""),
+          ),
+        ),
+    );
+  }),
+);
+api.get(
+  "/public/faqs",
+  asyncRoute(async (req, res) => {
+    const rows = await resourceRows("faqs");
+    res.json(
+      rows
+        .filter((item) => item.published !== false)
+        .sort((a, b) => (a.order || 0) - (b.order || 0)),
+    );
+  }),
+);
+api.get(
+  "/public/options",
+  asyncRoute(async (req, res) => {
+    const [clubs, designations, domains] = await Promise.all([
+      Club.find().sort({ name: 1 }).lean(),
+      Designation.find().sort({ priority: 1 }).lean(),
+      Domain.find().sort({ order: 1 }).lean(),
+    ]);
+    res.json({
+      clubs: clubs.map((item) => ({ id: item._id, name: item.name })),
+      designations: designations.map((item) => ({
+        id: item._id,
+        name: item.name,
+        priority: item.priority,
+      })),
+      domains: domains.map((item) => Object.assign({ id: item._id }, item)),
+    });
+  }),
+);
+api.get(
+  "/public/team",
+  asyncRoute(async (req, res) => {
+    const [applications, designations, clubs, faculty] = await Promise.all([
+      Executive.find({ status: "approved", visible: { $ne: false } })
+        .sort({ order: 1 })
+        .lean(),
+      Designation.find().lean(),
+      Club.find().lean(),
+      resourceRows("faculty"),
+    ]);
+    const roles = new Map(designations.map((item) => [item._id, item]));
+    const clubNames = new Map(clubs.map((item) => [item._id, item.name]));
+    res.json({
+      executives: applications.map((item) => {
+        const designation = roles.get(item.designationId) || {};
+        return {
+          id: item.id,
+          name: item.name,
+          photo: item.photo,
+          club: clubNames.get(item.clubId) || "",
+          designation: designation.name || "Executive",
+          priority: designation.priority || 99,
+          year: item.year,
+          section: item.section,
+          order: item.order,
+        };
+      }),
+      faculty: faculty
+        .filter((item) => item.visible !== false)
+        .sort((a, b) => (a.order || 0) - (b.order || 0)),
+    });
+  }),
+);
+api.get(
+  "/notifications",
+  asyncRoute(async (req, res) => {
+    const items = [];
+    const add = (id, type, title, body, at, level) =>
+      items.push({ id, type, title, body, at, level: level || "info" });
+    try {
+      const cfgDoc = await Config.findOne({ key: "site" }).lean();
+      const cfg =
+        (cfgDoc &&
+          cfgDoc.value &&
+          cfgDoc.value.edition &&
+          cfgDoc.value.edition.cfg) ||
+        {};
+      const t = Date.now();
+      if (cfg.registrationStatus === "open" && cfg.registrationDeadline) {
+        const d = Date.parse(cfg.registrationDeadline);
+        if (d > t && d - t < 7 * 864e5)
+          add(
+            "reg-dl",
+            "deadline",
+            "Registration closes soon",
+            "Registration closes " +
+              new Date(d).toLocaleString("en-IN", {
+                timeZone: "Asia/Kolkata",
+              }) +
+              " IST.",
+            d - 7 * 864e5,
+            "warn",
+          );
+        else if (d > t)
+          add(
+            "reg-open",
+            "registration",
+            "Registration is open",
+            "Teams can register until " +
+              new Date(d).toLocaleString("en-IN", {
+                timeZone: "Asia/Kolkata",
+              }) +
+              " IST.",
+            t - 36e5,
+          );
+      }
+      const timeline = (await resourceRows("timeline")).filter(
+        (e) => e.published && e.status !== "cancelled" && e.notify,
+      );
+      timeline.forEach((e) => {
+        const s = e.date
+          ? Date.parse(e.date + "T" + (e.startTime || "00:00") + ":00+05:30")
+          : NaN;
+        if (!Number.isFinite(s)) return;
+        if (s > t && s - t < 2 * 864e5)
+          add(
+            "tl-" + e.id,
+            "timeline",
+            e.activity + " starts soon",
+            new Date(s).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) +
+              " IST" +
+              (e.venue ? " · " + e.venue : ""),
+            s - 2 * 864e5,
+          );
+        if (e.status === "rescheduled")
+          add(
+            "tl-r-" + e.id,
+            "timeline",
+            e.activity + " rescheduled",
+            "New time: " +
+              new Date(s).toLocaleString("en-IN", {
+                timeZone: "Asia/Kolkata",
+              }) +
+              " IST",
+            s - 3 * 864e5,
+            "warn",
+          );
+      });
+      (await resourceRows("problems"))
+        .filter((p) => p.status === "published" && p.releaseAt)
+        .forEach((p) => {
+          const r = Date.parse(p.releaseAt);
+          if (Number.isFinite(r) && r <= t && t - r < 3 * 864e5)
+            add(
+              "pr-" + p.id,
+              "problem",
+              "Problem statement released",
+              p.title,
+              r,
+            );
+        });
+      /* per-participant: approval / payment / team updates when signed in */
+      const token = sessionToken(req, "participant");
+      if (token) {
+        const session = await Session.findOne({
+          tokenHash: digest(token),
+          role: "participant",
+          expiresAt: { $gt: now() },
+        }).lean();
+        if (session) {
+          const account = await Account.findOne({
+            email: session.email,
+            role: "participant",
+          }).lean();
+          if (account) {
+            const team = await Team.findOne({ id: account.ownerId }).lean();
+            if (team) {
+              add(
+                "pay-" + team.id,
+                "payment",
+                "Payment " + team.paymentStatus,
+                team.paymentStatus === "verified"
+                  ? "Your payment has been verified."
+                  : team.paymentStatus === "rejected"
+                    ? "Check the organisers' note in your workspace."
+                    : "",
+                team.createdAt,
+                team.paymentStatus === "rejected" ? "err" : "info",
+              );
+              add(
+                "app-" + team.id,
+                "approval",
+                "Application " + team.approvalStatus,
+                team.approvalStatus === "approved"
+                  ? "Your Team ID is " +
+                      (team.teamId || "issued") +
+                      ". Sign in to open the workspace."
+                  : "Your team application is " + team.approvalStatus + ".",
+                team.createdAt,
+                team.approvalStatus === "rejected"
+                  ? "err"
+                  : team.approvalStatus === "pending"
+                    ? "warn"
+                    : "info",
+              );
+            }
+          }
+        }
+      }
+    } catch (e) {
+      /* notifications are best-effort; never break the shell */
+    }
+    const adminToken = sessionToken(req, "admin");
+    if (adminToken) {
+      const session = await Session.findOne({
+        tokenHash: digest(adminToken),
+        role: "admin",
+        expiresAt: { $gt: now() },
+      }).lean();
+      if (session) {
+        const [pendingTeams, pendingExecutives] = await Promise.all([
+          Team.find({ approvalStatus: "pending" })
+            .select({ createdAt: 1 })
+            .sort({ createdAt: -1 })
+            .limit(1)
+            .lean(),
+          Executive.find({ status: "pending" })
+            .select({ createdAt: 1 })
+            .sort({ createdAt: -1 })
+            .limit(1)
+            .lean(),
+        ]);
+        if (pendingTeams.length) {
+          const at = pendingTeams[0].createdAt || now();
+          add(
+            "admin-teams-" + new Date(at).getTime(),
+            "approval",
+            "Team applications need review",
+            "There are pending team applications in Registrations.",
+            at,
+            "warn",
+          );
+        }
+        if (pendingExecutives.length) {
+          const at = pendingExecutives[0].createdAt || now();
+          add(
+            "admin-executives-" + new Date(at).getTime(),
+            "approval",
+            "Executive applications need review",
+            "There are pending executive applications to review.",
+            at,
+            "warn",
+          );
+        }
+      }
+    }
+    res.json(items.sort((a, b) => b.at - a.at).slice(0, 40));
+  }),
+);
+
+api.post(
+  "/otp/send",
+  asyncRoute(async (req, res) => {
+    const email = String(req.body.email || "")
+      .trim()
+      .toLowerCase();
+    validateEmail(email);
+    res.json(await createOtp(email, "register"));
+  }),
+);
+api.post(
+  "/otp/verify",
+  asyncRoute(async (req, res) => {
+    const email = String(req.body.email || "")
+      .trim()
+      .toLowerCase();
+    const purpose = String(req.body.purpose || "register");
+    const otp = await Otp.findOne({ email, purpose });
+    if (!otp || otp.expiresAt <= now())
+      throw fail(400, "Code expired. Request a new one.");
+    otp.attempts += 1;
+    if (otp.attempts > 5) {
+      await otp.deleteOne();
+      throw fail(429, "Too many attempts. Request a new code.");
+    }
+    if (digest(String(req.body.code || "").trim()) !== otp.codeHash) {
+      await otp.save();
+      throw fail(400, "Incorrect code.");
+    }
+    await otp.deleteOne();
+    const token = crypto.randomBytes(32).toString("base64url");
+    await Verification.create({
+      tokenHash: digest(token),
+      email,
+      purpose,
+      expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+    });
+    res.json({ verified: true, verificationToken: token });
+  }),
+);
+
+api.post(
+  "/register/leader",
+  asyncRoute(async (req, res) => {
+    const body = req.body;
+    const cfg = await siteConfig();
+    const event = (cfg && cfg.edition && cfg.edition.cfg) || {};
+    if (event.registrationStatus && event.registrationStatus !== "open")
+      throw fail(403, "Registration is closed.");
+    if (
+      event.registrationDeadline &&
+      Date.parse(event.registrationDeadline) <= Date.now()
+    )
+      throw fail(403, "Registration is closed.");
+    required(body, [
+      "teamName",
+      "teamSize",
+      "domainId",
+      "name",
+      "email",
+      "password",
+      "phone",
+      "college",
+      "department",
+      "year",
+      "section",
+    ]);
+    validatePassword(body.password);
+    const email = String(body.email).trim().toLowerCase();
+    validateEmail(email);
+    const size = Number(body.teamSize);
+    const min = Number(event.teamSizeMin) || 1;
+    const max = Number(event.teamSizeMax) || 4;
+    if (!Number.isInteger(size) || size < min || size > max)
+      throw fail(422, "Choose a valid team size.", {
+        teamSize: "Team size must be " + min + "–" + max,
+      });
+    const domain = await Domain.findById(body.domainId).lean();
+    if (!domain)
+      throw fail(422, "Select a valid domain.", {
+        domainId: "Select a valid domain",
+      });
+    const roster = Array.isArray(body.members) ? body.members : [];
+    if (roster.length !== size - 1)
+      throw fail(422, "Provide details for " + (size - 1) + " member(s).", {
+        members: "The roster does not match the selected team size.",
+      });
+    const people = [
+      {
+        id: randomId("pt"),
+        name: String(body.name).trim(),
+        email,
+        phone: body.phone,
+        college: body.college,
+        department: body.department,
+        year: body.year,
+        section: body.section,
+        role: "leader",
+      },
+    ];
+    roster.forEach((member) => {
+      const memberEmail = String(member.email || "")
+        .trim()
+        .toLowerCase();
+      validateEmail(memberEmail);
+      if (
+        !String(member.name || "").trim() ||
+        !String(member.phone || "").trim()
+      )
+        throw fail(422, "Each roster member needs a name, email and phone.", {
+          members: "Complete every team member.",
+        });
+      people.push({
+        id: randomId("pt"),
+        name: String(member.name).trim(),
+        email: memberEmail,
+        phone: member.phone,
+        role: "member",
+      });
+    });
+    if (new Set(people.map((person) => person.email)).size !== people.length)
+      throw fail(409, "Every team member must use a different email address.");
+    const total = size * (Number(event.registrationFee) || 0);
+    if (total > 0) {
+      required(body.payment || {}, [
+        "payerName",
+        "reference",
+        "amount",
+        "date",
+      ]);
+      if (Number(body.payment.amount) !== total)
+        throw fail(422, "Amount must equal the calculated fee.", {
+          payAmount: "Amount must equal " + total,
+        });
+    }
+    const salt = crypto.randomBytes(16).toString("hex");
+    let team;
+    try {
+      team = await Team.create({
+        id: randomId("tm"),
+        ref: "APP-" + crypto.randomBytes(3).toString("hex").toUpperCase(),
+        name: String(body.teamName).trim(),
+        nameCanonical: String(body.teamName).trim().toLowerCase(),
+        size,
+        domainId: domain._id,
+        members: people,
+        payment: total > 0 ? body.payment : null,
+        paymentStatus: total > 0 ? "pending" : "not_required",
+        approvalStatus: "pending",
+      });
+      await Account.insertMany(
+        people.map((person) =>
+          person.role === "leader"
+            ? {
+                email: person.email,
+                role: "participant",
+                ownerId: team.id,
+                passwordSalt: salt,
+                passwordHash: hashPassword(body.password, salt),
+              }
+            : { email: person.email, role: "member", ownerId: team.id },
+        ),
+      );
+      res.status(201).json({
+        ref: team.ref,
+        teamName: team.name,
+        fee: total,
+        paymentStatus: team.paymentStatus,
+        approvalStatus: team.approvalStatus,
+      });
+    } catch (error) {
+      if (team) {
+        await Promise.all([
+          Team.deleteOne({ id: team.id }),
+          Account.deleteMany({ ownerId: team.id }),
+        ]);
+      }
+      if (error.code === 11000)
+        throw fail(
+          409,
+          error.keyPattern && error.keyPattern.nameCanonical
+            ? "That team name is already in use."
+            : "An email in this roster is already registered to another team.",
+        );
+      throw error;
+    }
+  }),
+);
+
+api.post(
+  "/register/executive",
+  asyncRoute(async (req, res) => {
+    const body = req.body;
+    required(body, [
+      "name",
+      "email",
+      "password",
+      "clubId",
+      "designationId",
+      "year",
+      "section",
+    ]);
+    validatePassword(body.password);
+    const email = String(body.email).trim().toLowerCase();
+    validateEmail(email);
+    const [club, designation] = await Promise.all([
+      Club.findById(body.clubId).lean(),
+      Designation.findById(body.designationId).lean(),
+    ]);
+    if (!club || !designation) {
+      const fields = {};
+      if (!club) fields.clubId = "Select a valid club";
+      if (!designation) fields.designationId = "Select a valid designation";
+      throw fail(422, "Select a valid club and designation.", fields);
+    }
+    const photo = body.photo && body.photo.dataUrl;
+    if (!photo || !/^data:image\/(?:jpeg|png|webp);base64,/.test(photo))
+      throw fail(422, "Upload a JPEG, PNG or WebP photograph.", {
+        photo: "A supported photograph is required.",
+      });
+    const salt = crypto.randomBytes(16).toString("hex");
+    let application;
+    try {
+      application = await Executive.create({
+        id: randomId("ex"),
+        name: String(body.name).trim().toUpperCase(),
+        email,
+        clubId: body.clubId,
+        designationId: body.designationId,
+        year: body.year,
+        section: body.section,
+        photo,
+        status: "pending",
+      });
+      await Account.create({
+        email,
+        role: "executive",
+        ownerId: application.id,
+        passwordSalt: salt,
+        passwordHash: hashPassword(body.password, salt),
+      });
+      res
+        .status(201)
+        .json({ status: application.status, name: application.name });
+    } catch (error) {
+      if (application) await Executive.deleteOne({ id: application.id });
+      if (error.code === 11000)
+        throw fail(409, "An application already exists for this email.");
+      throw error;
+    }
+  }),
+);
+
+api.post(
+  "/auth/admin/login",
+  asyncRoute(async (req, res) => {
+    const configuredEmail = process.env.ADMIN_EMAIL;
+    const configuredPassword = process.env.ADMIN_PASSWORD;
+    if (!configuredEmail || !configuredPassword)
+      throw fail(
+        503,
+        "Set ADMIN_EMAIL and ADMIN_PASSWORD in the server .env file.",
+      );
+    const valid =
+      sameSecret(
+        String(req.body.username || "")
+          .trim()
+          .toLowerCase(),
+        configuredEmail.trim().toLowerCase(),
+      ) && sameSecret(req.body.password, configuredPassword);
+    if (!valid) throw fail(401, "Invalid administrator credentials.");
+    setSessionCookie(
+      res,
+      await issueSession(configuredEmail, "admin"),
+      "admin",
+    );
+    res.json({ authenticated: true });
+  }),
+);
+api.post(
+  "/auth/registration-status",
+  asyncRoute(async (req, res) => {
+    const email = String(req.body.email || "")
+      .trim()
+      .toLowerCase();
+    validateEmail(email);
+    const [account, team, executive] = await Promise.all([
+      Account.findOne({ email }).lean(),
+      Team.findOne({ "members.email": email }).lean(),
+      Executive.findOne({ email }).lean(),
+    ]);
+    if (!account && !team && !executive) return res.json({ registered: false });
+    if (account && account.role === "participant" && team)
+      return res.json({
+        registered: true,
+        role: account.role,
+        status: team.approvalStatus,
+        teamName: team.name,
+        message:
+          team.approvalStatus === "approved"
+            ? "This email is already approved. Sign in."
+            : "This team application is " + team.approvalStatus + ".",
+      });
+    if (account && account.role === "member" && team)
+      return res.json({
+        registered: true,
+        role: account.role,
+        status: team.approvalStatus,
+        teamName: team.name,
+        message:
+          "This email is already on a team roster. Only the team leader can sign in.",
+      });
+    if (executive)
+      return res.json({
+        registered: true,
+        role: account && account.role,
+        status: executive.status,
+        message:
+          "An executive application for this email is " +
+          executive.status +
+          ".",
+      });
+    if (team)
+      return res.json({
+        registered: true,
+        role: "member",
+        status: team.approvalStatus,
+        teamName: team.name,
+        message:
+          "This email is already on a team roster. Only the team leader can sign in.",
+      });
+    res.json({
+      registered: true,
+      role: account.role,
+      status: "pending",
+      message: "An application already exists for this email.",
+    });
+  }),
+);
+api.post(
+  "/auth/participant/login",
+  asyncRoute(async (req, res) => {
+    const email = String(req.body.email || "")
+      .trim()
+      .toLowerCase();
+    validateEmail(email);
+    const account = await Account.findOne({ email, role: "participant" });
+    if (!account) {
+      const team = await Team.findOne({ "members.email": email }).lean();
+      if (team)
+        throw fail(
+          403,
+          team.approvalStatus === "approved"
+            ? "Only the team leader can sign in."
+            : "This team is " +
+                team.approvalStatus +
+                ". Only the team leader can sign in.",
+        );
+      throw fail(401, "Email or password is incorrect.");
+    }
+    const password = req.body.password;
+    if (account.lockedUntil && account.lockedUntil > now())
+      throw fail(429, "Too many sign-in attempts. Try again later.");
+    if (
+      typeof password !== "string" ||
+      password.length > 128 ||
+      !sameSecret(
+        hashPassword(password, account.passwordSalt),
+        account.passwordHash,
+      )
+    ) {
+      account.loginFailures = (account.loginFailures || 0) + 1;
+      if (account.loginFailures >= 8) {
+        account.loginFailures = 0;
+        account.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+      }
+      await account.save();
+      throw fail(
+        account.lockedUntil && account.lockedUntil > now() ? 429 : 401,
+        account.lockedUntil && account.lockedUntil > now()
+          ? "Too many sign-in attempts. Try again later."
+          : "Email or password is incorrect.",
+      );
+    }
+    account.loginFailures = 0;
+    account.lockedUntil = null;
+    await account.save();
+    const team = await Team.findOne({ id: account.ownerId });
+    if (!team) throw fail(403, "The team application is unavailable.");
+    if (team.approvalStatus !== "approved")
+      throw fail(403, "Your team application is " + team.approvalStatus + ".");
+    setSessionCookie(
+      res,
+      await issueSession(email, "participant"),
+      "participant",
+    );
+    res.json({
+      authenticated: true,
+      teamApproved: true,
+      name: team.members.find((member) => member.role === "leader").name,
+    });
+  }),
+);
+api.post(
+  "/auth/logout",
+  asyncRoute(async (req, res) => {
+    const policy = sessionCookiePolicy(process.env);
+    const tokens = ["admin", "participant"]
+      .map((role) => sessionToken(req, role))
+      .filter(Boolean);
+    if (tokens.length)
+      await Session.deleteMany({ tokenHash: { $in: tokens.map(digest) } });
+    ["admin", "participant"].forEach((role) =>
+      res.append(
+        "Set-Cookie",
+        sessionCookieName(role) +
+          `=; Path=/api/v1; HttpOnly; SameSite=${policy.sameSite}; Max-Age=0` +
+          (policy.secure ? "; Secure" : ""),
+      ),
+    );
+    res.json({});
+  }),
+);
+
+api.get(
+  "/participant/me",
+  asyncRoute(async (req, res) => {
+    const session = await requireRole(req, "participant");
+    const account = await Account.findOne({
+      email: session.email,
+      role: "participant",
+    }).lean();
+    const team =
+      account &&
+      (await Team.findOne({
+        id: account.ownerId,
+        approvalStatus: "approved",
+      }).lean());
+    if (!team) throw fail(403, "Your team has not been approved yet.");
+    const member = team.members.find((item) => item.email === session.email);
+    const cfgDoc = await Config.findOne({ key: "site" }).lean();
+    const cfg =
+      (cfgDoc && cfgDoc.value.edition && cfgDoc.value.edition.cfg) || {};
+    const challenge = globalChallenge(cfg);
+    const domain = await Domain.findById(team.domainId).lean();
+    const [problems, problem] = await Promise.all([
+      resourceRows("problems"),
+      team.problemId
+        ? Resource.findOne({ bucket: "problems", id: team.problemId }).lean()
+        : Promise.resolve(null),
+    ]);
+    const currentTime = Date.now();
+    res.json({
+      serverTime: Date.now(),
+      participant: {
+        id: member.id,
+        name: member.name,
+        email: member.email,
+        role: member.role,
+      },
+      team: Object.assign({}, team, {
+        fee: (Number(cfg.registrationFee) || 0) * team.size,
+        challenge: challenge.challenge,
+        challengeState: challenge.state,
+      }),
+      mentor: null,
+      domain,
+      problem:
+        problem &&
+        problem.data.status === "published" &&
+        (!problem.data.releaseAt ||
+          Date.parse(problem.data.releaseAt) <= currentTime)
+          ? Object.assign({ id: problem.id }, problem.data)
+          : null,
+      edition: { id: "ed_1", cfg },
+      problems: problems.filter(
+        (item) =>
+          item.status === "published" &&
+          (!item.releaseAt || Date.parse(item.releaseAt) <= currentTime),
+      ),
+      announcements: [],
+      deadlines: [],
+    });
+  }),
+);
+api.put(
+  "/participant/problem",
+  asyncRoute(async (req, res) => {
+    const session = await requireRole(req, "participant");
+    const account = await Account.findOne({
+      email: session.email,
+      role: "participant",
+    }).lean();
+    const team =
+      account &&
+      (await Team.findOne({ id: account.ownerId, approvalStatus: "approved" }));
+    if (!team)
+      throw fail(403, "Only an approved team leader can select a problem.");
+    const cfg = await siteValue();
+    const settings = (cfg.edition && cfg.edition.cfg) || {};
+    const challenge = globalChallenge(settings);
+    if (settings.problemSelectionLocked || challenge.state !== "not_started") {
+      throw fail(
+        409,
+        "Problem selection is locked after the global challenge begins.",
+      );
+    }
+    if (
+      req.body.problemId === "__custom" ||
+      (!req.body.problemId && req.body.customTitle)
+    ) {
+      const domain = await Domain.findById(team.domainId).lean();
+      if (!domain || !domain.openInnovation)
+        throw fail(
+          403,
+          "Custom problems are only available in Open Innovation.",
+        );
+      required(req.body, ["customTitle", "customDescription"]);
+      team.problemId = "";
+      team.customProblem = {
+        title: String(req.body.customTitle).trim(),
+        description: String(req.body.customDescription).trim(),
+      };
+    } else {
+      required(req.body, ["problemId"]);
+      const problem = await Resource.findOne({
+        bucket: "problems",
+        id: String(req.body.problemId),
+      }).lean();
+      const releaseAt = problem && problem.data.releaseAt;
+      const released = !releaseAt || Date.parse(releaseAt) <= Date.now();
+      if (
+        !problem ||
+        problem.data.status !== "published" ||
+        (problem.data.domainId && problem.data.domainId !== team.domainId) ||
+        !released
+      ) {
+        throw fail(
+          422,
+          "Select a problem statement currently available for your domain.",
+        );
+      }
+      team.problemId = problem.id;
+      team.customProblem = null;
+    }
+    await team.save();
+    res.json({ problemId: team.problemId, customProblem: team.customProblem });
+  }),
+);
+api.put(
+  "/participant/repo",
+  asyncRoute(async (req, res) => {
+    const session = await requireRole(req, "participant");
+    const account = await Account.findOne({
+      email: session.email,
+      role: "participant",
+    }).lean();
+    const team =
+      account &&
+      (await Team.findOne({ id: account.ownerId, approvalStatus: "approved" }));
+    if (!team)
+      throw fail(403, "Only an approved team leader can connect a repository.");
+    const { owner, repo } = githubCoordinates(req.body.url);
+    const url = "https://github.com/" + owner + "/" + repo;
+    await githubData(url);
+    team.repoUrl = url;
+    await team.save();
+    res.json({ repoUrl: url });
+  }),
+);
+api.get(
+  "/participant/github",
+  asyncRoute(async (req, res) => {
+    const session = await requireRole(req, "participant");
+    const account = await Account.findOne({
+      email: session.email,
+      role: "participant",
+    }).lean();
+    const team =
+      account &&
+      (await Team.findOne({
+        id: account.ownerId,
+        approvalStatus: "approved",
+      }).lean());
+    if (!team) throw fail(403, "Your team is not approved.");
+    if (!team.repoUrl) return res.json({ connected: false });
+    res.json(
+      Object.assign(
+        { connected: true, url: team.repoUrl },
+        await githubData(team.repoUrl),
+      ),
+    );
+  }),
+);
+
+api.get(
+  "/admin/stats",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const site = await siteValue();
+    const edition = canonicalEdition(site.edition);
+    const challenge = globalChallenge((edition && edition.cfg) || {});
+    const [applications, pendingApproval, approved, pendingExecutives] =
+      await Promise.all([
+        Team.countDocuments(),
+        Team.countDocuments({ approvalStatus: "pending" }),
+        Team.countDocuments({ approvalStatus: "approved" }),
+        Executive.countDocuments({ status: "pending" }),
+      ]);
+    res.json({
+      applications,
+      pendingApproval,
+      approved,
+      pendingPayment: await Team.countDocuments({ paymentStatus: "pending" }),
+      pendingExecutives,
+      participants: (await Team.aggregate([
+        { $unwind: "$members" },
+        { $count: "count" },
+      ]))[0]?.count || 0,
+      activeChallenges: challenge.state === "running" ? approved : 0,
+      edition: {
+        name: "KQuest " + ((edition && edition.cfg.edition) || "2027"),
+        status: (edition && edition.status) || "unpublished",
+      },
+    });
+  }),
+);
+api.get(
+  "/admin/teams",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const cfgDoc = await Config.findOne({ key: "site" }).lean();
+    const cfg =
+      (cfgDoc && cfgDoc.value.edition && cfgDoc.value.edition.cfg) || {};
+    const { limit, offset } = parsePagination(req.query);
+    const [teams, total] = await Promise.all([
+      Team.find().sort({ createdAt: -1 }).skip(offset).limit(limit).lean(),
+      Team.countDocuments(),
+    ]);
+    res.set("X-Total-Count", String(total));
+    res.set("X-Pagination-Limit", String(limit));
+    res.set("X-Pagination-Offset", String(offset));
+    const challenge = globalChallenge(cfg);
+    res.json(
+      teams.map((team) =>
+        Object.assign(team, {
+          fee: (Number(cfg.registrationFee) || 0) * team.size,
+          domainName: team.domainId,
+          challengeState: challenge.state,
+        }),
+      ),
+    );
+  }),
+);
+api.post(
+  "/admin/teams/:id/payment",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const team = await Team.findOne({ id: req.params.id });
+    if (!team) throw fail(404, "Team not found.");
+    if (!["verified", "rejected", "pending"].includes(req.body.status))
+      throw fail(400, "Invalid payment status.");
+    team.paymentStatus = req.body.status;
+    await team.save();
+    res.json(team);
+  }),
+);
+api.post(
+  "/admin/teams/:id/approval",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const team = await Team.findOne({ id: req.params.id });
+    if (!team) throw fail(404, "Team not found.");
+    const status = req.body.status;
+    if (!["approved", "rejected", "correction", "pending"].includes(status))
+      throw fail(400, "Invalid approval status.");
+    if (
+      ["rejected", "correction"].includes(status) &&
+      !String(req.body.reason || "").trim()
+    )
+      throw fail(422, "A reason is required.");
+    const cfgDoc = await Config.findOne({ key: "site" }).lean();
+    const settings = (cfgDoc && cfgDoc.value) || {};
+    const cfg = (settings.edition && settings.edition.cfg) || {};
+    if (status === "approved") {
+      const registration =
+        (settings.content && settings.content.registration) ||
+        settings.registration ||
+        {};
+      const mustVerifyPayment =
+        registration.requirePaymentBeforeApproval !== false;
+      if (
+        mustVerifyPayment &&
+        !["verified", "not_required"].includes(team.paymentStatus)
+      )
+        throw fail(409, "Verify the payment before approving this team.");
+      if (!team.teamId) {
+        const counter = await mongoose.connection
+          .collection("counters")
+          .findOneAndUpdate(
+            { _id: "teamId" },
+            { $inc: { sequence: 1 } },
+            { upsert: true, returnDocument: "after" },
+          );
+        const sequence = counter.value
+          ? counter.value.sequence
+          : counter.sequence;
+        team.teamId =
+          "T" +
+          String(new Date().getFullYear()).slice(-2) +
+          "-" +
+          String(sequence).padStart(3, "0");
+      }
+    }
+    team.approvalStatus = status;
+    if (status === "rejected") team.rejectionReason = req.body.reason;
+    await team.save();
+    res.json(publicTeam(team, cfg));
+  }),
+);
+api.get(
+  "/admin/executives",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const { limit, offset } = parsePagination(req.query);
+    const [items, total] = await Promise.all([
+      Executive.find().sort({ createdAt: -1 }).skip(offset).limit(limit).lean(),
+      Executive.countDocuments(),
+    ]);
+    res.set("X-Total-Count", String(total));
+    res.set("X-Pagination-Limit", String(limit));
+    res.set("X-Pagination-Offset", String(offset));
+    res.json(items);
+  }),
+);
+api.put(
+  "/admin/executives/:id",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const update = {};
+    ["status", "visible", "isMentor", "order"].forEach((key) => {
+      if (req.body[key] !== undefined) update[key] = req.body[key];
+    });
+    const executive = await Executive.findOneAndUpdate(
+      { id: req.params.id },
+      { $set: update },
+      { new: true },
+    ).lean();
+    if (!executive) throw fail(404, "Executive application not found.");
+    res.json(executive);
+  }),
+);
+api.get(
+  "/admin/github/:id",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const team = await Team.findOne({ id: req.params.id }).lean();
+    if (!team) throw fail(404, "Team not found.");
+    if (!team.repoUrl) return res.json({ connected: false, analysis: null });
+    const [repository, savedAnalysis] = await Promise.all([
+      githubData(team.repoUrl),
+      RepositoryAnalysis.findOne({
+        teamId: team.id,
+        repoUrl: team.repoUrl,
+      }).lean(),
+    ]);
+    res.json(
+      Object.assign(
+        {
+          connected: true,
+          url: team.repoUrl,
+          analysis: savedAnalysis ? savedAnalysis.report : null,
+        },
+        repository,
+      ),
+    );
+  }),
+);
+api.post(
+  "/admin/github/:id/analyze",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const team = await Team.findOne({ id: req.params.id }).lean();
+    if (!team) throw fail(404, "Team not found.");
+    if (!team.repoUrl)
+      throw fail(409, "Connect a public GitHub repository before analysis.");
+    const repository = await githubData(team.repoUrl);
+    const report = await groqRepositoryAnalysis(repository);
+    await RepositoryAnalysis.findOneAndUpdate(
+      { teamId: team.id },
+      {
+        $set: { repoUrl: team.repoUrl, report, updatedAt: report.analyzedAt },
+      },
+      { upsert: true, new: true, runValidators: true },
+    );
+    res.json(report);
+  }),
+);
+api.get(
+  "/admin/review-forms",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const { limit, offset } = parsePagination(req.query);
+    const [forms, formTotal, teamCount, reviewCounts] = await Promise.all([
+      ReviewForm.find()
+        .sort({ createdAt: -1 })
+        .skip(offset)
+        .limit(limit)
+        .lean(),
+      ReviewForm.countDocuments(),
+      Team.countDocuments({ approvalStatus: "approved" }),
+      TeamReview.aggregate([
+        {
+          $group: {
+            _id: "$formId",
+            reviewCount: { $sum: 1 },
+          },
+        },
+      ]),
+    ]);
+    res.set("X-Total-Count", String(formTotal));
+    res.set("X-Pagination-Limit", String(limit));
+    res.set("X-Pagination-Offset", String(offset));
+    const counts = new Map(reviewCounts.map((item) => [item._id, item]));
+    res.json(
+      forms.map((form) =>
+        Object.assign({}, form, {
+          teamCount,
+          reviewCount: (counts.get(form.id) || {}).reviewCount || 0,
+        }),
+      ),
+    );
+  }),
+);
+api.post(
+  "/admin/review-forms",
+  asyncRoute(async (req, res) => {
+    const session = await requireRole(req, "admin");
+    const data = reviewFormData(req.body, null);
+    const form = await ReviewForm.create(
+      Object.assign({ id: randomId("reviewform"), createdBy: session.email }, data),
+    );
+    res.status(201).json(form);
+  }),
+);
+api.put(
+  "/admin/review-forms/:id",
+  asyncRoute(async (req, res) => {
+    const session = await requireRole(req, "admin");
+    const form = await ReviewForm.findOne({ id: req.params.id });
+    if (!form) throw fail(404, "Review form not found.");
+    const data = reviewFormData(req.body, form);
+    const reviewExists = await TeamReview.exists({ formId: form.id });
+    if (
+      reviewExists &&
+      JSON.stringify(
+        form.criteria.map(({ id, label, maxScore }) => ({ id, label, maxScore })),
+      ) !== JSON.stringify(data.criteria)
+    )
+      throw fail(
+        409,
+        "Criteria cannot be changed after reviews have started. Create a new review form instead.",
+      );
+    form.title = data.title;
+    form.criteria = data.criteria;
+    form.updatedAt = now();
+    form.createdBy = form.createdBy || session.email;
+    await form.save();
+    res.json(form);
+  }),
+);
+api.get(
+  "/admin/review-forms/:id/teams",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const form = await ReviewForm.findOne({ id: req.params.id }).lean();
+    if (!form) throw fail(404, "Review form not found.");
+    const { limit, offset } = parsePagination(req.query);
+    const [teams, teamTotal, reviews] = await Promise.all([
+      Team.find({ approvalStatus: "approved" })
+        .sort({ name: 1 })
+        .skip(offset)
+        .limit(limit)
+        .lean(),
+      Team.countDocuments({ approvalStatus: "approved" }),
+      TeamReview.find({ formId: form.id }).lean(),
+    ]);
+    res.set("X-Total-Count", String(teamTotal));
+    res.set("X-Pagination-Limit", String(limit));
+    res.set("X-Pagination-Offset", String(offset));
+    const reviewsByTeam = new Map(reviews.map((review) => [review.teamId, review]));
+    res.json({
+      form,
+      teams: teams.map((team) => {
+        const leader = team.members.find((member) => member.role === "leader") || {};
+        return {
+          id: team.id,
+          name: team.name,
+          teamId: team.teamId,
+          repoUrl: team.repoUrl,
+          leader: { name: leader.name || "", email: leader.email || "" },
+          review: reviewsByTeam.get(team.id) || null,
+        };
+      }),
+    });
+  }),
+);
+api.put(
+  "/admin/review-forms/:id/teams/:teamId",
+  asyncRoute(async (req, res) => {
+    const session = await requireRole(req, "admin");
+    const [form, team] = await Promise.all([
+      ReviewForm.findOne({ id: req.params.id }).lean(),
+      Team.findOne({ id: req.params.teamId, approvalStatus: "approved" }).lean(),
+    ]);
+    if (!form) throw fail(404, "Review form not found.");
+    if (!team) throw fail(404, "Approved team not found.");
+    const scores = reviewScores(form, req.body.scores, false);
+    const reviewerNotes = String(req.body.reviewerNotes || "").trim();
+    if (reviewerNotes.length > 3000)
+      throw fail(422, "Reviewer notes must be 3,000 characters or fewer.");
+    const timestamp = now();
+    const review = await TeamReview.findOneAndUpdate(
+      { formId: form.id, teamId: team.id },
+      {
+        $set: {
+          formTitle: form.title,
+          scores,
+          reviewerNotes,
+          updatedBy: session.email,
+          updatedAt: timestamp,
+        },
+        $setOnInsert: {
+          id: randomId("review"),
+          createdAt: timestamp,
+        },
+      },
+      { new: true, upsert: true, runValidators: true },
+    ).lean();
+    res.json(review);
+  }),
+);
+api.get(
+  "/admin/audit",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    res.json([]);
+  }),
+);
+api.get(
+  "/admin/editions",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const site = await siteValue(),
+      edition = canonicalEdition(site.edition);
+    res.json({
+      current: (edition && edition.id) || null,
+      items: edition ? [edition] : [],
+    });
+  }),
+);
+api.post(
+  "/admin/editions",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const year = Number(req.body.edition);
+    if (!Number.isInteger(year) || year < 2027 || year > 9999)
+      throw fail(422, "Enter a valid KQuest edition year.", {
+        edition: "Enter a year from 2027 onwards.",
+      });
+    const site = await siteValue();
+    const edition = {
+      id: randomId("ed"),
+      status: "draft",
+      cfg: Object.assign({}, (site.edition && site.edition.cfg) || {}, {
+        eventName: "KQuest",
+        eventShortName: "KQuest",
+        edition: String(year),
+      }),
+    };
+    site.edition = edition;
+    await Config.updateOne(
+      { key: "site" },
+      { $set: { value: site } },
+      { upsert: true },
+    );
+    res.status(201).json(edition);
+  }),
+);
+api.put(
+  "/admin/editions/:id",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const site = await siteValue();
+    if (!site.edition || site.edition.id !== req.params.id)
+      throw fail(404, "Edition not found.");
+    site.edition.cfg = Object.assign({}, site.edition.cfg, req.body.cfg || {});
+    const year = Number(site.edition.cfg.edition);
+    if (!Number.isInteger(year) || year < 2027 || year > 9999)
+      throw fail(422, "Enter a valid KQuest edition year.", {
+        edition: "Enter a year from 2027 onwards.",
+      });
+    site.edition.cfg.eventName = "KQuest";
+    site.edition.cfg.eventShortName = "KQuest";
+    site.edition.cfg.edition = String(year);
+    delete site.edition.cfg.tagline;
+    delete site.edition.cfg.eventLogo;
+    delete site.edition.cfg.heroHeadline;
+    delete site.edition.cfg.heroCTA;
+    delete site.edition.cfg.secondaryCTA;
+    await Config.updateOne({ key: "site" }, { $set: { value: site } });
+    res.json(site.edition);
+  }),
+);
+api.post(
+  "/admin/editions/:id/:action",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const site = await siteValue();
+    if (!site.edition || site.edition.id !== req.params.id)
+      throw fail(404, "Edition not found.");
+    if (req.params.action === "publish") site.edition.status = "published";
+    else if (req.params.action === "complete") {
+      site.edition.status = "completed";
+      site.edition.cfg.registrationStatus = "closed";
+    } else throw fail(400, "Invalid edition action.");
+    await Config.updateOne({ key: "site" }, { $set: { value: site } });
+    res.json(site.edition);
+  }),
+);
+api.get(
+  "/admin/content",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const site = await siteValue();
+    res.json(
+      site.content || {
+        footer: {},
+        social: {},
+        registration: { requirePaymentBeforeApproval: true },
+      },
+    );
+  }),
+);
+api.put(
+  "/admin/content",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const site = await siteValue();
+    site.content = Object.assign({}, site.content || {}, req.body);
+    await Config.updateOne(
+      { key: "site" },
+      { $set: { value: site } },
+      { upsert: true },
+    );
+    res.json(site.content);
+  }),
+);
+api.get(
+  "/admin/:res",
+  asyncRoute(async (req, res, next) => {
+    await requireRole(req, "admin");
+    const collection = req.params.res;
+    if (collection === "domains") {
+      const [domains, problems] = await Promise.all([
+        Domain.find().sort({ order: 1 }).lean(),
+        resourceRows("problems"),
+      ]);
+      return res.json(
+        domains.map((domain) =>
+          Object.assign(mapDomain(domain), {
+            problemCount: problems.filter(
+              (item) =>
+                item.domainId === domain._id && item.status === "published",
+            ).length,
+          }),
+        ),
+      );
+    }
+    if (collection === "clubs" || collection === "designations") {
+      const model = collection === "clubs" ? Club : Designation;
+      const docs = await model
+        .find()
+        .sort(collection === "clubs" ? { name: 1 } : { priority: 1 })
+        .lean();
+      return res.json(
+        docs.map((item) => Object.assign({ id: item._id }, item)),
+      );
+    }
+    if (!resourceCollections.has(collection)) return next();
+    res.json(await resourceRows(collection));
+  }),
+);
+api.post(
+  "/admin/:res",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const collection = req.params.res,
+      id = randomId(collection.slice(0, 2));
+    if (collection === "domains") {
+      const doc = await Domain.create(Object.assign({ _id: id }, req.body));
+      return res.status(201).json(mapDomain(doc.toObject()));
+    }
+    if (catalogCollections.has(collection)) {
+      const model = collection === "clubs" ? Club : Designation;
+      const doc = await model.create(Object.assign({ _id: id }, req.body));
+      return res
+        .status(201)
+        .json(Object.assign({ id: doc._id }, doc.toObject()));
+    }
+    if (!resourceCollections.has(collection))
+      throw fail(404, "Resource not found.");
+    const doc = await Resource.create({
+      bucket: collection,
+      id,
+      data: req.body,
+    });
+    res.status(201).json(Object.assign({ id }, doc.data));
+  }),
+);
+api.put(
+  "/admin/:res/:id",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const collection = req.params.res,
+      id = req.params.id;
+    if (collection === "domains") {
+      const doc = await Domain.findByIdAndUpdate(
+        id,
+        { $set: req.body },
+        { new: true, runValidators: true },
+      ).lean();
+      if (!doc) throw fail(404, "Domain not found.");
+      return res.json(mapDomain(doc));
+    }
+    if (catalogCollections.has(collection)) {
+      const model = collection === "clubs" ? Club : Designation;
+      const doc = await model
+        .findByIdAndUpdate(
+          id,
+          { $set: req.body },
+          { new: true, runValidators: true },
+        )
+        .lean();
+      if (!doc) throw fail(404, "Catalog item not found.");
+      return res.json(Object.assign({ id: doc._id }, doc));
+    }
+    if (!resourceCollections.has(collection))
+      throw fail(404, "Resource not found.");
+    const doc = await Resource.findOneAndUpdate(
+      { bucket: collection, id },
+      { $set: { data: req.body } },
+      { new: true, runValidators: true },
+    ).lean();
+    if (!doc) throw fail(404, "Resource not found.");
+    res.json(Object.assign({ id }, doc.data));
+  }),
+);
+api.delete(
+  "/admin/:res/:id",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const collection = req.params.res,
+      id = req.params.id;
+    if (collection === "domains") await Domain.deleteOne({ _id: id });
+    else if (catalogCollections.has(collection))
+      await (collection === "clubs" ? Club : Designation).deleteOne({
+        _id: id,
+      });
+    else if (resourceCollections.has(collection))
+      await Resource.deleteOne({ bucket: collection, id });
+    else throw fail(404, "Resource not found.");
+    res.json({});
+  }),
+);
+
+app.use("/api/v1", api);
+/* favicon.ico is requested automatically by browsers; serve a 1x1 transparent
+   GIF so the console isn't littered with 404 errors on every page load. */
+app.get("/favicon.ico", (req, res) => {
+  const ico = Buffer.from(
+    "AAABAAEAEBAQAAAAAAAoAQAAFgAAACgAAAAQAAAAIAAAAAEABAAAAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wBVS0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "base64",
+  );
+  res.set("Content-Type", "image/x-icon");
+  res.set("Cache-Control", "public, max-age=86400");
+  res.send(ico);
+});
+app.use(
+  express.static(path.resolve(__dirname), {
+    dotfiles: "ignore",
+    index: "index.html",
+  }),
+);
+app.use((req, res) => res.status(404).json({ message: "Not found." }));
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  const status =
+    error.status ||
+    (error.code === 11000
+      ? 409
+      : error instanceof multer.MulterError
+        ? 413
+        : 500);
+  if (status >= 500) console.error(error);
+  res.status(status).json({
+    message:
+      status === 413
+        ? "Uploaded file exceeds the 5 MB limit."
+        : error.message || "Request failed.",
+    fields: error.fields || {},
+  });
+});
+
+async function start() {
+  mongoose.set("strictQuery", true);
+  await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
+  await Promise.all([
+    Team.init(),
+    ReviewForm.init(),
+    TeamReview.init(),
+    RepositoryAnalysis.init(),
+    Executive.init(),
+    Account.init(),
+    Resource.init(),
+    Otp.init(),
+    Verification.init(),
+    Session.init(),
+    Config.init(),
+  ]);
+  await Config.updateOne(
+    { key: "site" },
+    {
+      $setOnInsert: {
+        value: {
+          edition: {
+            id: "ed_1",
+            status: "published",
+            cfg: {
+              eventName: "KQuest",
+              eventShortName: "KQuest",
+              edition: "2027",
+              registrationStatus: "open",
+              registrationFee: 0,
+              teamSizeMin: 2,
+              teamSizeMax: 4,
+              registrationDeadline: null,
+              eventDate: null,
+            },
+          },
+          registration: { requirePaymentBeforeApproval: true },
+        },
+      },
+    },
+    { upsert: true },
+  );
+  await Promise.all([
+    Domain.updateOne(
+      { _id: "dm_ai" },
+      {
+        $setOnInsert: {
+          name: "AI & Machine Learning",
+          order: 1,
+          color: "blue",
+          icon: "cpu",
+          description: "Applied AI and machine learning.",
+        },
+      },
+      { upsert: true },
+    ),
+    Domain.updateOne(
+      { _id: "dm_fin" },
+      {
+        $setOnInsert: {
+          name: "FinTech",
+          order: 2,
+          color: "amber",
+          icon: "landmark",
+          description: "Financial technology and inclusion.",
+        },
+      },
+      { upsert: true },
+    ),
+    Domain.updateOne(
+      { _id: "dm_green" },
+      {
+        $setOnInsert: {
+          name: "Sustainability & GreenTech",
+          order: 3,
+          color: "green",
+          icon: "leaf",
+          description: "Technology for a lower-impact future.",
+        },
+      },
+      { upsert: true },
+    ),
+    Domain.updateOne(
+      { _id: "dm_open" },
+      {
+        $setOnInsert: {
+          name: "Open Innovation",
+          order: 4,
+          color: "coral",
+          icon: "lightbulb",
+          openInnovation: true,
+          description: "Bring your own problem.",
+        },
+      },
+      { upsert: true },
+    ),
+  ]);
+  await Promise.all([
+    Club.updateOne(
+      { _id: "cl_tt" },
+      { $setOnInsert: { name: "TechTastic Club" } },
+      { upsert: true },
+    ),
+    Club.updateOne(
+      { _id: "cl_ieee" },
+      { $setOnInsert: { name: "IEEE CIS Student Chapter" } },
+      { upsert: true },
+    ),
+    Designation.updateOne(
+      { _id: "ds_exec" },
+      { $setOnInsert: { name: "Executive Member", priority: 1 } },
+      { upsert: true },
+    ),
+  ]);
+  httpServer = app.listen(port, () =>
+    console.info(
+      "KQuest server listening at http://localhost:" + port,
+    ),
+  );
+}
+
+let httpServer = null;
+let shutdownPromise = null;
+
+function shutdown(signal) {
+  if (shutdownPromise) return shutdownPromise;
+  shutdownPromise = (async () => {
+    console.info(`Shutdown requested by ${signal}; stopping new HTTP work.`);
+    if (httpServer) httpServer.closeIdleConnections?.();
+    const forceTimer = setTimeout(() => {
+      if (httpServer) {
+        httpServer.closeAllConnections?.();
+      }
+      process.exit(1);
+    }, shutdownTimeoutMs);
+    forceTimer.unref?.();
+    await new Promise((resolve) => {
+      if (!httpServer) return resolve();
+      httpServer.close(() => resolve());
+    });
+    await mongoose.disconnect();
+    clearTimeout(forceTimer);
+  })();
+  return shutdownPromise;
+}
+
+function installShutdownHandlers() {
+  ["SIGTERM", "SIGINT"].forEach((signal) => {
+    process.once(signal, () => {
+      shutdown(signal).catch((error) => {
+        console.error("Graceful shutdown failed.", error);
+        process.exit(1);
+      });
+    });
+  });
+}
+
+if (require.main === module) {
+  installShutdownHandlers();
+  start().catch((error) => {
+    console.error(
+      "Could not start the server. Confirm MongoDB is running and MONGO_URI is correct.",
+      error.message,
+    );
+    process.exitCode = 1;
+  });
+}
+
+module.exports = {
+  app,
+  api,
+  start,
+  shutdown,
+  installShutdownHandlers,
+  createOtp,
+  setSessionCookie,
+  sessionCookiePolicy,
+  githubData,
+};

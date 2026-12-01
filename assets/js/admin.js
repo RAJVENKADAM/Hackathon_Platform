@@ -1,0 +1,443 @@
+/* admin.js — operations console. All data via /admin/* endpoints; the backend enforces every rule. */
+(function (HX) {
+  'use strict';
+  const { html, raw, icon, $, $$ } = HX;
+  const P = HX.pages, api = HX.api;
+  const head = (t, s, actions) => html`<div class="a-head"><div><h1>${t}</h1>${s ? html`<p>${s}</p>` : ''}</div><div class="row">${actions || ''}</div></div>`;
+  const toast = (e) => HX.toast(e.message || String(e), 'err');
+  const guard = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { toast(e); } };
+  const clean = (v) => { const o = {}; Object.keys(v).forEach((k) => { if (v[k] instanceof File) return; o[k] = v[k]; }); return o; };
+  const colorOpts = [['blue', 'Blue'], ['amber', 'Amber'], ['green', 'Green'], ['coral', 'Coral']].map((x) => ({ value: x[0], label: x[1] }));
+  const iconOpts = ['cpu', 'landmark', 'leaf', 'lightbulb', 'target', 'zap', 'code', 'globe', 'trophy', 'users'].map((x) => ({ value: x, label: x }));
+  const imgData = (file, max) => new Promise((res, rej) => { const i = new Image(), u = URL.createObjectURL(file); i.onload = () => { URL.revokeObjectURL(u); const r = Math.min(1, max / Math.max(i.width, i.height)), cv = document.createElement('canvas'); cv.width = i.width * r; cv.height = i.height * r; const ctx = cv.getContext('2d'); if (!ctx) return rej(new Error('Could not process the uploaded image.')); ctx.drawImage(i, 0, 0, cv.width, cv.height); res(cv.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.82)); }; i.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Could not read the uploaded image.')); }; i.src = u; });
+  const sw = (on) => (on ? HX.badge('Yes', 'ok') : HX.badge('No'));
+  const avatar = (p, n) => (p ? html`<img class="thumb" src="${p}" alt="">` : html`<span class="thumb">${(n || '?').charAt(0)}</span>`);
+
+  /* ======================= generic table + resource CRUD ======================= */
+  function table(cols, rows, o) {
+    o = o || {};
+    if (!rows.length) return HX.empty({ icon: o.icon || 'layers', title: o.emptyTitle || 'Nothing here yet', text: o.emptyText || 'Records you create will be listed here.' });
+    return html`<div class="table-wrap"><table class="table"><thead><tr>${cols.map((c) => html`<th class="${c.cls || ''}">${c.label}</th>`)}</tr></thead><tbody>${rows.map((r, i) => html`<tr data-id="${r.id}">${cols.map((c) => html`<td class="${c.cls || ''}">${c.render ? c.render(r, i) : r[c.key]}</td>`)}</tr>`)}</tbody></table></div>`;
+  }
+  /* renders a CRUD manager for a collection into host element */
+  async function resourceView(host, c) {
+    let rows = [], q = '';
+    const load = async () => { rows = await api.get('/admin/' + c.res); draw(); };
+    const view = () => rows.filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));
+    const rowActions = (r) => html`${c.rowActions ? c.rowActions(r) : ''}<button class="btn btn-ghost btn-sm btn-icon" data-edit="${r.id}" aria-label="Edit">${icon('pencil', { size: 14 })}</button> <button class="btn btn-danger-ghost btn-sm btn-icon" data-del="${r.id}" aria-label="Delete">${icon('trash', { size: 14 })}</button>`;
+    function draw() {
+      const v = view();
+      HX.mount(host, html`<div class="toolbar"><div class="search">${icon('search', { size: 15 })}<input class="input" type="search" placeholder="Search ${c.noun}s…" aria-label="Search" value="${q}"></div>${c.toolbar || ''}<button class="btn btn-primary btn-sm" data-new>${icon('plus', { size: 14 })} New ${c.noun}</button><span class="count">${v.length} of ${rows.length}</span></div>${table(c.cols.concat([{ label: '', cls: 'actions', render: rowActions }]), v, { emptyTitle: c.emptyTitle || 'No ' + c.noun + 's yet', emptyText: c.emptyText })}`);
+      const s = $('input[type=search]', host); s.addEventListener('input', HX.debounce((e) => { q = e.target.value; draw(); const n = $('input[type=search]', host); n.focus(); n.setSelectionRange(q.length, q.length); }, 200));
+    }
+    const form = async (row) => {
+      const opts = c.loadOptions ? await c.loadOptions() : {}; const fields = c.fields(opts);
+      return HX.formModal({ title: (row ? 'Edit ' : 'New ') + c.noun, fields, size: 'lg', values: row ? (c.toForm ? c.toForm(row) : row) : (c.defaults || {}), submitLabel: row ? 'Save changes' : 'Create',
+        onSubmit: async (v) => { const body = c.fromForm ? await c.fromForm(clean(v), row, v) : clean(v); return row ? api.put('/admin/' + c.res + '/' + row.id, body) : api.post('/admin/' + c.res, body); } });
+    };
+    HX.on(host, 'click', '[data-new]', guard(async () => { if (await form(null)) { HX.toast(c.noun + ' created', 'ok'); load(); } }));
+    HX.on(host, 'click', '[data-edit]', guard(async (e, b) => { if (await form(rows.find((r) => r.id === b.dataset.edit))) { HX.toast('Saved', 'ok'); load(); } }));
+    HX.on(host, 'click', '[data-del]', guard(async (e, b) => { const r = rows.find((x) => x.id === b.dataset.del); if (await HX.confirm({ title: 'Delete ' + c.noun + '?', message: 'This permanently removes “' + (r.name || r.title || r.activity || r.q || r.id) + '”.', confirmLabel: 'Delete', tone: 'danger' })) { await api.del('/admin/' + c.res + '/' + r.id); HX.toast('Deleted', 'ok'); load(); } }));
+    HX.on(host, 'click', '[data-act]', guard(async (e, b) => { const r = rows.find((x) => x.id === b.dataset.id); await c.onAct(b.dataset.act, r, load); }));
+    await load(); return { reload: load, rows: () => rows };
+  }
+  const pageResource = (c) => async ({ el }) => { HX.setTitle(c.title); HX.mount(el, html`${head(c.title, c.sub, c.headActions ? c.headActions() : '')}<div id="rv"></div>`); const rv = await resourceView($('#rv', el), c); if (c.afterMount) c.afterMount(el, rv); };
+
+  const D = {}; /* resource definitions */
+  D.domains = { res: 'domains', noun: 'domain', title: 'Domains', sub: 'Competition domains for the current edition.', defaults: { color: 'blue', icon: 'target', openInnovation: false },
+    cols: [{ label: 'Name', render: (r) => html`<span class="cell-main">${r.name}</span>` }, { label: 'Colour', render: (r) => html`<span data-c="${r.color}" style="color:var(--dc);font-weight:700">■ ${r.color}</span>` }, { label: 'Statements', key: 'problemCount', cls: 'num' }, { label: 'Open innovation', render: (r) => sw(r.openInnovation) }, { label: 'Order', key: 'order', cls: 'num' }],
+    fields: () => [{ name: 'name', label: 'Name', required: true }, { name: 'slug', label: 'Slug', required: true }, { name: 'description', label: 'Description', type: 'textarea', required: true, full: true }, { name: 'color', label: 'Colour', type: 'select', options: colorOpts, required: true }, { name: 'icon', label: 'Icon', type: 'select', options: iconOpts, required: true }, { name: 'order', label: 'Display order', type: 'number' }, { name: 'openInnovation', label: 'Open Innovation (teams may propose their own problem)', type: 'checkbox' }] };
+  D.problems = { res: 'problems', noun: 'problem statement', title: 'Problem statements', sub: 'Only published statements whose release time has passed are visible to the public.', defaults: { status: 'draft' },
+    loadOptions: async () => ({ domains: await api.get('/admin/domains') }),
+    cols: [{ label: 'Title', render: (r) => html`<span class="cell-main">${r.title}</span>` }, { label: 'Domain', render: (r) => r.domainName || '' }, { label: 'Release', render: (r) => (r.releaseAt ? HX.fmt.dateTime(r.releaseAt) : 'Immediately') }, { label: 'Status', render: (r) => HX.status('publish', r.status) }],
+    rowActions: (r) => html`<button class="btn btn-ghost btn-sm" data-act="toggle" data-id="${r.id}">${r.status === 'published' ? 'Unpublish' : 'Publish'}</button> `,
+    onAct: async (a, r, reload) => { await api.put('/admin/problems/' + r.id, { status: r.status === 'published' ? 'draft' : 'published' }); HX.toast('Updated', 'ok'); reload(); },
+    fields: (o) => [{ name: 'title', label: 'Title', required: true, full: true }, { name: 'domainId', label: 'Domain', type: 'select', required: true, options: o.domains.map((d) => ({ value: d.id, label: d.name })) }, { name: 'status', label: 'Status', type: 'select', required: true, options: [{ value: 'draft', label: 'Draft' }, { value: 'published', label: 'Published' }] }, { name: 'description', label: 'Description', type: 'textarea', required: true, full: true, rows: 5 }, { name: 'outcome', label: 'Expected outcome', type: 'textarea', full: true }, { name: 'constraints', label: 'Constraints', type: 'textarea', full: true }, { name: 'releaseAt', label: 'Release time (IST)', type: 'datetime', hint: 'Blank = release as soon as published.' }, { name: 'attachmentsText', label: 'Attachments', type: 'list', full: true, hint: 'One per line: Label | https://url' }],
+    toForm: (r) => Object.assign({}, r, { attachmentsText: (r.attachments || []).map((a) => a.label + ' | ' + a.url) }),
+    fromForm: (v, row) => { const att = (v.attachmentsText || []).map((l) => { const p = l.split('|').map((x) => x.trim()); return p.length > 1 ? { label: p[0], url: p[1] } : { label: p[0], url: p[0] }; }); delete v.attachmentsText; v.attachments = att; return v; }};
+  D.timeline = { res: 'timeline', noun: 'timeline event', title: 'Timeline', sub: 'Times are Indian Standard Time (Asia/Kolkata). Published events with notifications enabled generate reminders.', defaults: { status: 'scheduled', published: false, notify: true },
+    cols: [{ label: 'When (IST)', render: (r) => html`<span class="num">${r.date}</span><br><span class="cell-sub">${r.startTime || ''}${r.endTime ? ' – ' + r.endTime : ''}</span>` }, { label: 'Activity', render: (r) => html`<span class="cell-main">${r.activity}</span><br><span class="cell-sub">${r.venue || ''}</span>` }, { label: 'Status', render: (r) => HX.badge(r.status, r.status === 'cancelled' ? 'err' : r.status === 'rescheduled' ? 'warn' : 'neutral') }, { label: 'Published', render: (r) => sw(r.published) }, { label: 'Notify', render: (r) => sw(r.notify) }],
+    rowActions: (r) => html`<button class="btn btn-ghost btn-sm" data-act="pub" data-id="${r.id}">${r.published ? 'Unpublish' : 'Publish'}</button> ${r.status !== 'cancelled' ? html`<button class="btn btn-ghost btn-sm" data-act="cancel" data-id="${r.id}">Cancel</button>` : ''} `,
+    onAct: async (a, r, reload) => { if (a === 'pub') await api.put('/admin/timeline/' + r.id, { published: !r.published }); else { if (!(await HX.confirm({ title: 'Cancel this event?', message: 'It stays visible on the timeline marked as cancelled.', confirmLabel: 'Cancel event', tone: 'danger' }))) return; await api.put('/admin/timeline/' + r.id, { status: 'cancelled' }); } reload(); },
+    fields: () => [{ name: 'activity', label: 'Activity', required: true, full: true }, { name: 'description', label: 'Description', type: 'textarea', full: true }, { name: 'date', label: 'Date', type: 'date', required: true }, { name: 'status', label: 'Status', type: 'select', required: true, options: ['scheduled', 'rescheduled', 'cancelled', 'completed'] }, { name: 'startTime', label: 'Start time (IST)', type: 'time' }, { name: 'endTime', label: 'End time (IST)', type: 'time' }, { name: 'venue', label: 'Venue', full: true }, { name: 'published', label: 'Published on the public timeline', type: 'checkbox' }, { name: 'notify', label: 'Generate reminder notifications', type: 'checkbox' }],
+    headActions: () => html`<button class="btn btn-ghost" data-announce>${icon('megaphone', { size: 15 })} Send announcement</button>` };
+  D.faqs = { res: 'faqs', noun: 'FAQ', title: 'FAQs', defaults: { published: true }, cols: [{ label: 'Question', render: (r) => html`<span class="cell-main">${r.q}</span>` }, { label: 'Order', key: 'order', cls: 'num' }, { label: 'Published', render: (r) => sw(r.published !== false) }], fields: () => [{ name: 'q', label: 'Question', required: true, full: true }, { name: 'a', label: 'Answer', type: 'textarea', required: true, full: true, rows: 5 }, { name: 'order', label: 'Order', type: 'number' }, { name: 'published', label: 'Published', type: 'checkbox' }] };
+  D.organisers = { res: 'organisers', noun: 'organiser', title: 'Organisers', cols: [{ label: 'Name', render: (r) => html`${avatar(r.logo, r.name)}<span class="cell-main">${r.name}</span>` }, { label: 'Role', key: 'role' }, { label: 'Order', key: 'order', cls: 'num' }], fields: () => [{ name: 'name', label: 'Name', required: true, full: true }, { name: 'short', label: 'Short code', maxlength: 4 }, { name: 'role', label: 'Role', required: true }, { name: 'description', label: 'Description', type: 'textarea', full: true }, { name: 'url', label: 'Website', type: 'url' }, { name: 'logoFile', label: 'Organisation logo', type: 'file', accept: '.png,.jpg,.jpeg,.webp', optional: true, full: true }, { name: 'order', label: 'Order', type: 'number' }], fromForm: async (v, row, raw0) => { delete v.logoFile; if (raw0.logoFile) v.logo = await imgData(raw0.logoFile, 360); else if (row && row.logo) v.logo = row.logo; return v; } };
+  D.sponsors = { res: 'sponsors', noun: 'sponsor', title: 'Sponsors', cols: [{ label: 'Name', render: (r) => html`${avatar(r.logo, r.name)}<span class="cell-main">${r.name}</span>` }, { label: 'Tier', key: 'tier' }, { label: 'Website', render: (r) => r.url || '' }], fields: () => [{ name: 'name', label: 'Name', required: true }, { name: 'tier', label: 'Tier / category' }, { name: 'url', label: 'Website', type: 'url' }, { name: 'logoFile', label: 'Logo', type: 'file', accept: '.png,.jpg,.jpeg,.webp', optional: true }], fromForm: async (v, row, raw0) => { delete v.logoFile; if (raw0.logoFile) v.logo = await imgData(raw0.logoFile, 256); return v; } };
+  D.faculty = { res: 'faculty', noun: 'faculty organiser', title: 'Faculty', cols: [{ label: 'Name', render: (r) => html`${avatar(r.photo, r.name)}<span class="cell-main">${r.name}</span>` }, { label: 'Designation', key: 'designation' }, { label: 'Visible', render: (r) => sw(r.visible !== false) }], defaults: { visible: true }, fields: () => [{ name: 'name', label: 'Name', required: true }, { name: 'designation', label: 'Designation', required: true }, { name: 'department', label: 'Department' }, { name: 'order', label: 'Order', type: 'number' }, { name: 'photoFile', label: 'Photograph', type: 'file', accept: '.jpg,.jpeg,.png,.webp', optional: true, full: true }, { name: 'visible', label: 'Visible publicly', type: 'checkbox' }], fromForm: async (v, row, raw0) => { delete v.photoFile; if (raw0.photoFile) v.photo = await imgData(raw0.photoFile, 360); return v; } };
+  D.clubs = { res: 'clubs', noun: 'club', title: 'Clubs', cols: [{ label: 'Name', render: (r) => html`<span class="cell-main">${r.name}</span>` }], fields: () => [{ name: 'name', label: 'Club name', required: true, full: true }] };
+  D.designations = { res: 'designations', noun: 'designation', title: 'Designations', cols: [{ label: 'Name', render: (r) => html`<span class="cell-main">${r.name}</span>` }, { label: 'Display priority', key: 'priority', cls: 'num' }], fields: () => [{ name: 'name', label: 'Designation', required: true }, { name: 'priority', label: 'Display priority (1 = first)', type: 'number', required: true, min: 1 }], defaults: { priority: 10 } };
+  D.committees = { res: 'committees', noun: 'committee', title: 'Committees', sub: 'Committee assignments are separate from club executive membership.', cols: [{ label: 'Name', render: (r) => html`<span class="cell-main">${r.name}</span><br><span class="cell-sub">${r.description || ''}</span>` }, { label: 'Members', render: (r) => (r.members || []).length, cls: 'num' }], fields: () => [{ name: 'name', label: 'Committee name', required: true, full: true }, { name: 'description', label: 'Description', type: 'textarea', full: true }],
+    rowActions: (r) => html`<button class="btn btn-ghost btn-sm" data-act="members" data-id="${r.id}">${icon('users', { size: 14 })} Members</button> `,
+    onAct: async (a, r, reload) => { const ex = (await api.get('/admin/executives', { query: { limit: 200 } })).filter((x) => x.status === 'approved'); const m = HX.modal({ title: r.name + ' — members', size: 'lg', body: '' });
+      const draw = () => { HX.mount(m.body, html`${ex.length ? html`<div class="toolbar"><select class="input" id="cm-e"><option value="">Add executive…</option>${ex.filter((x) => !(r.members || []).some((y) => y.execId === x.id)).map((x) => html`<option value="${x.id}">${x.name}</option>`)}</select><select class="input" id="cm-r"><option>Executive Member</option><option>Committee Lead</option></select><button class="btn btn-primary btn-sm" data-add>Add</button></div>` : html`<p class="muted">Approve executives first.</p>`}${table([{ label: 'Executive', render: (x) => (ex.find((e) => e.id === x.execId) || {}).name || '(removed)' }, { label: 'Role', render: (x) => html`<select class="input" data-role="${x.execId}">${['Executive Member', 'Committee Lead'].map((o) => html`<option ${o === x.role ? raw('selected') : ''}>${o}</option>`)}</select>` }, { label: '', cls: 'actions', render: (x) => html`<button class="btn btn-danger-ghost btn-sm" data-rm="${x.execId}">Remove</button>` }], (r.members || []).map((x) => Object.assign({ id: x.execId }, x)), { emptyTitle: 'No members assigned' })}`); };
+      const save = async () => { await api.put('/admin/committees/' + r.id, { members: r.members }); reload(); };
+      draw(); HX.on(m.body, 'click', '[data-add]', guard(async () => { const id = $('#cm-e', m.body).value; if (!id) return; r.members = (r.members || []).concat([{ execId: id, role: $('#cm-r', m.body).value }]); await save(); draw(); }));
+      HX.on(m.body, 'click', '[data-rm]', guard(async (e, b) => { r.members = r.members.filter((x) => x.execId !== b.dataset.rm); await save(); draw(); })); m.body.addEventListener('change', guard(async (e) => { if (e.target.dataset.role) { r.members.find((x) => x.execId === e.target.dataset.role).role = e.target.value; await save(); } })); } };
+  P.domains = pageResource(D.domains); P.problems = pageResource(Object.assign({}, D.problems)); P.timeline = pageResource(D.timeline); P.committees = pageResource(D.committees);
+
+  /* announcement + problem-lock header actions (event delegation at document level) */
+  document.addEventListener('click', guard(async (e) => {
+    if (e.target.closest('[data-announce]')) { const r = await HX.formModal({ title: 'Send announcement', intro: 'Appears immediately in every participant’s notifications and the site top bar.', fields: [{ name: 'title', label: 'Title', required: true, full: true }, { name: 'body', label: 'Message', type: 'textarea', required: true, full: true }], submitLabel: 'Send now', onSubmit: (v) => api.post('/admin/announcements', v) }); if (r) HX.toast('Announcement sent', 'ok'); }
+  }));
+
+  /* ======================= login ======================= */
+  P['a-login'] = async ({ el }) => {
+    HX.setTitle('Admin sign in'); document.body.classList.add('auth-admin'); if (HX.session.get('admin')) { location.replace('dashboard.html'); return; }
+    HX.mount(el, html`<div class="auth-card"><div><span class="lockup">${icon('lock', { size: 14 })} Restricted</span><h1 style="margin-top:14px">Admin sign in</h1><p class="muted" style="margin-top:8px">Sign in with the administrator credentials configured on the server.</p></div><form novalidate>${HX.fields.render([{ name: 'username', label: 'Administrator email', type: 'email', required: true, autocomplete: 'username' }, { name: 'password', label: 'Password', type: 'password', required: true, autocomplete: 'current-password' }], {})}<p class="form-err" role="alert" hidden></p><button class="btn btn-primary btn-lg">Sign in</button></form></div>`);
+    const f = $('form', el); HX.fields.bind(f);
+    f.addEventListener('submit', async (e) => { e.preventDefault(); const v = HX.fields.read(f, [{ name: 'username' }, { name: 'password' }]); const b = $('button', f); b.classList.add('is-loading'); try { const r = await api.post('/auth/admin/login', v); HX.session.set('admin', r.token); location.href = 'dashboard.html'; } catch (x) { b.classList.remove('is-loading'); const fe = $('.form-err', f); fe.textContent = x.message; fe.hidden = false; } });
+  };
+
+  /* ======================= dashboard / audit ======================= */
+  const auditTable = (rows) => table([{ label: 'When', render: (a) => HX.fmt.dateTime(a.at), cls: 'num' }, { label: 'Action', render: (a) => html`<span class="chip">${a.action}</span>` }, { label: 'Target', key: 'target', cls: 'num' }, { label: 'Detail', key: 'detail' }], rows, { icon: 'history', emptyTitle: 'No activity recorded yet', emptyText: 'Every admin action is logged here.' });
+  P.dashboard = async ({ el }) => {
+    HX.setTitle('Dashboard'); const [s, au] = await Promise.all([api.get('/admin/stats'), api.get('/admin/audit')]);
+    const st = (l, v, href, hot) => html`<a class="stat ${hot && v ? 'hot' : ''}" href="${href}"><span class="l">${l}</span><span class="v">${v}</span></a>`;
+    HX.mount(el, html`${head('Dashboard', 'Live figures for the current edition. Nothing here is estimated.', html`<a class="btn btn-ghost" href="editions.html">${icon('layers', { size: 15 })} ${s.edition.name || 'Unnamed edition'} · ${s.edition.status}</a>`)}
+      <div class="stat-grid">${st('Total applications', s.applications, 'registrations.html')}${st('Pending payment verification', s.pendingPayment, 'registrations.html?payment=pending', true)}${st('Pending team approval', s.pendingApproval, 'registrations.html?approval=pending', true)}${st('Approved teams', s.approved, 'teams.html')}${st('Registered participants', s.participants, 'teams.html')}${st('Active challenges', s.activeChallenges, 'teams.html')}${st('Pending executive applications', s.pendingExecutives, 'executives.html?status=pending', true)}</div>
+      <section><div class="a-head" style="margin-bottom:10px"><h3>Recent audit history</h3><a class="link" href="audit.html">View all</a></div>${auditTable(au.slice(0, 8))}</section>`);
+  };
+  P.audit = async ({ el }) => { HX.setTitle('Audit log'); const rows = await api.get('/admin/audit'); HX.mount(el, html`${head('Audit log', 'Every state-changing admin action, newest first. Reasons for timer changes and rejections are recorded here.')}${auditTable(rows)}`); };
+
+  /* ======================= editions + event editor ======================= */
+  P.editions = async ({ el }) => {
+    HX.setTitle('Editions'); const load = async () => {
+      const { current, items } = await api.get('/admin/editions');
+      HX.mount(el, html`${head('Editions', 'Set the year for KQuest and manage its dates and registration settings.', html`<button class="btn btn-primary" data-new>${icon('plus', { size: 15 })} New edition</button>`)}${table([{ label: 'Edition', render: (e) => html`<span class="cell-main"><i class="brand-k">K</i>Quest ${e.cfg.edition || '2027'}</span> ${e.id === current ? HX.badge('Current', 'info') : ''}` }, { label: 'Event date', render: (e) => (e.cfg.eventDate ? HX.fmt.date(e.cfg.eventDate) : '—') }, { label: 'Registration', key: 'x', render: (e) => e.cfg.registrationStatus }, { label: 'Status', render: (e) => HX.status('publish', e.status) }, { label: '', cls: 'actions', render: (e) => html`<a class="btn btn-ghost btn-sm" href="event-editor.html?id=${e.id}">Edit</a> ${e.id !== current ? html`<button class="btn btn-ghost btn-sm" data-do="activate" data-id="${e.id}">Make current</button>` : ''} ${e.status === 'draft' ? html`<button class="btn btn-primary btn-sm" data-do="publish" data-id="${e.id}">Publish</button>` : e.status === 'published' ? html`<button class="btn btn-ghost btn-sm" data-do="unpublish" data-id="${e.id}">Unpublish</button> <button class="btn btn-ghost btn-sm" data-do="complete" data-id="${e.id}">Complete</button>` : ''}` }], items)}`);
+      HX.on(el, 'click', '[data-do]', guard(async (e, b) => { const a = b.dataset.do; if (a === 'complete' && !(await HX.confirm({ title: 'Complete this edition?', message: 'Registration closes and the edition is marked completed.', confirmLabel: 'Complete' }))) return; await api.post('/admin/editions/' + b.dataset.id + '/' + a); HX.toast('Done', 'ok'); load(); }));
+      $('[data-new]', el).addEventListener('click', guard(async () => { const r = await HX.formModal({ title: 'New KQuest edition', fields: [{ name: 'edition', label: 'Year', type: 'number', required: true, min: 2027, max: 9999, placeholder: '2027' }], submitLabel: 'Create draft', onSubmit: (v) => api.post('/admin/editions', v) }); if (r) { HX.toast('Draft created', 'ok'); load(); } }));
+    }; await load();
+  };
+
+  P['event-editor'] = async ({ el }) => {
+    HX.setTitle('Event editor'); const { current, items } = await api.get('/admin/editions'); const id = HX.params().get('id') || current; const ed = items.find((e) => e.id === id) || items[0]; const c = ed.cfg;
+    const payment = c.payment || {}, prize = c.prize || {}, contact = c.contact || {};
+    const sections = [
+      ['Edition', 'The event name is fixed as KQuest. Set only the edition year.', [{ name: 'edition', label: 'Year', type: 'number', required: true, min: 2027, max: 9999 }]],
+      ['Dates & registration', 'All times in IST. Every team shares one 24-hour event window.', [{ name: 'eventDate', label: 'Event begins', type: 'datetime' }, { name: 'eventDuration', label: 'Global challenge duration (hours)', type: 'number', min: 24, max: 24, required: true, readonly: true, default: 24 }, { name: 'registrationStatus', label: 'Registration status', type: 'select', options: ['upcoming', 'open', 'closed', 'ended'], required: true }, { name: 'registrationDeadline', label: 'Registration deadline', type: 'datetime' }, { name: 'challengeOpensAt', label: 'Global hackathon start', type: 'datetime', hint: 'The global 24-hour challenge starts at this time. Leave blank to use Event begins.' }]],
+      ['Teams & fee', '', [{ name: 'registrationFee', label: 'Fee per person (₹)', type: 'number', min: 0, hint: 'Leave empty if not decided. Total = registered members × fee.' }, { name: 'teamSizeMin', label: 'Minimum team size', type: 'number', min: 1, required: true }, { name: 'teamSizeMax', label: 'Maximum team size', type: 'number', min: 1, required: true }]],
+      ['Payment instructions', 'Shown to team leaders. No online gateway is used.', [{ name: 'pay_payee', label: 'Payee name' }, { name: 'pay_upi', label: 'UPI ID' }, { name: 'pay_bank', label: 'Bank details', type: 'textarea', full: true }, { name: 'pay_instr', label: 'Instructions', type: 'textarea', full: true }]],
+      ['Rules & content', 'One item per line.', [{ name: 'eligibility', label: 'Eligibility', type: 'list', full: true }, { name: 'rules', label: 'Rules', type: 'list', full: true }, { name: 'evaluation', label: 'Evaluation criteria', type: 'list', full: true }, { name: 'openInnovationRules', label: 'Open Innovation rules', type: 'textarea', full: true }]],
+      ['Prizes', 'Leave empty to hide the prize section.', [{ name: 'prizeHeadline', label: 'Prize headline', full: true }, { name: 'prizeItems', label: 'Prizes', type: 'list', full: true, hint: 'One per line: Label | Value' }]],
+      ['Contact', 'Add individual contacts for visitors to reach the organisers.', [{ name: 'c_email', label: 'Official email', type: 'email' }, { name: 'c_phone', label: 'Phone', type: 'tel' }, { name: 'c_address', label: 'Address', full: true }, { name: 'c_channels', label: 'Channels', type: 'list', full: true, hint: 'One per line: Type | Label | https://url' }]]
+    ];
+    const vals = Object.assign({}, c, { edition: c.edition || '2027', eventDuration: 24, pay_payee: payment.payee, pay_upi: payment.upiId, pay_bank: payment.bankDetails, pay_instr: payment.instructions, prizeHeadline: prize.headline, prizeItems: (prize.items || []).map((p) => p.label + ' | ' + p.value), c_email: contact.email, c_phone: contact.phone, c_address: contact.address, c_channels: (contact.channels || []).map((x) => [x.type, x.label, x.url].join(' | ')) });
+    const all = sections.flatMap((s) => s[2]);
+    HX.mount(el, html`${head('Event editor', html`Editing: <i class="brand-k">K</i>Quest ${c.edition || '2027'} · ${ed.status}`, html`<a class="btn btn-ghost" href="editions.html">${icon('arrow-left', { size: 14 })} Editions</a>`)}<form novalidate class="editor-grid">${sections.map((s) => html`<section class="editor-sec"><header><h3>${s[0]}</h3>${s[1] ? html`<p>${s[1]}</p>` : ''}</header><div class="body form-grid">${HX.fields.render(s[2], vals)}${s[0] === 'Contact' ? html`<div class="field-full contact-editor"><div class="contact-editor-head"><div><h4>Contact people</h4><p>Add contacts separately; at least one detail is needed for each contact.</p></div><button class="btn btn-ghost btn-sm" type="button" data-add-contact>${icon('plus', { size: 14 })} Add contact</button></div><div class="contact-editor-list" data-contact-list></div></div>` : ''}</div></section>`)}<div class="save-bar"><span class="muted">Changes apply to the public site immediately.</span><button class="btn btn-primary">${icon('check', { size: 15 })} Save edition</button></div></form>`);
+    const f = $('form', el); HX.fields.bind(f);
+    const contactList = $('[data-contact-list]', f);
+    const addContactRow = (person) => {
+      const row = document.createElement('div');
+      row.className = 'contact-editor-row';
+      [['name', 'Name', 'text'], ['email', 'Email', 'email'], ['phone', 'Mobile number', 'tel'], ['whatsapp', 'WhatsApp number', 'tel'], ['designation', 'Designation (optional)', 'text']].forEach(([key, title, type]) => {
+        const field = document.createElement('label');
+        field.className = 'field';
+        const label = document.createElement('span');
+        label.textContent = title;
+        const input = document.createElement('input');
+        input.className = 'input';
+        input.type = type;
+        input.dataset.contactField = key;
+        input.value = person[key] || '';
+        field.append(label, input);
+        row.append(field);
+      });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'btn btn-ghost btn-sm';
+      remove.dataset.removeContact = '';
+      remove.textContent = 'Remove';
+      row.append(remove);
+      contactList.append(row);
+      return row;
+    };
+    (contact.people || []).forEach(addContactRow);
+    $('[data-add-contact]', f).addEventListener('click', () => {
+      const row = addContactRow({});
+      row.querySelector('input').focus();
+    });
+    contactList.addEventListener('click', (e) => {
+      const remove = e.target.closest('[data-remove-contact]');
+      if (remove) remove.closest('.contact-editor-row').remove();
+    });
+    f.addEventListener('submit', guard(async (e) => { e.preventDefault(); const v = HX.fields.read(f, all), er = HX.fields.validate(all, v); HX.fields.showErrors(f, er); if (Object.keys(er).length) { HX.toast('Fix the highlighted fields', 'err'); return; }
+      const pr = (v.prizeItems || []).map((l) => { const p = l.split('|').map((x) => x.trim()); return { label: p[0], value: p[1] || '' }; });
+      const people = [...contactList.querySelectorAll('.contact-editor-row')].map((row) => { const person = {}; row.querySelectorAll('[data-contact-field]').forEach((input) => { person[input.dataset.contactField] = input.value.trim(); }); return person; }).filter((person) => person.name || person.email || person.phone || person.whatsapp);
+      const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (people.some((person) => person.email && !emailPattern.test(person.email))) { HX.toast('Enter a valid email address for each contact', 'err'); return; }
+      const cfg = { eventName: 'KQuest', eventShortName: 'KQuest', edition: String(v.edition), eventDate: v.eventDate, eventDuration: 24, registrationStatus: v.registrationStatus, registrationDeadline: v.registrationDeadline, challengeOpensAt: v.challengeOpensAt, registrationFee: v.registrationFee, teamSizeMin: v.teamSizeMin, teamSizeMax: v.teamSizeMax, eligibility: v.eligibility, rules: v.rules, evaluation: v.evaluation, openInnovationRules: v.openInnovationRules,
+        payment: { payee: v.pay_payee, upiId: v.pay_upi, bankDetails: v.pay_bank, instructions: v.pay_instr }, prize: pr.length ? { headline: v.prizeHeadline, items: pr } : null, contact: { email: v.c_email, phone: v.c_phone, address: v.c_address, people, channels: (v.c_channels || []).map((l) => { const p = l.split('|').map((x) => x.trim()); return { type: p[0], label: p[1] || p[0], url: p[2] || '' }; }) } };
+      if (HX.ed && cfg.teamSizeMin > cfg.teamSizeMax) { HX.toast('Minimum team size cannot exceed maximum', 'err'); return; }
+      await api.put('/admin/editions/' + ed.id, { cfg }); HX.toast('Edition saved', 'ok'); }));
+  };
+
+  /* ======================= registrations & teams ======================= */
+  function teamDrawer(t0, mode, reload) {
+    let t = t0; const m = HX.modal({ title: t.name, drawer: true, body: '' });
+    const lead = () => t.members.find((x) => x.role === 'leader') || {};
+    const doAct = (path, body, ok) => guard(async () => { t = await api.post('/admin/teams/' + t.id + path, body); t = (await api.get('/admin/teams', { query: { limit: 200 } })).find((x) => x.id === t.id); HX.toast(ok || 'Done', 'ok'); reload(); draw(); });
+    const ask = (title, label, req) => HX.formModal({ title, size: 'sm', fields: [{ name: 'reason', label, type: 'textarea', required: req !== false, full: true }], submitLabel: 'Confirm' });
+    function draw() {
+      const ch = t.challenge;
+      HX.mount(m.body, html`<div class="row" style="margin-bottom:16px">${HX.status('payment', t.paymentStatus)}${HX.status('approval', t.approvalStatus)}${t.teamId ? html`<span class="chip">${t.teamId}</span>` : ''}<span class="chip">${t.ref}</span></div>
+        <section class="drawer-sec"><h4>Summary</h4><dl class="kv"><dt>Domain</dt><dd>${t.domainName}</dd><dt>Size</dt><dd>${t.members.length} registered of ${t.size}</dd><dt>Fee</dt><dd>${HX.fmt.money(t.fee)} (${t.size} × per-person fee)</dd><dt>Leader</dt><dd>${lead().name} · ${lead().email} · ${lead().phone}</dd><dt>College</dt><dd>${lead().college} · ${lead().department} · ${lead().year} · ${lead().section}</dd><dt>Submitted</dt><dd>${HX.fmt.dateTime(t.createdAt)}</dd>${t.correction ? html`<dt>Correction asked</dt><dd>${t.correction}</dd>` : ''}${t.rejectionReason ? html`<dt>Rejection reason</dt><dd>${t.rejectionReason}</dd>` : ''}</dl></section>
+        ${mode === 'reg' ? html`<section class="drawer-sec"><h4>Payment verification</h4>${t.payment ? html`<dl class="kv"><dt>Payer</dt><dd>${t.payment.payerName}</dd><dt>Reference</dt><dd class="mono">${t.payment.reference}</dd><dt>Amount</dt><dd>${HX.fmt.money(t.payment.amount)} ${Number(t.payment.amount) === t.fee ? HX.badge('Matches fee', 'ok') : HX.badge('Fee is ' + HX.fmt.money(t.fee), 'err')}</dd><dt>Date</dt><dd>${t.payment.date}</dd></dl>` : html`<div class="muted">No payment required for this edition.</div>`}${t.payment ? html`<div class="drawer-actions"><button class="btn btn-primary btn-sm" data-pay="verified" ${t.paymentStatus === 'verified' ? 'disabled' : ''}>Verify payment</button><button class="btn btn-danger-ghost btn-sm" data-pay="rejected">Reject payment</button><button class="btn btn-ghost btn-sm" data-pay="pending">Reset</button></div>` : ''}</section>
+          <section class="drawer-sec"><h4>Team approval <span class="muted">separate from payment</span></h4><div class="muted">${t.approvalStatus === 'approved' ? 'Team ID ' + t.teamId + ' has been generated.' : 'The Team ID is generated only when you approve.'}</div><div class="drawer-actions"><button class="btn btn-primary btn-sm" data-ap="approved" ${t.approvalStatus === 'approved' ? 'disabled' : ''}>Approve team</button><button class="btn btn-ghost btn-sm" data-ap="correction">Request correction</button><button class="btn btn-danger-ghost btn-sm" data-ap="rejected">Reject</button><button class="btn btn-ghost btn-sm" data-ap="pending">Reopen application</button></div></section>` : ''}
+        ${mode === 'team' ? html`<section class="drawer-sec"><h4>Members ${HX.badge(t.members.length + '/' + t.size)}</h4>${table([{ label: 'Name', render: (x) => html`<span class="cell-main">${x.name}</span><br><span class="cell-sub">${x.email}</span>` }, { label: 'Role', render: (x) => (x.role === 'leader' ? HX.badge('Leader', 'info') : 'Member') }, { label: '', cls: 'actions', render: (x) => (x.role === 'leader' ? '' : html`<button class="btn btn-ghost btn-sm" data-lead="${x.id}">Make leader</button> <button class="btn btn-danger-ghost btn-sm" data-rmm="${x.id}">Remove</button>`) }], t.members)}<div class="drawer-actions"><button class="btn btn-ghost btn-sm" data-lock="${t.membershipLocked ? '0' : '1'}">${icon('lock', { size: 14 })} ${t.membershipLocked ? 'Unlock membership' : 'Lock membership'}</button></div></section>
+          <section class="drawer-sec"><h4>Mentor</h4><div class="row" style="padding-top:10px"><select class="input" id="mn" style="max-width:300px"><option value="">No mentor</option>${(m.mentors || []).map((x) => html`<option value="${x.id}" ${x.id === t.mentorExecId ? raw('selected') : ''}>${x.name}</option>`)}</select><button class="btn btn-primary btn-sm" data-mentor>Save</button></div></section>
+          <section class="drawer-sec"><h4>Challenge timer ${HX.status('challenge', t.challengeState)}</h4>${ch ? html`<dl class="kv"><dt>Started</dt><dd>${HX.fmt.dateTime(ch.startedAt)}</dd><dt>Ends</dt><dd>${HX.fmt.dateTime(ch.endsAt)}</dd><dt>Adjustments</dt><dd>${(ch.extensions || []).map((x) => x.action + ' ' + x.minutes + ' min — ' + x.reason).join('; ') || 'None'}</dd></dl><div class="drawer-actions"><button class="btn btn-ghost btn-sm" data-ch="extend">Extend time</button><button class="btn btn-ghost btn-sm" data-ch="reopen">Reopen window</button></div>` : html`<div class="muted">The team has not started the clock.</div>`}</section>` : ''}
+        <section class="drawer-sec"><h4>History</h4><div><ul class="hist">${(Array.isArray(t.history) ? t.history : []).slice().reverse().map((h) => html`<li><time>${HX.fmt.dateTime(h.at)}</time>${h.text}</li>`)}</ul></div></section>`);
+    }
+    (async () => { m.mentors = (await api.get('/admin/executives', { query: { limit: 200 } })).filter((x) => x.status === 'approved' && x.isMentor); draw(); })();
+    HX.on(m.body, 'click', '[data-pay]', async (e, b) => { const s = b.dataset.pay; let note = ''; if (s === 'rejected') { const r = await ask('Reject payment', 'Reason (shared with the team)'); if (!r) return; note = r.reason; } await doAct('/payment', { status: s, note }, 'Payment ' + s)(); });
+    HX.on(m.body, 'click', '[data-ap]', async (e, b) => { const s = b.dataset.ap; let reason = ''; if (s === 'rejected' || s === 'correction') { const r = await ask(s === 'rejected' ? 'Reject team' : 'Request correction', s === 'rejected' ? 'Rejection reason' : 'What needs correcting?'); if (!r) return; reason = r.reason; } await doAct('/approval', { status: s, reason }, 'Team ' + s)(); });
+    HX.on(m.body, 'click', '[data-lead]', async (e, b) => { if (await HX.confirm({ title: 'Transfer leadership?', message: 'The new leader controls the challenge clock, problem and repository.', confirmLabel: 'Transfer' })) doAct('/leader', { memberId: b.dataset.lead }, 'Leadership transferred')(); });
+    HX.on(m.body, 'click', '[data-rmm]', async (e, b) => { if (await HX.confirm({ title: 'Remove member?', message: 'They lose access to the team workspace.', confirmLabel: 'Remove', tone: 'danger' })) doAct('/remove-member', { memberId: b.dataset.rmm }, 'Member removed')(); });
+    HX.on(m.body, 'click', '[data-lock]', (e, b) => doAct('/lock', { locked: b.dataset.lock === '1' }, 'Membership updated')());
+    HX.on(m.body, 'click', '[data-mentor]', () => doAct('/mentor', { execId: $('#mn', m.body).value || null }, 'Mentor updated')());
+    HX.on(m.body, 'click', '[data-ch]', async (e, b) => { const r = await HX.formModal({ title: b.dataset.ch === 'extend' ? 'Extend challenge time' : 'Reopen challenge window', size: 'sm', fields: [{ name: 'minutes', label: 'Minutes', type: 'number', required: true, min: 1, default: 30 }, { name: 'reason', label: 'Reason (recorded in audit log)', type: 'textarea', required: true, full: true }], submitLabel: 'Apply' }); if (r) doAct('/challenge', { action: b.dataset.ch, minutes: r.minutes, reason: r.reason }, 'Timer updated')(); });
+    m.body.addEventListener('click', (e) => { const z = e.target.closest('[data-zoom]'); if (z) HX.modal({ title: 'Document preview', size: 'lg', body: html`<img src="${z.src}" alt="" style="max-height:70vh;margin:auto">` }); });
+  }
+  function teamsPage(mode) {
+    return async ({ el }) => {
+      HX.setTitle(mode === 'reg' ? 'Registrations' : 'Teams'); let rows = [], f = { q: '', pay: HX.params().get('payment') || '', ap: HX.params().get('approval') || (mode === 'team' ? 'approved' : ''), ch: '' };
+      const load = async () => { rows = await api.get('/admin/teams', { query: { limit: 200 } }); draw(); };
+      const view = () => rows.filter((t) => (!f.q || JSON.stringify([t.name, t.ref, t.teamId, t.members.map((m) => [m.name, m.email])]).toLowerCase().includes(f.q.toLowerCase())) && (!f.pay || t.paymentStatus === f.pay) && (!f.ap || t.approvalStatus === f.ap) && (!f.ch || t.challengeState === f.ch));
+      const sel = (k, label, opts) => html`<select class="input" data-f="${k}" aria-label="${label}"><option value="">${label}: all</option>${opts.map((o) => html`<option value="${o}" ${f[k] === o ? raw('selected') : ''}>${o.replace('_', ' ')}</option>`)}</select>`;
+      function draw() {
+        const v = view(); const ld = (t) => t.members.find((m) => m.role === 'leader') || {};
+        const cols = mode === 'reg' ? [{ label: 'Ref', render: (t) => html`<span class="num">${t.ref}</span>` }, { label: 'Team', render: (t) => html`<span class="cell-main">${t.name}</span><br><span class="cell-sub">${t.domainName}</span>` }, { label: 'Leader', render: (t) => html`${ld(t).name}<br><span class="cell-sub">${ld(t).email}</span>` }, { label: 'Members', render: (t) => t.members.length + '/' + t.size, cls: 'num' }, { label: 'Fee', render: (t) => HX.fmt.money(t.fee), cls: 'num' }, { label: 'Payment', render: (t) => HX.status('payment', t.paymentStatus) }, { label: 'Approval', render: (t) => HX.status('approval', t.approvalStatus) }, { label: 'Submitted', render: (t) => HX.fmt.date(t.createdAt) }]
+          : [{ label: 'Team ID', render: (t) => html`<span class="num">${t.teamId || '—'}</span>` }, { label: 'Team', render: (t) => html`<span class="cell-main">${t.name}</span><br><span class="cell-sub">${t.domainName}</span>` }, { label: 'Leader', render: (t) => ld(t).name }, { label: 'Members', render: (t) => t.members.length + '/' + t.size + (t.membershipLocked ? ' 🔒'.replace(' 🔒', ' · locked') : ''), cls: 'num' }, { label: 'Mentor', render: (t) => (t.mentor ? t.mentor.name : '—') }, { label: 'Challenge', render: (t) => HX.status('challenge', t.challengeState) }];
+        HX.mount($('#tt', el), table(cols.concat([{ label: '', cls: 'actions', render: (t) => html`<button class="btn btn-ghost btn-sm" data-open="${t.id}">${mode === 'reg' ? 'Review' : 'Manage'}</button>` }]), v, { icon: 'users', emptyTitle: rows.length ? 'No matches' : mode === 'reg' ? 'No applications yet' : 'No teams yet', emptyText: rows.length ? 'Adjust the filters.' : 'Applications appear here as teams register.' }));
+        $('.count', el).textContent = v.length + ' of ' + rows.length;
+      }
+      HX.mount(el, html`${head(mode === 'reg' ? 'Registrations' : 'Teams', mode === 'reg' ? 'Verify payment and approve teams — two separate decisions.' : 'Approved teams: members, mentors, membership lock and challenge timers.')}<div class="toolbar"><div class="search">${icon('search', { size: 15 })}<input class="input" type="search" placeholder="Search team, ref, name, email…" aria-label="Search" data-f="q"></div>${mode === 'reg' ? sel('pay', 'Payment', ['pending', 'verified', 'rejected', 'not_required']) : ''}${sel('ap', 'Approval', ['pending', 'approved', 'correction', 'rejected'])}${mode === 'team' ? sel('ch', 'Challenge', ['not_started', 'running', 'ended']) : ''}<span class="count"></span></div><div id="tt"></div>`);
+      el.addEventListener('input', HX.debounce((e) => { if (e.target.dataset.f === 'q') { f.q = e.target.value; draw(); } }, 200)); el.addEventListener('change', (e) => { if (e.target.dataset.f && e.target.tagName === 'SELECT') { f[e.target.dataset.f] = e.target.value; draw(); } });
+      HX.on(el, 'click', '[data-open]', (e, b) => teamDrawer(rows.find((t) => t.id === b.dataset.open), mode, load)); await load();
+    };
+  }
+  P.registrations = teamsPage('reg'); P.teams = teamsPage('team');
+
+  /* ======================= executives ======================= */
+  P.executives = async ({ el }) => {
+    HX.setTitle('Executives'); let rows = [], opts = {}, f = { q: '', status: HX.params().get('status') || '', club: '', des: '', year: '', section: '' };
+    const load = async () => { const [r, c, d] = await Promise.all([api.get('/admin/executives', { query: { limit: 200 } }), api.get('/admin/clubs'), api.get('/admin/designations')]); rows = r; opts = { clubs: c, des: d }; draw(); };
+    const nm = (list, id) => (list.find((x) => x.id === id) || {}).name || '—';
+    const view = () => rows.filter((x) => (!f.q || x.name.toLowerCase().includes(f.q.toLowerCase())) && (!f.status || x.status === f.status) && (!f.club || x.clubId === f.club) && (!f.des || x.designationId === f.des) && (!f.year || x.year === f.year) && (!f.section || x.section.toLowerCase() === f.section.toLowerCase()));
+    function draw() {
+      const v = view();
+      HX.mount(el, html`${head('Executives', 'Only approved, visible executives appear on the public Our Team page.', html`<button class="btn btn-ghost" data-man="clubs">Clubs</button><button class="btn btn-ghost" data-man="designations">Designations</button>`)}
+        <div class="toolbar"><div class="search">${icon('search', { size: 15 })}<input class="input" type="search" placeholder="Search name…" value="${f.q}" data-f="q" aria-label="Search"></div>
+          <select class="input" data-f="status" aria-label="Status"><option value="">Status: all</option>${['pending', 'approved', 'rejected'].map((s) => html`<option ${f.status === s ? raw('selected') : ''}>${s}</option>`)}</select>
+          <select class="input" data-f="club" aria-label="Club"><option value="">Club: all</option>${opts.clubs.map((c) => html`<option value="${c.id}" ${f.club === c.id ? raw('selected') : ''}>${c.name}</option>`)}</select>
+          <select class="input" data-f="des" aria-label="Designation"><option value="">Designation: all</option>${opts.des.map((c) => html`<option value="${c.id}" ${f.des === c.id ? raw('selected') : ''}>${c.name}</option>`)}</select>
+          <select class="input" data-f="year" aria-label="Year"><option value="">Year: all</option>${HX.cfg.yearOptions.map((y) => html`<option ${f.year === y ? raw('selected') : ''}>${y}</option>`)}</select>
+          <input class="input" data-f="section" placeholder="Section" value="${f.section}" style="width:90px" aria-label="Section"><span class="count">${v.length} of ${rows.length}</span></div>
+        ${table([{ label: 'Name', render: (x) => html`${avatar(x.photo, x.name)}<span class="cell-main">${x.name}</span><br><span class="cell-sub" style="margin-left:46px">${x.email}</span>` }, { label: 'Club', render: (x) => nm(opts.clubs, x.clubId) }, { label: 'Designation', render: (x) => nm(opts.des, x.designationId) }, { label: 'Year / Sec', render: (x) => x.year + ' · ' + x.section }, { label: 'Status', render: (x) => HX.status('exec', x.status) }, { label: 'Visible', render: (x) => sw(x.visible !== false) }, { label: 'Order', render: (x) => x.order, cls: 'num' },
+          { label: '', cls: 'actions', render: (x) => html`${x.status === 'pending' ? html`<button class="btn btn-primary btn-sm" data-st="approved" data-id="${x.id}">Approve</button> <button class="btn btn-danger-ghost btn-sm" data-st="rejected" data-id="${x.id}">Reject</button>` : html`<button class="btn btn-ghost btn-sm btn-icon" data-mv="-1" data-id="${x.id}" aria-label="Move up">${icon('chevron-down', { size: 14, cls: 'flip' })}</button><button class="btn btn-ghost btn-sm btn-icon" data-mv="1" data-id="${x.id}" aria-label="Move down">${icon('chevron-down', { size: 14 })}</button> <button class="btn btn-ghost btn-sm" data-vis="${x.id}">${x.visible === false ? 'Show' : 'Hide'}</button>`} <button class="btn btn-ghost btn-sm btn-icon" data-edit="${x.id}" aria-label="Edit">${icon('pencil', { size: 14 })}</button> <button class="btn btn-danger-ghost btn-sm btn-icon" data-del="${x.id}" aria-label="Delete">${icon('trash', { size: 14 })}</button>` }], v, { icon: 'user', emptyTitle: rows.length ? 'No matches' : 'No executive applications yet', emptyText: rows.length ? 'Adjust the filters.' : 'Applications arrive through the public executive registration form.' })}`);
+      $$('.flip', el).forEach((i) => { i.style.transform = 'rotate(180deg)'; });
+    }
+    el.addEventListener('input', HX.debounce((e) => { if (e.target.dataset.f && e.target.tagName === 'INPUT') { f[e.target.dataset.f] = e.target.value; const p = e.target.selectionStart, k = e.target.dataset.f; draw(); const n = $('[data-f=' + k + ']', el); n.focus(); n.setSelectionRange(p, p); } }, 200));
+    el.addEventListener('change', (e) => { if (e.target.dataset.f && e.target.tagName === 'SELECT') { f[e.target.dataset.f] = e.target.value; draw(); } });
+    HX.on(el, 'click', '[data-st]', guard(async (e, b) => { await api.put('/admin/executives/' + b.dataset.id, { status: b.dataset.st }); HX.toast('Updated', 'ok'); load(); }));
+    HX.on(el, 'click', '[data-vis]', guard(async (e, b) => { const x = rows.find((r) => r.id === b.dataset.vis); await api.put('/admin/executives/' + x.id, { visible: x.visible === false }); load(); }));
+    HX.on(el, 'click', '[data-mv]', guard(async (e, b) => { const s = rows.slice().sort((a, c) => a.order - c.order), i = s.findIndex((r) => r.id === b.dataset.id), j = i + Number(b.dataset.mv); if (j < 0 || j >= s.length) return; await Promise.all([api.put('/admin/executives/' + s[i].id, { order: s[j].order === s[i].order ? s[j].order + Number(b.dataset.mv) : s[j].order }), api.put('/admin/executives/' + s[j].id, { order: s[i].order })]); load(); }));
+    HX.on(el, 'click', '[data-del]', guard(async (e, b) => { const x = rows.find((r) => r.id === b.dataset.del); if (await HX.confirm({ title: 'Delete executive?', message: 'Removes ' + x.name + ' and their committee and mentor assignments.', confirmLabel: 'Delete', tone: 'danger' })) { await api.del('/admin/executives/' + x.id); load(); } }));
+    HX.on(el, 'click', '[data-edit]', guard(async (e, b) => { const x = rows.find((r) => r.id === b.dataset.edit); const r = await HX.formModal({ title: 'Edit executive', size: 'lg', values: x, fields: [{ name: 'name', label: 'Name', required: true, hint: 'Saved in UPPERCASE.' }, { name: 'email', label: 'Email', type: 'email', required: true }, { name: 'clubId', label: 'Club', type: 'select', required: true, options: opts.clubs.map((c) => ({ value: c.id, label: c.name })) }, { name: 'designationId', label: 'Designation', type: 'select', required: true, options: opts.des.map((c) => ({ value: c.id, label: c.name })) }, { name: 'year', label: 'Year', type: 'select', options: HX.cfg.yearOptions, required: true }, { name: 'section', label: 'Section', required: true }, { name: 'photoFile', label: 'Replace photograph', type: 'file', accept: '.jpg,.jpeg,.png,.webp', optional: true, current: true, full: true }], onSubmit: async (v) => { const body = clean(v); delete body.photoFile; if (v.photoFile) { const up = await new Promise((res) => { const i = new Image(), u = URL.createObjectURL(v.photoFile); i.onload = () => { const r2 = Math.min(1, 360 / Math.max(i.width, i.height)), cv = document.createElement('canvas'); cv.width = i.width * r2; cv.height = i.height * r2; cv.getContext('2d').drawImage(i, 0, 0, cv.width, cv.height); res(cv.toDataURL('image/jpeg', 0.82)); }; i.src = u; }); body.photo = up; } return api.put('/admin/executives/' + x.id, body); } }); if (r) { HX.toast('Saved', 'ok'); load(); } }));
+    HX.on(el, 'click', '[data-man]', (e, b) => { const m = HX.modal({ title: b.dataset.man === 'clubs' ? 'Manage clubs' : 'Manage designations', size: 'lg', body: html`<div id="mv"></div>`, onClose: load }); resourceView($('#mv', m.el), D[b.dataset.man]); });
+    await load();
+  };
+
+  /* ======================= mentors ======================= */
+  P.mentors = async ({ el }) => {
+    HX.setTitle('Mentors'); const load = async () => {
+      const [ex, teams] = await Promise.all([api.get('/admin/executives', { query: { limit: 200 } }), api.get('/admin/teams', { query: { limit: 200 } })]); const ap = ex.filter((x) => x.status === 'approved'), mentors = ap.filter((x) => x.isMentor), act = teams.filter((t) => t.approvalStatus === 'approved');
+      HX.mount(el, html`${head('Mentors', 'Mentors are chosen from approved executives and appear only inside each team’s private workspace.')}<div class="diff"><section><div class="a-head" style="margin-bottom:8px"><h3>Mentor pool</h3></div>${table([{ label: 'Executive', render: (x) => html`${avatar(x.photo, x.name)}<span class="cell-main">${x.name}</span>` }, { label: 'Teams', render: (x) => act.filter((t) => t.mentorExecId === x.id).length, cls: 'num' }, { label: 'Mentor', cls: 'actions', render: (x) => html`<button class="btn ${x.isMentor ? 'btn-primary' : 'btn-ghost'} btn-sm" data-tog="${x.id}">${x.isMentor ? 'Mentor' : 'Make mentor'}</button>` }], ap, { icon: 'graduation-cap', emptyTitle: 'No approved executives', emptyText: 'Approve executive applications first.' })}</section>
+        <section><div class="a-head" style="margin-bottom:8px"><h3>Team assignments</h3></div>${table([{ label: 'Team', render: (t) => html`<span class="cell-main">${t.name}</span><br><span class="cell-sub">${t.teamId}</span>` }, { label: 'Mentor', cls: 'actions', render: (t) => html`<select class="input" data-asg="${t.id}" style="min-width:150px"><option value="">— none —</option>${mentors.map((x) => html`<option value="${x.id}" ${x.id === t.mentorExecId ? raw('selected') : ''}>${x.name}</option>`)}</select>` }], act, { icon: 'users', emptyTitle: 'No approved teams yet' })}</section></div>`);
+    };
+    HX.on(el, 'click', '[data-tog]', guard(async (e, b) => { const x = (await api.get('/admin/executives', { query: { limit: 200 } })).find((r) => r.id === b.dataset.tog); await api.put('/admin/executives/' + x.id, { isMentor: !x.isMentor }); load(); }));
+    el.addEventListener('change', guard(async (e) => { if (e.target.dataset.asg) { await api.post('/admin/teams/' + e.target.dataset.asg + '/mentor', { execId: e.target.value || null }); HX.toast('Mentor updated', 'ok'); load(); } }));
+    await load();
+  };
+
+  /* ======================= GitHub Activity ======================= */
+  P['github-review'] = async ({ el }) => {
+    HX.setTitle('GitHub Activity');
+    const teams = (await api.get('/admin/teams', { query: { limit: 200 } })).filter((team) => team.repoUrl);
+    const show = async (id) => {
+      const box = $('#gr', el);
+      HX.mount(box, HX.skeleton(3));
+      const g = await api.get('/admin/github/' + id);
+      const authors = g.commits ? [...new Set(g.commits.map((commit) => commit.author))] : [];
+      const report = g.analysis;
+      HX.mount(box, html`<div class="tiles" style="margin-bottom:20px">${[['Repository', html`<a class="link" href="${g.repo.url}" target="_blank" rel="noopener">${g.repo.fullName}</a>`], ['Default branch', g.repo.defaultBranch], ['Language', g.repo.language || '—'], ['Created', HX.fmt.date(g.repo.createdAt)], ['Last pushed', HX.fmt.dateTime(g.repo.pushedAt)], ['Authors', authors.join(', ') || '—']].map((item) => html`<div class="tile"><span class="l">${item[0]}</span><span class="v" style="font-size:1rem">${item[1]}</span></div>`)}</div>
+        <div class="diff"><section class="panel"><div class="panel-h"><h3>Commit history</h3></div>${g.commits.length ? g.commits.map((commit) => html`<div class="commit">${icon('git-commit', { size: 18 })}<div><b>${commit.message}</b><br><code>${commit.sha.slice(0, 7)}</code> · ${commit.author}</div><small>${HX.fmt.dateTime(commit.date)}</small></div>`) : html`<p class="muted panel-pad">No commits.</p>`}</section>
+        <div class="stack" style="--gap:16px"><section class="panel"><div class="panel-h"><h3>Pushes & branches</h3></div><div class="panel-pad">${g.pushes.map((push) => html`<p style="font-size:.85rem">${push.actor} → <b>${push.branch}</b> · ${push.commits} commit(s) · ${HX.fmt.rel(push.at)}</p>`)}<div class="row" style="margin-top:8px">${g.branches.map((branch) => html`<span class="chip">${branch}</span>`)}</div></div></section><section class="panel"><div class="panel-h"><h3>Latest file changes</h3></div><ul class="list-rows">${g.latestFiles.map((file) => html`<li><span class="mono" style="font-size:.78rem;overflow-wrap:anywhere">${file.name}</span><span class="sub mono">+${file.additions} −${file.deletions}</span></li>`)}</ul></section></div></div>
+        <section class="panel" style="margin-top:20px"><div class="panel-h"><div><h3>Groq judge-style summary</h3><p class="muted">Qualitative and admin-only; no scores, rankings, or team-facing publication.</p></div><button class="btn btn-primary btn-sm" data-analyze-repo="${id}">${icon('sparkles', { size: 14 })} ${report ? 'Analyze again' : 'Analyze repository'}</button></div>
+          ${report ? html`<div class="panel-pad"><div class="row" style="justify-content:space-between"><b>Summary</b><time class="muted">${HX.fmt.dateTime(report.analyzedAt)}</time></div><p style="margin-top:8px">${report.summary}</p><div class="diff" style="margin-top:18px"><div><h4>Strengths observed</h4><ul class="fact-list">${report.strengths.map((item) => html`<li>${item}</li>`)}</ul></div><div><h4>Improvement areas</h4><ul class="fact-list">${report.improvements.map((item) => html`<li>${item}</li>`)}</ul></div></div><ul class="fact-list lim" style="margin-top:16px">${report.limitations.map((item) => html`<li>${item}</li>`)}</ul></div>` : html`<p class="muted panel-pad">Generate an on-demand summary for this repository. The model receives anonymized GitHub metadata only; repository source files are not included.</p>`}
+        </section>`);
+    };
+    HX.mount(el, html`${head('GitHub Activity', 'Inspect repository activity and generate a qualitative judge-style summary for administrators.')}${teams.length ? html`<div class="toolbar"><select class="input" id="gt" aria-label="Team"><option value="">Select a team…</option>${teams.map((team) => html`<option value="${team.id}">${team.name} — ${team.repoUrl.replace('https://github.com/', '')}</option>`)}</select></div><div id="gr">${HX.empty({ icon: 'github', title: 'Select a team', text: 'Choose a team to inspect its public repository.' })}</div>` : HX.empty({ icon: 'github', title: 'No repositories connected', text: 'Teams connect public repositories from their workspace.' })}`);
+    const select = $('#gt', el);
+    if (select) select.addEventListener('change', guard(async () => { if (select.value) await show(select.value); }));
+    HX.on(el, 'click', '[data-analyze-repo]', guard(async (event, button) => {
+      const teamId = button.dataset.analyzeRepo;
+      button.disabled = true;
+      button.classList.add('is-loading');
+      try {
+        await api.post('/admin/github/' + teamId + '/analyze', {});
+        await show(teamId);
+        HX.toast('Repository summary generated', 'ok');
+      } finally {
+        button.disabled = false;
+        button.classList.remove('is-loading');
+      }
+    }));
+  };
+
+  /* ======================= team reviews ======================= */
+  P.reviews = async ({ el }) => {
+    HX.setTitle('Reviews');
+    let forms = [], formBuilder = null, sheet = null, selectedTeamId = null;
+    const defaultCriteria = [
+      'Problem identification',
+      'Communication',
+      'Technical ability',
+      'Feasibility of solution',
+      'Innovation and originality',
+      'Teamwork',
+      'Repository evidence and progress'
+    ].map((label) => ({ label, maxScore: 10 }));
+    const reviewUrl = (formId, teamId) => '/admin/review-forms/' + formId + '/teams/' + teamId;
+    const readReview = () => {
+      const scores = {};
+      $$('[data-review-score]', el).forEach((input) => {
+        if (input.value !== '') scores[input.dataset.reviewScore] = Number(input.value);
+      });
+      return {
+        scores,
+        reviewerNotes: $('[data-review-notes]', el).value
+      };
+    };
+    const currentTeam = () => sheet && sheet.teams.find((team) => team.id === selectedTeamId);
+    const draw = () => {
+      const selected = currentTeam();
+      HX.mount(el, html`${head('Reviews', 'Create review forms and keep each team’s rubric scores and reviewer notes private to administrators.')}
+        <section class="panel" style="margin-bottom:20px"><div class="panel-h"><h3>Review forms</h3><button class="btn btn-primary btn-sm" data-new-review-form>${icon('plus', { size: 14 })} New form</button></div>
+          ${forms.length ? html`<ul class="list-rows">${forms.map((form) => html`<li><span><b>${form.title}</b><span class="sub">${form.criteria.length} criteria · ${form.reviewCount || 0} of ${form.teamCount || 0} teams reviewed</span></span><span class="row"><button class="btn btn-ghost btn-sm" data-edit-review-form="${form.id}">Edit</button><button class="btn btn-primary btn-sm" data-open-review-form="${form.id}">Open sheets</button></span></li>`)}</ul>` : html`<p class="muted panel-pad">Create a form to start reviewing approved teams.</p>`}
+        </section>
+        ${formBuilder ? html`<section class="panel" style="margin-bottom:20px"><div class="panel-h"><h3>${formBuilder.id ? 'Edit review form' : 'Create review form'}</h3><button class="btn btn-ghost btn-sm" data-close-review-form>Close</button></div><div class="panel-pad">
+          <label class="field"><span>Form title</span><input class="input" data-form-title maxlength="120" value="${formBuilder.title}" required></label>
+          <div style="margin-top:20px"><div class="row" style="justify-content:space-between"><h4>Criteria</h4>${formBuilder.locked ? '' : html`<button class="btn btn-ghost btn-sm" data-add-review-criterion>${icon('plus', { size: 14 })} Add criterion</button>`}</div>
+          ${formBuilder.locked ? html`<p class="muted" style="margin:8px 0">Criteria are locked after a review has started. You can still update the form title.</p>` : ''}
+          <div class="stack" style="--gap:10px;margin-top:12px">${formBuilder.criteria.map((criterion, index) => html`<div class="form-grid" style="grid-template-columns:minmax(0,1fr) 150px auto;align-items:end" data-criterion-row>
+            <label class="field"><span>Criterion ${index + 1}</span><input class="input" data-criterion-label value="${criterion.label}" maxlength="100" ${formBuilder.locked ? raw('disabled') : ''}></label>
+            <label class="field"><span>Maximum points</span><input class="input" data-criterion-max type="number" min="1" max="100" value="${criterion.maxScore}" ${formBuilder.locked ? raw('disabled') : ''}></label>
+            ${formBuilder.locked ? '' : html`<button class="btn btn-danger-ghost btn-sm" data-remove-review-criterion="${index}" aria-label="Remove criterion">Remove</button>`}
+            <input type="hidden" data-criterion-id value="${criterion.id || ''}">
+          </div>`)}</div></div>
+          <div class="row" style="justify-content:flex-end;margin-top:20px"><button class="btn btn-primary" data-save-review-form>Save form</button></div>
+        </div></section>` : ''}
+        ${sheet ? html`<section class="panel"><div class="panel-h"><div><h3>${sheet.form.title}</h3><p class="muted">Private administrator review sheets · nothing from these sheets is published.</p></div><button class="btn btn-ghost btn-sm" data-close-review-sheet>Close sheets</button></div>
+          <div class="diff" style="align-items:start"><div class="table-wrap"><table class="table"><thead><tr><th>Team</th><th>Leader</th><th>Repository</th><th>Review</th><th></th></tr></thead><tbody>${sheet.teams.length ? sheet.teams.map((team) => {
+            const review = team.review;
+            return html`<tr><td class="cell-main">${team.name}</td><td>${team.leader.name || '—'}</td><td>${team.repoUrl ? html`<a class="link" href="${team.repoUrl}" target="_blank" rel="noopener">Open repo</a>` : 'Not connected'}</td><td>${review ? HX.badge('Review saved', 'ok') : HX.badge('Not reviewed')}</td><td><button class="btn btn-ghost btn-sm" data-select-review-team="${team.id}">${selectedTeamId === team.id ? 'Selected' : 'Review'}</button></td></tr>`;
+          }) : html`<tr><td colspan="5" class="muted">No approved teams are available to review yet.</td></tr>`}</tbody></table></div>
+          ${selected ? html`<div class="panel" style="align-self:start"><div class="panel-h"><div><h3>${selected.name}</h3><p class="muted">Leader: ${selected.leader.name || '—'}${selected.leader.email ? ' · ' + selected.leader.email : ''}</p></div></div>
+            <div class="panel-pad stack" style="--gap:16px">
+              ${selected.repoUrl ? html`<a class="link" href="${selected.repoUrl}" target="_blank" rel="noopener">Open public GitHub repository</a>` : html`<p class="muted">This team has not connected a public repository.</p>`}
+              ${sheet.form.criteria.map((criterion) => html`<label class="field"><span>${criterion.label} <small class="muted">/ ${criterion.maxScore}</small></span><input class="input" type="number" min="0" max="${criterion.maxScore}" step="1" data-review-score="${criterion.id}" value="${selected.review && selected.review.scores ? selected.review.scores[criterion.id] ?? '' : ''}"></label>`)}
+              <label class="field"><span>Private reviewer notes</span><textarea class="input" rows="3" maxlength="3000" data-review-notes>${selected.review ? selected.review.reviewerNotes || '' : ''}</textarea></label>
+              <div class="row"><button class="btn btn-primary" data-save-team-review>Save private review</button></div>
+            </div></div>` : html`<p class="muted panel-pad">Choose a team to open its review sheet.</p>`}
+          </div></section>` : ''}
+      `);
+    };
+    const loadForms = async () => { forms = await api.get('/admin/review-forms', { query: { limit: 200 } }); draw(); };
+    const loadSheet = async (formId) => {
+      sheet = await api.get('/admin/review-forms/' + formId + '/teams', { query: { limit: 200 } });
+      selectedTeamId = sheet.teams.some((team) => team.id === selectedTeamId) ? selectedTeamId : null;
+      draw();
+    };
+    const collectForm = () => {
+      const title = $('[data-form-title]', el).value.trim();
+      const criteria = $$('[data-criterion-row]', el).map((row) => ({
+        id: $('[data-criterion-id]', row).value || undefined,
+        label: $('[data-criterion-label]', row).value.trim(),
+        maxScore: Number($('[data-criterion-max]', row).value)
+      }));
+      return { title, criteria };
+    };
+    HX.on(el, 'click', '[data-new-review-form]', () => {
+      formBuilder = { id: null, title: '', criteria: defaultCriteria.map((item) => Object.assign({}, item)), locked: false };
+      draw();
+    });
+    HX.on(el, 'click', '[data-edit-review-form]', (e, button) => {
+      const form = forms.find((item) => item.id === button.dataset.editReviewForm);
+      formBuilder = {
+        id: form.id,
+        title: form.title,
+        criteria: form.criteria.map((item) => Object.assign({}, item)),
+        locked: form.reviewCount > 0
+      };
+      draw();
+    });
+    HX.on(el, 'click', '[data-close-review-form]', () => { formBuilder = null; draw(); });
+    HX.on(el, 'click', '[data-add-review-criterion]', () => {
+      formBuilder.criteria.push({ label: '', maxScore: 10 });
+      draw();
+    });
+    HX.on(el, 'click', '[data-remove-review-criterion]', (e, button) => {
+      formBuilder.criteria.splice(Number(button.dataset.removeReviewCriterion), 1);
+      draw();
+    });
+    HX.on(el, 'click', '[data-save-review-form]', guard(async () => {
+      const data = collectForm();
+      if (!data.title || data.criteria.length < 3 || data.criteria.some((item) => !item.label || !Number.isInteger(item.maxScore) || item.maxScore < 1 || item.maxScore > 100)) {
+        HX.toast('Add a title and at least three valid criteria (maximum 100 points each).', 'err');
+        return;
+      }
+      const saved = formBuilder.id
+        ? await api.put('/admin/review-forms/' + formBuilder.id, data)
+        : await api.post('/admin/review-forms', data);
+      HX.toast('Review form saved', 'ok');
+      formBuilder = null;
+      await loadForms();
+      if (sheet && sheet.form.id === saved.id) await loadSheet(saved.id);
+    }));
+    HX.on(el, 'click', '[data-open-review-form]', guard(async (e, button) => {
+      selectedTeamId = null;
+      await loadSheet(button.dataset.openReviewForm);
+    }));
+    HX.on(el, 'click', '[data-close-review-sheet]', () => { sheet = null; selectedTeamId = null; draw(); });
+    HX.on(el, 'click', '[data-select-review-team]', (e, button) => {
+      selectedTeamId = button.dataset.selectReviewTeam;
+      draw();
+    });
+    HX.on(el, 'click', '[data-save-team-review]', guard(async () => {
+      const team = currentTeam();
+      const saved = await api.put(reviewUrl(sheet.form.id, team.id), readReview());
+      team.review = saved;
+      HX.toast('Review saved privately', 'ok');
+      draw();
+    }));
+    await loadForms();
+  };
+
+  /* ======================= content + settings ======================= */
+  P.content = async ({ el }) => {
+    HX.setTitle('Content'); const tabs = [['faqs', 'FAQs'], ['organisers', 'Organisers'], ['sponsors', 'Sponsors'], ['faculty', 'Faculty'], ['footer', 'Footer & social']]; let cur = HX.params().get('tab') || 'faqs';
+    const draw = async () => { HX.mount(el, html`${head('Content', 'Public-site content managed without code changes. Hero, contact and prizes live in the Event editor.')}<div class="tabs" role="tablist">${tabs.map((t) => html`<button role="tab" data-tab="${t[0]}" aria-selected="${t[0] === cur}">${t[1]}</button>`)}</div><div id="tp" style="padding-top:20px"></div>`);
+      const host = $('#tp', el); if (cur === 'footer') { const c = await api.get('/admin/content'); const defs = [{ name: 'blurb', label: 'Footer blurb', type: 'textarea', full: true }].concat(['website', 'github', 'linkedin', 'instagram', 'twitter', 'youtube'].map((k) => ({ name: k, label: k[0].toUpperCase() + k.slice(1) + ' URL', type: 'url', optional: true }))); HX.mount(host, html`<form class="editor-sec" novalidate><div class="body form-grid">${HX.fields.render(defs, Object.assign({}, c.footer, c.social))}<div class="field-full"><button class="btn btn-primary">Save</button></div></div></form>`); const f = $('form', host); HX.fields.bind(f); f.addEventListener('submit', guard(async (e) => { e.preventDefault(); const v = HX.fields.read(f, defs), er = HX.fields.validate(defs, v); HX.fields.showErrors(f, er); if (Object.keys(er).length) return; const { blurb, ...soc } = v; await api.put('/admin/content', { footer: { blurb }, social: soc }); HX.toast('Saved', 'ok'); })); }
+      else resourceView(host, D[cur]); };
+    HX.on(el, 'click', '[data-tab]', (e, b) => { cur = b.dataset.tab; draw(); }); await draw();
+  };
+  P.settings = async ({ el }) => {
+    HX.setTitle('Settings'); const c = await api.get('/admin/content');
+    const defs = [{ type: 'heading', label: 'Theme' }, { name: 'theme', label: 'Default theme for first-time visitors', type: 'select', options: [{ value: 'system', label: 'Follow system' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], required: true }, { type: 'heading', label: 'Registration policy' }, { name: 'requirePaymentBeforeApproval', label: 'Require verified payment before a team can be approved', type: 'checkbox' }];
+    HX.mount(el, html`${head('Settings', 'Platform-wide behaviour. Edition-specific values are in the Event editor.')}<form class="editor-sec" novalidate><div class="body form-grid">${HX.fields.render(defs, { theme: c.theme.default, requirePaymentBeforeApproval: c.registration.requirePaymentBeforeApproval, memberIdProofRequired: c.registration.memberIdProofRequired })}<div class="field-full"><button class="btn btn-primary">Save settings</button></div></div></form>
+      <section class="editor-sec" style="margin-top:24px"><header><h3>Notifications</h3></header><div class="body"><p class="muted" style="max-width:70ch">Notifications are generated by the backend from configured event times and each team’s actual start time (Asia/Kolkata): registration deadlines, problem releases, timeline events with reminders enabled, approvals, payment updates, challenge reminders at 6 h and 1 h remaining, and manual announcements (send from the Timeline page).</p></div></section>`);
+    const f = $('form', el); HX.fields.bind(f); f.addEventListener('submit', guard(async (e) => { e.preventDefault(); const v = HX.fields.read(f, defs); await api.put('/admin/content', { theme: { default: v.theme }, registration: { requirePaymentBeforeApproval: v.requirePaymentBeforeApproval, memberIdProofRequired: v.memberIdProofRequired } }); HX.toast('Settings saved', 'ok'); }));
+  };
+})(window.HX);

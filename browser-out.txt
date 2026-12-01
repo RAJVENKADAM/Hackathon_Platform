@@ -1,0 +1,20 @@
+url        http://localhost:8321/admin/login.html
+http       200
+load       4422ms
+title      "Admin sign in · KQuest 2027"
+bodyChars  202
+patchright c:\Users\Lenovo\.vscode\extensions\danielsanmedium.dscodegpt-3.24.87\standalone\
+browser    pinned Chromium  C:\Users\Lenovo\AppData\Local\ms-playwright\chromium-1248\chrome-win64\chrome.exe
+text       Skip to content K KQUEST 2027 Back to site RESTRICTED Admin sign in Sign in with the administrator credentials configured on the server. Administrator email * Password * Sign in KQuest Knowledge Quest
+script     {
+ "sentUrl": "http://localhost:8321/api/v1/auth/admin/login",
+ "sentBody": "{\"username\":\"2k24it081@kiot.ac.in\",\"password\":\"2K24IT081@kiot\"}",
+ "status": 200,
+ "respBody": {},
+ "finalUrl": "http://localhost:8321/admin/dashboard.html"
+}
+
+console errors/warnings (0):
+
+requests failed (0):
+

@@ -1,0 +1,164 @@
+{
+  "planHash": "4e9e73e4c957afcdacee9de69706b6dd4495d9d1807ffedda5f80284b54b4841",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-12-01T03:38:04.8465763Z",
+  "retryCount": 0,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 22504,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E knowledge-quest-platform@1.0.0 test\r\n\u003E vitest run\r\n\r\n\r\n RUN  v5.1.2 E:/My Works/College Products/hackathon-platform\r\n\r\n\r\n Test Files  2 passed (2)\r\n      Tests  16 passed (16)\r\n   Start at  09:08:01\r\n   Duration  2.66s (import 82%, transform 8%, tests 8%, worker 2%)\r\n\r\n",
+        "durationMs": 5150,
+        "testResults": {
+          "testFramework": "vitest",
+          "runnerDetectedFrom": "package_json",
+          "testsTotal": 16,
+          "testsPassed": 16,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": false
+        }
+      },
+      {
+        "name": "health-endpoint-200",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n{\u0022ok\u0022:true,\u0022database\u0022:true}",
+        "durationMs": 423
+      },
+      {
+        "name": "public-site-endpoint-200",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n{\u0022serverTime\u0022:1796096284657,\u0022edition\u0022:{\u0022id\u0022:\u0022ed_1\u0022,\u0022status\u0022:\u0022published\u0022,\u0022cfg\u0022:{\u0022eventName\u0022:\u0022KQuest\u0022,\u0022eventShortName\u0022:\u0022KQuest\u0022,\u0022registrationStatus\u0022:\u0022open\u0022,\u0022registrationFee\u0022:300,\u0022teamSizeMin\u0022:2,\u0022teamSizeMax\u0022:4,\u0022registrationDeadline\u0022:\u00222026-12-27T23:00:00\u002B05:30\u0022,\u0022eventDate\u0022:\u00222026-12-29T09:00:00\u002B05:30\u0022,\u0022edition\u0022:\u00222027\u0022,\u0022eventDescription\u0022:\u0022The hackathon conducted by KIOT and IT.\u0022,\u0022heroDescription\u0022:\u0022The hackathon conducted by KIOT and IT.\u0022,\u0022eventDuration\u0022:24,\u0022challengeOpensAt\u0022:\u00222026-12-29T11:00:00\u002B05:30\u0022,\u0022venue\u0022:\u0022\u0022,\u0022eligibility\u0022:[\u0022Open to students from external colleges.\u0022,\u0022Participants must register through the official website.\u0022,\u0022Teams must meet the configured minimum and maximum team size.\u0022,\u0022All team members must provide valid student details.\u0022],\u0022rules\u0022:[\u0022Each team must select one problem statement from its registered domain after the official release.\u0022,\u0022Open Innovation teams may propose their own project idea.\u0022,\u0022Teams must use their own public GitHub repository.\u0022,\u0022Private repositories are not supported.\u0022,\u0022Projects must be developed by the registered team during the challenge.\u0022,\u0022Teams must submit their project before the deadline.\u0022,\u0022Plagiarism, unfair practices, and misrepresentation may lead to disqualification.\u0022,\u0022Organisers\u0027 decisions regarding the event will be final.\u0022],\u0022evaluation\u0022:[\u0022Innovation and originality.\u0022,\u0022Technical implementation.\u0022,\u0022Problem-solving approach.\u0022,\u0022Practical usefulness and impact.\u0022,\u0022Functionality and completeness.\u0022,\u0022Presentation and demonstration.\u0022],\u0022openInnovationRules\u0022:\u0022Teams may propose a problem outside the predefined problem statements.\\nThe project must address a meaningful real-world problem.\\nThe idea must be relevant to the hackathon and feasible within the challenge duration.\\nTeams must submit a clear problem description and proposed solution.\\nThe project must be developed and submitted within the team\u0027s 24-hour challenge window.\\nOrganisers may reject proposals that do not meet the event requirements.\u0022,\u0022payment\u0022:{\u0022payee\u0022:\u0022Official Account Holder Name\u0022,\u0022upiId\u0022:\u0022Official UPI ID\u0022,\u0022bankDetails\u0022:\u0022Enter Bank Name and registered Mobile Number\u0022,\u0022instructions\u0022:\u0022Pay the registration fee using the UPI ID or bank details above. The fee is calculated per team member.\\nAfter payment, enter the UPI transaction ID or bank reference number. Your payment will be verified by the organisers.\\nYour team will be approved after registration and payment verification.\u0022},\u0022prize\u0022:{\u0022headline\u0022:\u0022Compete. Create. Win.\u0022,\u0022items\u0022:[{\u0022label\u0022:\u0022[Not announced Yet]\u0022,\u0022value\u0022:\u0022\u0022}]},\u0022contact\u0022:{\u0022email\u0022:\u00222k24it081@kiot.ac.in\u0022,\u0022phone\u0022:\u00229629798166\u0022,\u0022address\u0022:\u0022SALEM, TAMILNADU\u0022,\u0022people\u0022:[{\u0022name\u0022:\u0022Joint Secretary of Techtastic club\u0022,\u0022email\u0022:\u0022\u0022,\u0022phone\u0022:\u0022\u0022,\u0022whatsapp\u0022:\u0022\u0022,\u0022designation\u0022:\u0022\u0022}],\u0022channels\u0022:[]}}},\u0022organisers\u0022:[],\u0022sponsors\u0022:[],\u0022content\u0022:{\u0022footer\u0022:{},\u0022social\u0022:{}},\u0022counts\u0022:{\u0022domains\u0022:4,\u0022problems\u0022:0},\u0022mock\u0022:false}",
+        "durationMs": 192
+      },
+      {
+        "name": "public-domains-endpoint-200",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n[{\u0022id\u0022:\u0022dm_green\u0022,\u0022_id\u0022:\u0022dm_green\u0022,\u0022name\u0022:\u0022Sustainability \u0026 GreenTech\u0022,\u0022problemCount\u0022:0},{\u0022id\u0022:\u0022dm_fin\u0022,\u0022_id\u0022:\u0022dm_fin\u0022,\u0022name\u0022:\u0022FinTech\u0022,\u0022problemCount\u0022:0},{\u0022id\u0022:\u0022dm_ai\u0022,\u0022_id\u0022:\u0022dm_ai\u0022,\u0022name\u0022:\u0022AI \u0026 Machine Learning\u0022,\u0022problemCount\u0022:0},{\u0022id\u0022:\u0022dm_open\u0022,\u0022_id\u0022:\u0022dm_open\u0022,\u0022name\u0022:\u0022Open Innovation\u0022,\u0022problemCount\u0022:0}]",
+        "durationMs": 22
+      },
+      {
+        "name": "review-forms-require-admin-auth",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 401\n{\u0022message\u0022:\u0022Admin sign-in required.\u0022,\u0022fields\u0022:{}}",
+        "durationMs": 44
+      }
+    ],
+    "executions": [
+      {
+        "source": "setup[0]",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "ci"
+        ],
+        "cwd": "E:\\My Works\\College Products\\hackathon-platform",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "tests-pass",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "test"
+        ],
+        "cwd": "E:\\My Works\\College Products\\hackathon-platform",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "health-endpoint-200",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "start"
+        ],
+        "cwd": "E:\\My Works\\College Products\\hackathon-platform",
+        "env": {
+          "PORT": "18321"
+        },
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "public-site-endpoint-200",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "start"
+        ],
+        "cwd": "E:\\My Works\\College Products\\hackathon-platform",
+        "env": {
+          "PORT": "18321"
+        },
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "public-domains-endpoint-200",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "start"
+        ],
+        "cwd": "E:\\My Works\\College Products\\hackathon-platform",
+        "env": {
+          "PORT": "18321"
+        },
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "review-forms-require-admin-auth",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "start"
+        ],
+        "cwd": "E:\\My Works\\College Products\\hackathon-platform",
+        "env": {
+          "PORT": "18321"
+        },
+        "prependPath": [],
+        "platform": "win32"
+      }
+    ]
+  }
+}

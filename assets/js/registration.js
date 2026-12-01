@@ -1,0 +1,162 @@
+/* registration.js — entry paths + reusable multi-step wizard (leader / member / executive) */
+(function (HX) {
+  'use strict';
+  const { html, raw, icon, $, $$ } = HX;
+  const P = HX.pages;
+  const yr = () => HX.cfg.yearOptions;
+  const nextSteps = (items) => html`<ol class="next-list">${items.map((s) => html`<li><div><b>${s[0]}</b><p>${s[1]}</p></div></li>`)}</ol>`;
+
+  /* ----------------------------- generic wizard ----------------------------- */
+  function wizard(el, cfg) {
+    const st = cfg.state || {}; let i = 0, back = false; const steps = cfg.steps;
+    const defsOf = (s) => (s.fields ? s.fields(st) : []).concat(s.confirm ? [{ name: 'confirm', type: 'checkbox', label: s.confirm, required: true }] : []);
+    function draw() {
+      const s = steps[i], last = i === steps.length - 1;
+      HX.mount(el, html`<section class="section" style="padding-top:clamp(32px,5vw,64px)"><div class="container wiz"><aside class="wiz-rail"><div><a class="wiz-back" href="${HX.url('register/index.html')}">${icon('arrow-left', { size: 13 })} All entry paths</a><span class="eyebrow">KQuest ${HX.brand.year()}</span><h1 style="margin-top:12px">${cfg.title}</h1></div>
+        <div class="wiz-mob"><span>Step ${i + 1} of ${steps.length}</span><span>${s.title}</span></div><div class="wiz-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((i / (steps.length - 1)) * 100)}"><i style="width:${Math.max(6, (i / (steps.length - 1)) * 100)}%"></i></div>
+        <ol class="wiz-steps">${steps.map((x, k) => html`<li class="${k === i ? 'on' : k < i ? 'done' : ''}" ${k === i ? raw('aria-current="step"') : ''}>${x.title}</li>`)}</ol>
+        ${cfg.needs ? html`<div class="wiz-need"><h4>Keep ready</h4><ul>${cfg.needs.map((n) => html`<li>${n}</li>`)}</ul></div>` : ''}</aside>
+        <div class="wiz-main panel"><header class="wiz-head"><span class="eyebrow">Step ${i + 1} of ${steps.length}</span><h2>${s.title}</h2>${s.desc ? html`<p>${s.desc}</p>` : ''}</header>
+        <form class="wiz-body ${back ? 'back' : ''} form-grid" novalidate>${s.render ? s.render(st) : HX.fields.render(defsOf(s), st)}${s.render && s.confirm ? HX.fields.render(defsOf(s).slice(-1), st) : ''}<p class="form-err" role="alert" hidden></p></form>
+        <footer class="wiz-foot"><button class="btn btn-ghost" type="button" data-back ${i === 0 ? 'disabled' : ''}>${icon('arrow-left', { size: 16 })} Back</button><button class="btn btn-primary" type="button" data-next>${last ? cfg.submitLabel || 'Submit' : 'Continue'} ${last ? '' : icon('arrow-right', { size: 16 })}</button></footer></div></div></section>`);
+      const form = $('form', el); HX.fields.bind(form);
+      form.querySelectorAll('input[type="password"]').forEach((input) => {
+        const wrap = document.createElement('span');
+        wrap.className = 'password-input';
+        const toggle = document.createElement('button');
+        toggle.className = 'password-toggle';
+        toggle.type = 'button';
+        const label = input.labels[0]?.firstChild?.textContent.trim() || 'password';
+        toggle.setAttribute('aria-label', 'Show ' + label);
+        toggle.setAttribute('aria-pressed', 'false');
+        toggle.innerHTML = icon('eye', 16).s;
+        input.parentNode.insertBefore(wrap, input);
+        wrap.append(input, toggle);
+        toggle.addEventListener('click', () => {
+          const visible = input.type === 'password';
+          input.type = visible ? 'text' : 'password';
+          toggle.setAttribute('aria-pressed', String(visible));
+          toggle.setAttribute('aria-label', (visible ? 'Hide ' : 'Show ') + label);
+        });
+      });
+      defsOf(s).forEach((d) => { if (d.type === 'file' && st[d.name]) { const lab = form.querySelector('label.file-drop[for="f-' + d.name + '"] .file-name'); if (lab) lab.textContent = st[d.name].name + ' (kept)'; } });
+      if (s.bind) s.bind(form, st, { next: go, form });
+      const first = form.querySelector('input:not([type=hidden]),select,textarea'); if (first && !s.render) first.focus({ preventScroll: true });
+      window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - 80), behavior: 'smooth' });
+    }
+    const showForm = (m) => { const e = $('.form-err', el); e.textContent = m; e.hidden = !m; };
+    async function go() {
+      const s = steps[i], form = $('form', el), btn = $('[data-next]', el); showForm('');
+      const defs = defsOf(s).map((d) => (d.type === 'file' && st[d.name] ? Object.assign({}, d, { current: true }) : d));
+      if (defs.length) {
+        const vals = HX.fields.read(form, defs), errs = HX.fields.validate(defs, vals); HX.fields.showErrors(form, errs);
+        if (Object.keys(errs).length) { const f = form.querySelector('[aria-invalid="true"]'); if (f) f.focus(); return; }
+        defs.forEach((d) => { if (d.type === 'heading') return; if (d.type === 'file' && !vals[d.name]) return; st[d.name] = vals[d.name]; });
+      }
+      if (s.check) {
+        try { const m = await s.check(st, form); if (m) { showForm(m); return; } }
+        catch (e) { showForm(e.message || 'Could not verify this information. Try again.'); return; }
+      }
+      if (i === steps.length - 1) {
+        btn.disabled = true; btn.classList.add('is-loading');
+        try { const r = await cfg.submit(st); cfg.success(el, r, st); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+        catch (e) {
+          btn.disabled = false; btn.classList.remove('is-loading');
+          const f = e.fields || {}; const k = Object.keys(f)[0];
+          if (k) { const idx = steps.findIndex((x) => defsOf(x).some((d) => d.name === k)); if (idx >= 0) { i = idx; back = true; draw(); HX.fields.showErrors($('form', el), f); showForm(e.message); return; } }
+          showForm(e.message);
+        }
+        return;
+      }
+      i++; back = false; draw();
+    }
+    HX.on(el, 'click', '[data-next]', go); HX.on(el, 'click', '[data-back]', () => { if (i > 0) { i--; back = true; draw(); } });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input:not([type=file]):not([type=checkbox])') && !e.target.closest('[data-noenter]')) { e.preventDefault(); go(); } });
+    draw();
+  }
+
+  const closedView = (el, st) => HX.mount(el, html`<section class="section"><div class="container closed">${HX.empty({ icon: 'lock', title: st.label, text: 'Team registration is not accepting new applications right now. Check the timeline for dates, or contact the organisers.', action: '<a class="btn btn-primary" href="' + HX.url('timeline.html') + '">View timeline</a>' })}</div></section>`);
+  const review = (groups) => html`<div class="review" style="grid-column:1/-1">${groups.map((g) => html`<section><h3>${g[0]}</h3><dl class="kv">${g[1].map((r) => html`<dt>${r[0]}</dt><dd>${r[1] == null || r[1] === '' ? '—' : r[1]}</dd>`)}</dl></section>`)}</div>`;
+  const person = (st) => [['Name', st.name], ['Email', st.email], ['Phone', st.phone], ['College', st.college], ['Department', st.department], ['Year', st.year], ['Section', st.section]];
+  const personDefs = () => [
+    { name: 'name', label: 'Full name', required: true, autocomplete: 'name' }, { name: 'email', label: 'Email address', type: 'email', required: true, autocomplete: 'email' },
+    { name: 'phone', label: 'Phone', type: 'tel', required: true, autocomplete: 'tel', hint: '10-digit mobile number' }, { name: 'college', label: 'College', required: true },
+    { name: 'department', label: 'Department', required: true }, { name: 'year', label: 'Year', type: 'select', required: true, options: yr() }, { name: 'section', label: 'Section', required: true, maxlength: 6 }
+  ];
+
+  /* ============================= INDEX ============================= */
+  P['reg-index'] = async ({ el }) => {
+    HX.setTitle('Register'); const c = HX.ed || {}, st = HX.eventState(), open = st.key === 'open';
+    const gate = (n, tag, title, sub, items, href, cta, off) => html`<article class="gate reveal"><span class="gate-n">${n}</span><div><span class="tag">${tag}</span><h2>${title}</h2><p class="gate-sub">${sub}</p></div><ul>${items.map((x) => html`<li>${x}</li>`)}</ul>${off ? html`<span class="badge badge-warn">Closed</span>` : html`<a class="btn btn-primary" href="${HX.url(href)}">${cta} ${icon('arrow-right', { size: 16 })}</a>`}</article>`;
+    HX.mount(el, html`<header class="page-intro"><div class="container"><span class="eyebrow">Register · <i class="brand-k">K</i>Quest ${HX.brand.year()}</span><h1>Choose how you’re joining</h1><p class="lede">Apply as a team leader or executive. Applications are reviewed by the organisers; each email can be used once.</p><div class="row"><span class="status status-${st.tone}">${st.label}</span>${c.registrationDeadline ? html`<span class="muted mono" style="font-size:.8rem">Deadline ${HX.fmt.dateTime(c.registrationDeadline)}</span>` : ''}</div></div></header>
+      <section class="section" style="padding-top:24px"><div class="container"><div class="gates">
+        ${gate('01', 'Registers first', 'Team leader', 'One per team. Fills the entire team and creates the application.', ['Team name, size and domain', 'Your contact and student details', 'Full roster: name, email and phone of every member', 'Payment reference when a fee applies'], 'register/leader.html', 'Register a team', !open)}
+        ${gate('02', 'Organising side', 'Executive', 'For club executives helping run the event. Sent for admin approval.', ['Name, photograph, year and section', 'Club and designation', 'Approved by the admin before appearing publicly'], 'register/executive.html', 'Apply as executive', false)}</div>
+        <p class="muted" style="margin-top:32px;font-size:.92rem">Team members do not register or sign in. The team leader adds the full roster and is the only team account. <a class="link" href="${HX.url('participant/login.html')}">Already registered? Sign in</a>.</p></div></section>`);
+  };
+
+  /* ============================= LEADER ============================= */
+  P['reg-leader'] = async ({ el }) => {
+    HX.setTitle('Register a team'); const c = HX.ed || {}, es = HX.eventState(); if (es.key !== 'open') return closedView(el, es);
+    const opts = await HX.api.get('/public/options'); const fee = Number(c.registrationFee) || 0;
+    const sizes = []; for (let n = c.teamSizeMin || 1; n <= (c.teamSizeMax || 4); n++) sizes.push({ value: n, label: n + (n === 1 ? ' member' : ' members') });
+    const st = { members: [] };
+    const total = () => (Number(st.teamSize) || 0) * fee;
+    const pay = c.payment || {};
+    const steps = [
+      { title: 'Team', desc: 'Name your team and choose the domain you will compete in.', fields: () => [{ name: 'teamName', label: 'Team name', required: true, maxlength: 40, full: true }, { name: 'teamSize', label: 'Team size', type: 'select', required: true, options: sizes, hint: 'Including you. Fee is calculated per registered member.' }, { name: 'domainId', label: 'Domain', type: 'select', required: true, options: opts.domains.map((d) => ({ value: d.id, label: d.name })) }] },
+      { title: 'Team leader', desc: 'Your details and password. This is the only account for your team.', fields: () => personDefs().concat([{ name: 'password', label: 'Password', type: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password', hint: 'Use at least 12 characters.' }, { name: 'confirmPassword', label: 'Confirm password', type: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password' }]),
+        check: async (s) => {
+          if (s.password !== s.confirmPassword) return 'Passwords do not match.';
+          const current = await HX.api.post('/auth/registration-status', { email: s.email });
+          return current.registered ? (current.message || 'An application already exists for this email.') : null;
+        } },
+      { title: 'Members', desc: 'Add the rest of the roster. Team members do not create accounts or sign in.',
+        fields: () => { const n = Number(st.teamSize) - 1, d = []; for (let k = 0; k < n; k++) d.push({ type: 'heading', label: 'Member ' + (k + 2) }, { name: 'm' + k + '_name', label: 'Full name', required: true, skip: false }, { name: 'm' + k + '_email', label: 'Email', type: 'email', required: true }, { name: 'm' + k + '_phone', label: 'Phone', type: 'tel', required: true }); return d; },
+        render: (s) => { const n = Number(s.teamSize) - 1; if (n < 1) return html`<p class="field-full muted" style="grid-column:1/-1">You are registering a one-person team. Continue to payment.</p>`; return html`${Array.from({ length: n }, (_, k) => html`<div class="member-row"><h3>Member ${k + 2}</h3>${HX.fields.render([{ name: 'm' + k + '_name', label: 'Full name', required: true }, { name: 'm' + k + '_email', label: 'Email', type: 'email', required: true }, { name: 'm' + k + '_phone', label: 'Phone', type: 'tel', required: true }], s)}</div>`)}`; },
+        check: (s) => { const n = Number(s.teamSize) - 1; s.members = Array.from({ length: n }, (_, k) => ({ name: s['m' + k + '_name'], email: s['m' + k + '_email'], phone: s['m' + k + '_phone'] })); const em = [s.email.toLowerCase()].concat(s.members.map((m) => m.email.toLowerCase())); return new Set(em).size !== em.length ? 'Each team member must have a unique email address.' : null; } },
+      { title: 'Payment', desc: fee ? 'Pay outside this site and provide the transaction reference. Organisers verify payment manually.' : 'No registration fee is configured for this edition.',
+        fields: () => (total() ? [{ name: 'payerName', label: 'Payer name', required: true }, { name: 'payRef', label: 'Transaction / UTR reference', required: true }, { name: 'payAmount', label: 'Amount paid (₹)', type: 'number', required: true, default: total(), min: 0 }, { name: 'payDate', label: 'Payment date', type: 'date', required: true }] : []),
+        render: (s) => html`<div style="grid-column:1/-1"><div class="fee"><div class="fee-row"><span>Registered members</span><span class="mono">${s.teamSize}</span></div><div class="fee-row"><span>Fee per person</span><span class="mono">${fee ? HX.fmt.money(fee) : 'Not configured'}</span></div><div class="fee-row"><span>Total payable</span><span class="mono">${HX.fmt.money(total())}</span></div></div>
+          ${total() ? html`<div class="pay-info">${pay.payee ? html`<div><span><small>Payee</small><b>${pay.payee}</b></span></div>` : ''}${pay.upiId ? html`<div><span><small>UPI ID</small><b>${pay.upiId}</b></span><button type="button" class="btn btn-ghost btn-sm" data-copy="${pay.upiId}">${icon('copy', { size: 14 })} Copy</button></div>` : ''}${pay.bankDetails ? html`<div><span><small>Bank details</small><b style="white-space:pre-line">${pay.bankDetails}</b></span></div>` : ''}${pay.instructions ? html`<div><span><small>Instructions</small>${pay.instructions}</span></div>` : ''}${!pay.payee && !pay.upiId && !pay.bankDetails ? html`<div class="muted">Payment instructions have not been published yet. Contact the organisers before paying.</div>` : ''}</div>` : ''}</div>${HX.fields.render(total() ? [{ name: 'payerName', label: 'Payer name', required: true }, { name: 'payRef', label: 'Transaction / UTR reference', required: true }, { name: 'payAmount', label: 'Amount paid (₹)', type: 'number', required: true, default: total(), min: 0 }, { name: 'payDate', label: 'Payment date', type: 'date', required: true }] : [], Object.assign({ payAmount: total() }, s))}`,
+        bind: (form) => form.addEventListener('click', (e) => { const b = e.target.closest('[data-copy]'); if (b) HX.copy(b.dataset.copy); }),
+        check: (s) => (total() && Number(s.payAmount) !== total() ? 'Amount paid must equal the total payable (' + HX.fmt.money(total()) + ').' : null) },
+      { title: 'Review', confirm: 'I confirm the information is accurate and every team member listed is aware of this registration.', desc: 'Check everything. Your application goes to the organisers for review and approval.',
+        render: (s) => html`${review([['Team', [['Team name', s.teamName], ['Size', s.teamSize], ['Domain', (opts.domains.find((d) => d.id === s.domainId) || {}).name]]], ['Team leader', person(s)], ['Members', s.members.length ? s.members.map((m, k) => ['Member ' + (k + 2), m.name + ' · ' + m.email + ' · ' + m.phone]) : [['—', 'No other members']]], ['Payment', [['Total', HX.fmt.money(total())], ['Reference', s.payRef], ['Date', s.payDate]]]])}` }
+    ];
+    wizard(el, { title: 'Team leader registration', steps, state: st, submitLabel: 'Submit application', needs: ['Name, email and phone of every member', fee ? 'Transaction reference for ' + HX.fmt.money(fee) + ' per person' : 'Nothing else — no fee configured'],
+      submit: (s) => HX.api.post('/register/leader', { password: s.password, teamName: s.teamName, teamSize: s.teamSize, domainId: s.domainId, name: s.name, email: s.email, phone: s.phone, college: s.college, department: s.department, year: s.year, section: s.section, members: s.members, payment: total() ? { payerName: s.payerName, reference: s.payRef, amount: s.payAmount, date: s.payDate } : null }),
+      success: (host, r) => HX.mount(host, html`<section class="section"><div class="container success"><div class="success-mark">${icon('check', { size: 34, stroke: 2.5 })}</div><div><span class="eyebrow">Application submitted</span><h1 style="margin-top:14px">${r.teamName} is in the queue.</h1></div>
+        <div class="ref-box"><div><small class="muted">Application reference</small><br><b>${r.ref}</b></div><button class="btn btn-ghost btn-sm" data-copy="${r.ref}">${icon('copy', { size: 14 })} Copy</button></div>
+        <div class="row">${HX.status('payment', r.paymentStatus)}${HX.status('approval', r.approvalStatus)}</div>
+        <div><h3 style="margin-bottom:12px">What happens next</h3>${nextSteps([['Application review', 'The organisers review the roster and any applicable payment.'], ['Team approval', 'Once approved, a Team ID is generated and shown in your workspace.'], ['Leader access', 'Only the team leader signs in with the email and password created during registration.']])}</div>
+        <div class="row"><a class="btn btn-primary" href="${HX.url('participant/login.html')}">Open workspace ${icon('arrow-right', { size: 16 })}</a><a class="btn btn-ghost" href="${HX.url('index.html')}">Back to home</a></div></div></section>`) });
+    HX.on(el, 'click', '[data-copy]', (e, b) => HX.copy(b.dataset.copy));
+  };
+
+  /* ============================= MEMBER ============================= */
+  /* Team members never register separately: the leader submits the full roster
+     at registration time. Members sign in with their email after approval. */
+  P['reg-member'] = async ({ el }) => {
+    HX.setTitle('Join a team');
+    HX.mount(el, html`<section class="section"><div class="container closed">${HX.empty({ icon: 'users', title: 'Members do not register here', text: 'Your team leader adds every member during team registration. Once the team is approved, sign in with your email instead.', action: '<a class="btn btn-primary" href="' + HX.url('participant/login.html') + '">Sign in</a>' })}</div></section>`);
+  };
+
+  /* ============================= EXECUTIVE ============================= */
+  P['reg-executive'] = async ({ el }) => {
+    HX.setTitle('Executive registration'); const o = await HX.api.get('/public/options'); const st = {};
+    if (!o.clubs.length || !o.designations.length) { HX.mount(el, html`<section class="section"><div class="container closed">${HX.empty({ icon: 'users', title: 'Executive registration is not set up yet', text: 'The admin must create at least one club and one designation first.' })}</div></section>`); return; }
+    const steps = [
+      { title: 'Your details', desc: 'Create a password. Your application will remain pending until an administrator reviews it.', fields: () => [{ name: 'name', label: 'Full name', required: true, autocomplete: 'name', hint: 'Will be saved in UPPERCASE.' }, { name: 'email', label: 'Email address', type: 'email', required: true }, { name: 'password', label: 'Password', type: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password', hint: 'Use at least 12 characters.' }, { name: 'confirmPassword', label: 'Confirm password', type: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password' }, { name: 'clubId', label: 'Club', type: 'select', required: true, options: o.clubs.map((c) => ({ value: c.id, label: c.name })) }, { name: 'designationId', label: 'Designation', type: 'select', required: true, options: o.designations.map((d) => ({ value: d.id, label: d.name })) }, { name: 'year', label: 'Year', type: 'select', required: true, options: yr() }, { name: 'section', label: 'Section', required: true, maxlength: 6 }, { name: 'photo', label: 'Photograph', type: 'file', required: true, full: true, accept: '.jpg,.jpeg,.png,.webp', fileHint: 'Clear head-and-shoulders photo · JPG, PNG or WebP · max 5 MB' }],
+        check: async (s) => {
+          if (s.password !== s.confirmPassword) return 'Passwords do not match.';
+          const current = await HX.api.post('/auth/registration-status', { email: s.email });
+          return current.registered ? (current.message || 'An application already exists for this email.') : null;
+        } },
+      { title: 'Review', confirm: 'I confirm the information is accurate.', desc: 'Your application stays pending until an admin approves it. Only approved executives appear on the public Our Team page.', render: (s) => html`${review([['Application', [['Name', (s.name || '').toUpperCase()], ['Email', s.email], ['Club', (o.clubs.find((c) => c.id === s.clubId) || {}).name], ['Designation', (o.designations.find((d) => d.id === s.designationId) || {}).name], ['Year', s.year], ['Section', s.section], ['Photograph', s.photo && s.photo.name]]]])}` }
+    ];
+    wizard(el, { title: 'Executive registration', steps, state: st, submitLabel: 'Submit application', needs: ['A clear photograph', 'Your club and designation'],
+      submit: (s) => HX.api.post('/register/executive', { password: s.password, name: s.name, email: s.email, clubId: s.clubId, designationId: s.designationId, year: s.year, section: s.section, photo: s.photo }),
+      success: (host, r) => HX.mount(host, html`<section class="section"><div class="container success"><div class="success-mark">${icon('check', { size: 34, stroke: 2.5 })}</div><div><span class="eyebrow">Application received</span><h1 style="margin-top:14px">Thanks, ${r.name}.</h1></div><div class="row">${HX.status('exec', 'pending')}</div>${nextSteps([['Admin review', 'An admin reviews every application. Approval makes your membership active.'], ['Public profile', 'Approved executives appear on the Our Team page unless hidden by the admin.']])}<div class="row"><a class="btn btn-primary" href="${HX.url('index.html')}">Back to home</a></div></div></section>`) });
+  };
+})(window.HX);
