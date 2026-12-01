@@ -1072,11 +1072,6 @@
       teamSection.style.setProperty("--glow-y", y + "%");
       teamSection.style.setProperty("--team-glow-opacity", "1");
     });
-    teamSection.addEventListener("pointerleave", () => {
-      teamSection.style.removeProperty("--glow-x");
-      teamSection.style.removeProperty("--glow-y");
-      teamSection.style.removeProperty("--team-glow-opacity");
-    });
     el.addEventListener("contextmenu", (event) => {
       if (event.target.closest(".person-ph")) event.preventDefault();
     });
