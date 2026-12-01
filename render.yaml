@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: kquest-platform
+    runtime: node
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/v1/health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SAMESITE
+        value: lax
+      - key: API_REQUESTS_PER_MINUTE
+        value: "6000"
+      - key: UPLOAD_CONCURRENCY_LIMIT
+        value: "2"
+      - key: MONGO_MAX_POOL_SIZE
+        value: "20"
+      - key: MONGO_MAX_IDLE_TIME_MS
+        value: "60000"
+      - key: MONGO_WAIT_QUEUE_TIMEOUT_MS
+        value: "10000"
+      - key: MONGO_SERVER_SELECTION_TIMEOUT_MS
+        value: "5000"
+      - key: GITHUB_REQUEST_TIMEOUT_MS
+        value: "10000"
+      - key: SHUTDOWN_TIMEOUT_MS
+        value: "10000"
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: MONGO_URI
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

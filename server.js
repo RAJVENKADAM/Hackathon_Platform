@@ -2,10 +2,12 @@
 
 require("dotenv").config();
 const path = require("path");
+const fs = require("fs");
 const crypto = require("crypto");
 const express = require("express");
 const mongoose = require("mongoose");
 const multer = require("multer");
+const { rateLimit } = require("express-rate-limit");
 const {
   allowedOriginMiddleware,
   parsePagination,
@@ -14,6 +16,9 @@ const {
   DEFAULT_JSON_LIMIT,
   DEFAULT_FILE_SIZE,
   DEFAULT_FILE_COUNT,
+  DEFAULT_API_REQUESTS_PER_MINUTE,
+  DEFAULT_CONCURRENT_UPLOADS,
+  securityHeaders,
 } = require("./production-config");
 const {
   groqUpstreamFailure,
@@ -24,6 +29,13 @@ const {
 
 const app = express();
 const api = express.Router();
+const frontendRoot = path.resolve(
+  __dirname,
+  process.env.NODE_ENV === "production" ? "dist" : ".",
+);
+app.disable("x-powered-by");
+app.set("trust proxy", process.env.NODE_ENV === "production" ? 1 : false);
+app.use(securityHeaders(process.env));
 app.use(allowedOriginMiddleware(process.env));
 const port = Number(process.env.PORT) || 8321;
 const shutdownTimeoutMs = positiveInteger(
@@ -37,6 +49,49 @@ const githubTimeoutMs = positiveInteger(
 sessionCookiePolicy(process.env);
 const mongoUri =
   process.env.MONGO_URI || "mongodb://127.0.0.1:27017/knowledge_quest";
+const concurrentUploadLimit = Math.min(
+  positiveInteger(
+    process.env.UPLOAD_CONCURRENCY_LIMIT,
+    DEFAULT_CONCURRENT_UPLOADS,
+  ),
+  32,
+);
+let activeUploads = 0;
+function createApiRateLimiter(env = process.env) {
+  return rateLimit({
+    windowMs: 60 * 1000,
+    limit: Math.min(
+      positiveInteger(
+        env.API_REQUESTS_PER_MINUTE,
+        DEFAULT_API_REQUESTS_PER_MINUTE,
+      ),
+      10000,
+    ),
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many API requests. Please retry shortly." },
+  });
+}
+api.use(createApiRateLimiter());
+function limitConcurrentUploads(req, res, next) {
+  if (!req.is("multipart/form-data")) return next();
+  if (activeUploads >= concurrentUploadLimit) {
+    res.set("Retry-After", "2");
+    return res
+      .status(503)
+      .json({ message: "Upload capacity is busy. Please retry shortly." });
+  }
+  activeUploads += 1;
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    activeUploads -= 1;
+  };
+  res.once("finish", release);
+  res.once("close", release);
+  next();
+}
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const now = () => new Date();
 const randomId = (prefix) =>
@@ -374,6 +429,7 @@ const upload = multer({
   limits: { fileSize: DEFAULT_FILE_SIZE, files: DEFAULT_FILE_COUNT },
 });
 api.use(express.json({ limit: DEFAULT_JSON_LIMIT }));
+api.use(limitConcurrentUploads);
 api.use(upload.any());
 api.use(parsePayload);
 
@@ -2254,9 +2310,16 @@ app.get("/favicon.ico", (req, res) => {
   res.send(ico);
 });
 app.use(
-  express.static(path.resolve(__dirname), {
-    dotfiles: "ignore",
+  express.static(frontendRoot, {
+    dotfiles: "deny",
     index: "index.html",
+    etag: true,
+    lastModified: true,
+    setHeaders(res, filePath) {
+      if (path.extname(filePath) === ".html")
+        res.setHeader("Cache-Control", "no-cache");
+      else res.setHeader("Cache-Control", "public, max-age=300");
+    },
   }),
 );
 app.use((req, res) => res.status(404).json({ message: "Not found." }));
@@ -2280,8 +2343,31 @@ app.use((error, req, res, next) => {
 });
 
 async function start() {
+  if (
+    process.env.NODE_ENV === "production" &&
+    !fs.existsSync(path.join(frontendRoot, "index.html"))
+  ) {
+    throw new Error(
+      "Production frontend output is missing. Run npm run build before starting.",
+    );
+  }
   mongoose.set("strictQuery", true);
-  await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
+  await mongoose.connect(mongoUri, {
+    serverSelectionTimeoutMS: positiveInteger(
+      process.env.MONGO_SERVER_SELECTION_TIMEOUT_MS,
+      5000,
+    ),
+    maxPoolSize: Math.min(
+      positiveInteger(process.env.MONGO_MAX_POOL_SIZE, 20),
+      100,
+    ),
+    minPoolSize: 0,
+    maxIdleTimeMS: positiveInteger(process.env.MONGO_MAX_IDLE_TIME_MS, 60000),
+    waitQueueTimeoutMS: positiveInteger(
+      process.env.MONGO_WAIT_QUEUE_TIMEOUT_MS,
+      10000,
+    ),
+  });
   await Promise.all([
     Team.init(),
     ReviewForm.init(),
@@ -2453,6 +2539,7 @@ module.exports = {
   start,
   shutdown,
   installShutdownHandlers,
+  createApiRateLimiter,
   createOtp,
   setSessionCookie,
   sessionCookiePolicy,

@@ -2,9 +2,12 @@
 
 const DEFAULT_PAGE_SIZE = 100;
 const MAX_PAGE_SIZE = 200;
+const MAX_PAGE_OFFSET = 10000;
 const DEFAULT_JSON_LIMIT = "1mb";
 const DEFAULT_FILE_SIZE = 5 * 1024 * 1024;
 const DEFAULT_FILE_COUNT = 2;
+const DEFAULT_API_REQUESTS_PER_MINUTE = 6000;
+const DEFAULT_CONCURRENT_UPLOADS = 2;
 
 function parseExactOrigins(value) {
   return Array.from(
@@ -44,8 +47,23 @@ function allowedOriginMiddleware(env) {
       "Access-Control-Allow-Headers",
       "Accept, Content-Type, X-Requested-With",
     );
-    res.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+    res.set(
+      "Access-Control-Allow-Methods",
+      "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS",
+    );
     if (req.method === "OPTIONS") return res.sendStatus(204);
+    next();
+  };
+}
+
+function securityHeaders(env) {
+  return (req, res, next) => {
+    res.set("X-Content-Type-Options", "nosniff");
+    res.set("X-Frame-Options", "DENY");
+    res.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    if (env.NODE_ENV === "production")
+      res.set("Strict-Transport-Security", "max-age=31536000");
     next();
   };
 }
@@ -59,7 +77,7 @@ function parsePagination(query) {
       : DEFAULT_PAGE_SIZE;
   const offset =
     Number.isFinite(offsetRaw) && offsetRaw >= 0
-      ? Math.floor(offsetRaw)
+      ? Math.min(Math.floor(offsetRaw), MAX_PAGE_OFFSET)
       : 0;
   return { limit, offset };
 }
@@ -94,12 +112,16 @@ function positiveInteger(value, fallback) {
 module.exports = {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
+  MAX_PAGE_OFFSET,
   DEFAULT_JSON_LIMIT,
   DEFAULT_FILE_SIZE,
   DEFAULT_FILE_COUNT,
+  DEFAULT_API_REQUESTS_PER_MINUTE,
+  DEFAULT_CONCURRENT_UPLOADS,
   parseExactOrigins,
   sameOrigin,
   allowedOriginMiddleware,
+  securityHeaders,
   parsePagination,
   sessionCookiePolicy,
   positiveInteger,

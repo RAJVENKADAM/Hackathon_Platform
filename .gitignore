@@ -1,5 +1,13 @@
 node_modules/
+/dist/
+/.build-frontend-test-*/
 .env
 .env.*
 !.env.example
 npm-debug.log*
+/browser-out.txt
+/qa-*.png
+/qa-*.mjs
+/probe*.ps1
+/restart-server.ps1
+/test-login.ps1

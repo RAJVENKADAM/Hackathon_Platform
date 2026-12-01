@@ -1,10 +1,24 @@
 import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
+const express = require("express");
 const config = require("../production-config");
+const buildFrontend = require("../tools/build-frontend");
+const projectRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+);
 process.env.GITHUB_REQUEST_TIMEOUT_MS = "5";
+const previousSessionSameSite = process.env.SESSION_SAMESITE;
+process.env.SESSION_SAMESITE = "lax";
 const server = require("../server");
+if (previousSessionSameSite === undefined)
+  delete process.env.SESSION_SAMESITE;
+else process.env.SESSION_SAMESITE = previousSessionSameSite;
 
 describe("exact-origin CORS and cross-origin credentials", () => {
   it("allows same-origin and exact configured origins with credentials", () => {
@@ -73,12 +87,75 @@ describe("pagination and upload boundaries", () => {
       limit: 200,
       offset: 0,
     });
+    expect(config.parsePagination({ offset: "1000000" }).offset).toBe(10000);
   });
 
   it("retains the documented JSON and multipart limits", () => {
     expect(config.DEFAULT_JSON_LIMIT).toBe("1mb");
     expect(config.DEFAULT_FILE_SIZE).toBe(5 * 1024 * 1024);
     expect(config.DEFAULT_FILE_COUNT).toBe(2);
+  });
+});
+
+describe("production static frontend package", () => {
+  it("contains website files without server or environment files", () => {
+    const temporaryRoot = fs.mkdtempSync(
+      path.join(projectRoot, ".build-frontend-test-"),
+    );
+    try {
+      const output = buildFrontend(path.join(temporaryRoot, "dist"));
+      expect(fs.existsSync(path.join(output, "index.html"))).toBe(true);
+      expect(fs.existsSync(path.join(output, "admin", "reviews.html"))).toBe(
+        true,
+      );
+      expect(fs.existsSync(path.join(output, "assets", "js", "config.js"))).toBe(
+        true,
+      );
+      expect(fs.existsSync(path.join(output, "server.js"))).toBe(false);
+      expect(fs.existsSync(path.join(output, ".env.example"))).toBe(false);
+      expect(fs.existsSync(path.join(output, "package.json"))).toBe(false);
+    } finally {
+      fs.rmSync(temporaryRoot, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("security response headers", () => {
+  it("adds baseline headers and HSTS only in production", () => {
+    const calls = [];
+    const response = {
+      set(name, value) {
+        calls.push([name, value]);
+      },
+    };
+    const next = vi.fn();
+    config.securityHeaders({ NODE_ENV: "production" })({}, response, next);
+    expect(calls).toContainEqual(["X-Content-Type-Options", "nosniff"]);
+    expect(calls).toContainEqual(["X-Frame-Options", "DENY"]);
+    expect(calls).toContainEqual([
+      "Strict-Transport-Security",
+      "max-age=31536000",
+    ]);
+    expect(next).toHaveBeenCalledOnce();
+  });
+});
+
+describe("API request rate limiting", () => {
+  it("returns 429 after the configured per-IP request budget", async () => {
+    const app = express();
+    app.use(server.createApiRateLimiter({ API_REQUESTS_PER_MINUTE: "1" }));
+    app.get("/", (_req, res) => res.json({ ok: true }));
+    const listener = app.listen(0);
+    await new Promise((resolve) => listener.once("listening", resolve));
+    const { port } = listener.address();
+    try {
+      const first = await fetch(`http://127.0.0.1:${port}/`);
+      const second = await fetch(`http://127.0.0.1:${port}/`);
+      expect(first.status).toBe(200);
+      expect(second.status).toBe(429);
+    } finally {
+      await new Promise((resolve) => listener.close(resolve));
+    }
   });
 });
 

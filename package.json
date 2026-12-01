@@ -4,12 +4,13 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "build": "node --check server.js && node --check production-config.js && node --check review-utils.js && node --check assets/js/api.js",
+    "build": "node --check server.js && node --check production-config.js && node --check review-utils.js && node --check tools/build-frontend.js && node --check assets/js/api.js && node tools/build-frontend.js",
     "test": "vitest run"
   },
   "dependencies": {
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "express-rate-limit": "^8.7.5",
     "mongoose": "^8.9.5",
     "multer": "^2.5.0"
   },
