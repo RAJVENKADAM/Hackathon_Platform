@@ -6,6 +6,7 @@
 .page-intro {
   padding-block: clamp(30px, 5vw, 56px) 20px;
   position: relative;
+  z-index: 1;
 }
 .page-intro .container {
   display: grid;
@@ -1793,13 +1794,16 @@
   position: absolute;
   z-index: 0;
   inset: 0;
+  clip-path: inset(0);
   background: radial-gradient(
     circle 340px at var(--glow-x, 78%) var(--glow-y, 14%),
     color-mix(in srgb, var(--accent) 18%, transparent),
     transparent 70%
   );
   content: "";
+  opacity: var(--team-glow-opacity, 0);
   pointer-events: none;
+  transition: opacity 180ms ease;
 }
 
 .team-section > .container {
@@ -1980,12 +1984,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 0;
+  column-gap: 0;
   margin: 48px calc(-1 * var(--gutter)) 20px;
 }
 .grp-h::before,
 .grp-h::after {
-  height: 1px;
+  width: 100%;
+  height: 2px;
   background: var(--accent-line);
   content: "";
 }
