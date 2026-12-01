@@ -56,7 +56,7 @@
         <button class="btn btn-icon btn-ghost nav-burger" aria-label="Open menu" aria-expanded="false" data-burger>${icon('menu')}</button></div></div>`);
     const sheet = document.createElement('div'); sheet.className = 'sheet'; sheet.hidden = true; sheet.id = 'sheet';
     sheet.innerHTML = '<div class="sheet-in"><nav aria-label="Mobile">' + [['index.html', 'Home']].concat(NAV.map((n) => [n[0], n[1]]), MORE.map((n) => [n[0], n[1]])).map((n) => '<a href="' + HX.url(n[0]) + '">' + HX.esc(n[1]) + '<span>' + icon('arrow-up-right', { size: 18 }).s + '</span></a>').join('') + '</nav><div class="sheet-cta"><a class="btn btn-ghost btn-lg" href="' + HX.url(hasSession ? 'participant/dashboard.html' : 'participant/login.html') + '">' + (hasSession ? 'My workspace' : 'Login') + '</a></div></div>';
-    $('#hx-header').appendChild(sheet);
+    document.body.appendChild(sheet);
     const burger = $('[data-burger]'); const setSheet = (o) => { sheet.hidden = !o; burger.setAttribute('aria-expanded', o); burger.innerHTML = (o ? icon('x') : icon('menu')).s; document.body.classList.toggle('no-scroll', o); };
     burger.addEventListener('click', () => setSheet(sheet.hidden)); sheet.addEventListener('click', (e) => { if (e.target.closest('a')) setSheet(false); });
     const more = $('[data-more]'), menu = $('.nav-more-menu'); const mt = (o) => { menu.hidden = !o; more.setAttribute('aria-expanded', o); };
