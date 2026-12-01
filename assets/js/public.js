@@ -985,64 +985,45 @@
   P["our-team"] = async ({ el }) => {
     HX.setTitle("Our team");
     const t = await HX.api.get("/public/team");
-    let club = "all";
-    const card = (p, role) =>
+    const rows = (t.rows || []).filter(
+      (row) => Array.isArray(row.members) && row.members.length,
+    );
+    const card = (p) =>
       html`<article class="person reveal">
         <div class="person-ph">
           ${p.photo
             ? html`<img src="${p.photo}" alt="${p.name}" loading="lazy" />`
             : html`<b>${p.name.charAt(0)}</b>`}
         </div>
-        <div>
+        <div class="person-info">
           <h3>${p.name}</h3>
-          <span class="role">${role}</span>${p.club
-            ? html`<small>${p.club}</small>`
-            : ""}${p.year
-            ? html`<small
-                >${p.year}${p.section ? " · Section " + p.section : ""}</small
-              >`
-            : ""}
+          <span class="role">${p.designation || "Executive"}</span>
+          ${p.club ? html`<small>${p.club}</small>` : ""}
         </div>
       </article>`;
-    const clubs = [...new Set(t.executives.map((x) => x.club).filter(Boolean))];
     const draw = () => {
-      const ex = t.executives.filter((x) => club === "all" || x.club === club);
-      const groups = {};
-      ex.forEach((x) => {
-        (groups[x.designation || "Executive"] = groups[
-          x.designation || "Executive"
-        ] || { p: x.priority, items: [] }).items.push(x);
-      });
       HX.mount(
         $("#tbody", el),
-        html`${t.faculty.length
-          ? html`<div class="grp-h">
-                <h2>Faculty organisers</h2>
-                <span>${t.faculty.length}</span>
-              </div>
-              <div class="people">
-                ${t.faculty.map((f) => card(f, f.designation || "Faculty"))}
-              </div>`
+        html`${rows.length
+          ? rows.map(
+              (row) =>
+                html`<div class="grp-h">
+                    <h2>${row.name}</h2>
+                    <span>${row.members.length}</span>
+                  </div>
+                  <div class="people">
+                    ${row.members
+                      .slice()
+                      .sort((a, b) => (a.order || 0) - (b.order || 0))
+                      .map(card)}
+                  </div>`,
+            )
           : ""}
-        ${Object.keys(groups)
-          .sort((a, b) => groups[a].p - groups[b].p)
-          .map(
-            (g) =>
-              html`<div class="grp-h">
-                  <h2>${g}</h2>
-                  <span>${groups[g].items.length}</span>
-                </div>
-                <div class="people">
-                  ${groups[g].items
-                    .sort((a, b) => a.order - b.order)
-                    .map((x) => card(x, x.designation))}
-                </div>`,
-          )}
-        ${!t.faculty.length && !ex.length
+        ${!rows.length
           ? HX.empty({
               icon: "users",
               title: "The team will appear here",
-              text: "Only executive members approved by the organisers, and configured faculty, are shown publicly.",
+              text: "Approved faculty and executives will appear here.",
             })
           : ""}`,
       );
@@ -1057,33 +1038,10 @@
         )}
         <section class="section" style="padding-top:40px">
           <div class="container">
-            ${clubs.length > 1
-              ? html`<div class="pills" style="margin-bottom:36px">
-                  <button class="pill" data-club="all" aria-pressed="true">
-                    All clubs</button
-                  >${clubs.map(
-                    (c) =>
-                      html`<button
-                        class="pill"
-                        data-club="${c}"
-                        aria-pressed="false"
-                      >
-                        ${c}
-                      </button>`,
-                  )}
-                </div>`
-              : ""}
             <div id="tbody"></div>
           </div>
         </section>`,
     );
-    HX.on(el, "click", "[data-club]", (e, b) => {
-      club = b.dataset.club;
-      $$("[data-club]", el).forEach((x) =>
-        x.setAttribute("aria-pressed", x === b),
-      );
-      draw();
-    });
     draw();
   };
 

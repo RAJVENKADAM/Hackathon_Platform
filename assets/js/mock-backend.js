@@ -50,6 +50,11 @@
       clubs: [{ id: 'cl_tt', name: 'TechTastic Club' }, { id: 'cl_ieee', name: 'IEEE CIS Student Chapter' }],
       designations: [{ id: 'ds_exec', name: 'Executive Member', priority: 1 }],
       executives: [], committees: [], faculty: [],
+      'executive-rows': [
+        { id: 'row_hod_faculty', name: 'HOD & Faculty', order: 1 },
+        { id: 'row_techtastic', name: 'TechTastic', order: 2 },
+        { id: 'row_ieee', name: 'IEEE', order: 3 }
+      ],
       organisers: [
         { id: 'og_1', name: 'Knowledge Institute of Technology', short: 'KIOT', role: 'Host institution', description: '', url: '', order: 1 },
         { id: 'og_2', name: 'Department of Information Technology', short: 'IT', role: 'Organising department', description: '', url: '', order: 2 },
@@ -200,10 +205,16 @@
   });
   R('GET', '/public/timeline', () => { const ed = publicEd(); if (!ed) return []; return scoped(db.timeline, ed).filter((e) => e.published).sort((a, b) => (a.date + (a.startTime || '')).localeCompare(b.date + (b.startTime || ''))); });
   R('GET', '/public/faqs', () => db.faqs.filter((q) => q.published !== false).sort((a, b) => (a.order || 0) - (b.order || 0)));
-  R('GET', '/public/team', () => ({
-    executives: db.executives.filter((x) => x.status === 'approved' && x.visible !== false).map((x) => Object.assign({}, x, { email: undefined, club: (db.clubs.find((c) => c.id === x.clubId) || {}).name, designation: (db.designations.find((d) => d.id === x.designationId) || {}).name, priority: (db.designations.find((d) => d.id === x.designationId) || {}).priority || 99 })),
-    faculty: db.faculty.filter((x) => x.visible !== false).sort((a, b) => (a.order || 0) - (b.order || 0))
-  }));
+  R('GET', '/public/team', () => {
+    const executives = db.executives.filter((x) => x.status === 'approved' && x.visible !== false).map((x) => Object.assign({}, x, { email: undefined, club: (db.clubs.find((c) => c.id === x.clubId) || {}).name, designation: (db.designations.find((d) => d.id === x.designationId) || {}).name || 'Executive', priority: (db.designations.find((d) => d.id === x.designationId) || {}).priority || 99 }));
+    const faculty = db.faculty.filter((x) => x.visible !== false).sort((a, b) => (a.order || 0) - (b.order || 0)).map((x) => Object.assign({}, x, { club: x.club || '', designation: x.designation || 'Faculty' }));
+    const rows = db['executive-rows'].slice().sort((a, b) => a.order - b.order).map((row) => {
+      const members = executives.filter((x) => x.rowId === row.id).sort((a, b) => a.order - b.order);
+      if (row.id === 'row_hod_faculty') members.unshift(...faculty);
+      return Object.assign({}, row, { members });
+    }).filter((row) => row.members.length);
+    return { executives, faculty, rows };
+  });
   R('GET', '/public/options', () => ({ clubs: db.clubs, designations: db.designations.slice().sort((a, b) => (a.priority || 99) - (b.priority || 99)), domains: (publicEd() ? scoped(db.domains, publicEd()) : []) }));
   R('GET', '/public/teams/lookup', (c) => {
     const ed = publicEd(); const id = String(c.q.teamId || '').trim().toUpperCase();
@@ -419,9 +430,25 @@
 
   /* executives */
   R('GET', '/admin/executives', (c) => { needAdmin(c); return db.executives.slice().sort((a, b) => a.order - b.order); });
+  R('PUT', '/admin/executives/:id/placement', (c) => {
+    needAdmin(c);
+    const executive = db.executives.find((x) => x.id === c.params.id); if (!executive) throw E(404, 'Executive application not found.');
+    const rowId = String(c.body.rowId || ''), place = Number(c.body.place);
+    if (!db['executive-rows'].some((row) => row.id === rowId)) throw E(404, 'Display row not found.');
+    if (!Number.isInteger(place) || place < 1) throw E(422, 'Choose a positive whole-number place.');
+    const sourceRowId = executive.rowId;
+    const source = db.executives.filter((x) => x.rowId === sourceRowId && x.id !== executive.id);
+    const destination = sourceRowId === rowId ? source : db.executives.filter((x) => x.rowId === rowId);
+    if (place > destination.length + 1) throw E(422, 'Choose a place from 1 to ' + (destination.length + 1) + '.');
+    destination.splice(place - 1, 0, executive);
+    if (sourceRowId && sourceRowId !== rowId) source.forEach((x, i) => { x.order = i + 1; });
+    destination.forEach((x, i) => { x.rowId = rowId; x.order = i + 1; });
+    audit(c, 'executive.placement', executive.id, rowId + ':' + place); save(); return executive;
+  });
   R('PUT', '/admin/executives/:id', (c) => {
     needAdmin(c); const x = db.executives.find((e) => e.id === c.params.id); if (!x) throw E(404, 'Not found');
     const b = c.body; if (b.name) b.name = b.name.toUpperCase();
+    if (b.status === 'approved' && !x.rowId) throw E(409, 'Assign this executive a public display row and place before approving.');
     Object.assign(x, b); if (b.status) audit(c, 'executive.' + b.status, x.id, x.name); save(); return x;
   });
   R('DELETE', '/admin/executives/:id', (c) => {
@@ -453,7 +480,7 @@
   R('PUT', '/admin/content', (c) => { needAdmin(c); db.content = Object.assign(db.content, c.body); audit(c, 'content.update', '', Object.keys(c.body).join(',')); save(); return db.content; });
 
   /* generic CRUD collections */
-  const GEN = { domains: 1, problems: 1, timeline: 1, sponsors: 1, faqs: 0, clubs: 0, designations: 0, committees: 1, organisers: 0, faculty: 0 };
+  const GEN = { domains: 1, problems: 1, timeline: 1, sponsors: 1, faqs: 0, clubs: 0, designations: 0, committees: 1, organisers: 0, faculty: 0, 'executive-rows': 0 };
   R('GET', '/admin/:res', (c) => {
     needAdmin(c); const r = c.params.res; if (!(r in GEN)) throw E(404, 'Unknown resource');
     let items = GEN[r] ? scoped(db[r], cur()) : db[r].slice();
@@ -464,17 +491,31 @@
   R('POST', '/admin/:res', (c) => {
     needAdmin(c); const r = c.params.res; if (!(r in GEN)) throw E(404, 'Unknown resource');
     const o = Object.assign({ id: uid(r.slice(0, 2)) }, c.body); if (GEN[r]) o.editionId = cur().id; if (o.order == null) o.order = db[r].length + 1;
+    if (r === 'executive-rows' && (!String(o.name || '').trim() || !Number.isInteger(Number(o.order)) || Number(o.order) < 1)) throw E(422, 'Enter a display row name and a positive row order.');
     if (r === 'problems' && !o.status) o.status = 'draft'; if (r === 'committees' && !o.members) o.members = [];
     db[r].push(o); audit(c, r + '.create', o.id, o.name || o.title || o.activity || o.q || ''); save(); return o;
   });
+  R('PUT', '/admin/executive-rows/:id/position', (c) => {
+    needAdmin(c);
+    const rows = db['executive-rows'].slice().sort((a, b) => a.order - b.order);
+    const index = rows.findIndex((row) => row.id === c.params.id), position = Number(c.body.position);
+    if (index < 0) throw E(404, 'Display row not found.');
+    if (!Number.isInteger(position) || position < 1 || position > rows.length) throw E(422, 'Choose a valid display row position.');
+    const [row] = rows.splice(index, 1); rows.splice(position - 1, 0, row);
+    rows.forEach((item, i) => { item.order = i + 1; });
+    audit(c, 'executive-row.position', row.id, String(position)); save(); return { id: row.id, order: position };
+  });
   R('PUT', '/admin/:res/:id', (c) => {
     needAdmin(c); const r = c.params.res; if (!(r in GEN)) throw E(404, 'Unknown resource'); const o = db[r].find((x) => x.id === c.params.id); if (!o) throw E(404, 'Not found');
+    if (r === 'executive-rows' && (!String(c.body.name || '').trim() || !Number.isInteger(Number(c.body.order)) || Number(c.body.order) < 1)) throw E(422, 'Enter a display row name and a positive row order.');
     Object.assign(o, c.body); audit(c, r + '.update', o.id, o.name || o.title || o.activity || o.q || ''); save(); return o;
   });
   R('DELETE', '/admin/:res/:id', (c) => {
     needAdmin(c); const r = c.params.res; if (!(r in GEN)) throw E(404, 'Unknown resource');
     if (r === 'domains' && db.teams.some((t) => t.domainId === c.params.id)) throw E(409, 'Teams are registered in this domain; it cannot be deleted.');
     if ((r === 'clubs' && db.executives.some((x) => x.clubId === c.params.id)) || (r === 'designations' && db.executives.some((x) => x.designationId === c.params.id))) throw E(409, 'In use by executive records; it cannot be deleted.');
+    if (r === 'executive-rows' && c.params.id === 'row_hod_faculty') throw E(409, 'The HOD & Faculty row is required.');
+    if (r === 'executive-rows' && db.executives.some((x) => x.rowId === c.params.id)) throw E(409, 'Move all executives to another row before deleting this row.');
     db[r] = db[r].filter((x) => x.id !== c.params.id); audit(c, r + '.delete', c.params.id, ''); save(); return {};
   });
 

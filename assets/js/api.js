@@ -53,6 +53,7 @@
       path === '/admin/review-forms' || path.startsWith('/admin/review-forms/') ||
       path.startsWith('/admin/teams/') || path === '/admin/executives' ||
       path.startsWith('/admin/executives/') || path.startsWith('/admin/github/') ||
+      path === '/admin/executive-rows' || path.startsWith('/admin/executive-rows/') ||
       path === '/admin/domains' || path.startsWith('/admin/domains/') ||
       path === '/admin/problems' || path.startsWith('/admin/problems/') ||
       path === '/admin/timeline' || path.startsWith('/admin/timeline/') ||

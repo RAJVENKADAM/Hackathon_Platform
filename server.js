@@ -244,11 +244,13 @@ const executiveSchema = new mongoose.Schema(
     },
     visible: { type: Boolean, default: true },
     isMentor: { type: Boolean, default: false },
+    rowId: String,
     order: { type: Number, default: 1 },
     createdAt: { type: Date, default: now },
   },
   { versionKey: false },
 );
+executiveSchema.index({ rowId: 1, order: 1, createdAt: 1 });
 const otpSchema = new mongoose.Schema(
   {
     email: { type: String, required: true, lowercase: true, trim: true },
@@ -447,6 +449,89 @@ async function resourceRows(collection) {
     .lean();
   return rows.map((row) => Object.assign({ id: row.id }, row.data));
 }
+const EXECUTIVE_ROW_SEED_KEY = "executive-rows-initialized";
+const DEFAULT_EXECUTIVE_ROWS = [
+  { id: "row_hod_faculty", name: "HOD & Faculty", order: 1 },
+  { id: "row_techtastic", name: "TechTastic", order: 2 },
+  { id: "row_ieee", name: "IEEE", order: 3 },
+];
+async function initializeExecutiveRows() {
+  const marker = await Config.findOneAndUpdate(
+    { key: EXECUTIVE_ROW_SEED_KEY },
+    { $setOnInsert: { value: false } },
+    { new: true, upsert: true },
+  ).lean();
+  if (!marker.value) {
+    const count = await Resource.countDocuments({
+      bucket: "executive-rows",
+    });
+    if (!count) {
+      await Resource.insertMany(
+        DEFAULT_EXECUTIVE_ROWS.map((row) => ({
+          bucket: "executive-rows",
+          id: row.id,
+          data: { name: row.name, order: row.order },
+        })),
+      );
+    }
+    await Config.updateOne(
+      { key: EXECUTIVE_ROW_SEED_KEY },
+      { $set: { value: true } },
+    );
+  }
+
+  const [displayRows, clubs, executives] = await Promise.all([
+    Resource.find({ bucket: "executive-rows" })
+      .sort({ "data.order": 1, createdAt: 1 })
+      .lean(),
+    Club.find().lean(),
+    Executive.find().sort({ createdAt: 1, order: 1 }).lean(),
+  ]);
+  if (!displayRows.length) return;
+
+  const rowsById = new Map(displayRows.map((row) => [row.id, row]));
+  const clubsById = new Map(clubs.map((club) => [club._id, club.name]));
+  const positions = new Map();
+  executives.forEach((executive) => {
+    if (rowsById.has(executive.rowId)) {
+      positions.set(
+        executive.rowId,
+        Math.max(positions.get(executive.rowId) || 0, executive.order || 0),
+      );
+    }
+  });
+  const updates = [];
+  executives.forEach((executive) => {
+    if (rowsById.has(executive.rowId)) return;
+    const club = String(clubsById.get(executive.clubId) || "").toLowerCase();
+    const matchingRow = displayRows.find((row) => {
+      const name = String(row.data.name || "").toLowerCase();
+      return (
+        (club.includes("techtastic") && name.includes("techtastic")) ||
+        (club.includes("ieee") && name.includes("ieee"))
+      );
+    });
+    const row = matchingRow || displayRows[0];
+    const order = (positions.get(row.id) || 0) + 1;
+    positions.set(row.id, order);
+    updates.push({
+      updateOne: {
+        filter: { id: executive.id },
+        update: { $set: { rowId: row.id, order } },
+      },
+    });
+  });
+  if (updates.length) await Executive.bulkWrite(updates);
+}
+function executiveRowData(body) {
+  const name = String(body.name || "").trim();
+  const order = Number(body.order);
+  if (!name || name.length > 80)
+    throw fail(422, "Enter a display row name up to 80 characters.");
+  if (!Number.isInteger(order) || order < 1)
+    throw fail(422, "Display row order must be a positive whole number.");
+  return { name, order };
+}
 const resourceCollections = new Set([
   "problems",
   "timeline",
@@ -455,6 +540,7 @@ const resourceCollections = new Set([
   "sponsors",
   "faculty",
   "committees",
+  "executive-rows",
 ]);
 const catalogCollections = new Set(["clubs", "designations"]);
 function mapDomain(row) {
@@ -903,34 +989,60 @@ api.get(
 api.get(
   "/public/team",
   asyncRoute(async (req, res) => {
-    const [applications, designations, clubs, faculty] = await Promise.all([
+    const [applications, designations, clubs, faculty, displayRows] =
+      await Promise.all([
       Executive.find({ status: "approved", visible: { $ne: false } })
-        .sort({ order: 1 })
+        .sort({ rowId: 1, order: 1 })
         .lean(),
       Designation.find().lean(),
       Club.find().lean(),
       resourceRows("faculty"),
+      Resource.find({ bucket: "executive-rows" })
+        .sort({ "data.order": 1, createdAt: 1 })
+        .lean(),
     ]);
     const roles = new Map(designations.map((item) => [item._id, item]));
     const clubNames = new Map(clubs.map((item) => [item._id, item.name]));
-    res.json({
-      executives: applications.map((item) => {
-        const designation = roles.get(item.designationId) || {};
+    const executives = applications.map((item) => {
+      const designation = roles.get(item.designationId) || {};
+      return {
+        id: item.id,
+        name: item.name,
+        photo: item.photo,
+        club: clubNames.get(item.clubId) || "",
+        designation: designation.name || "Executive",
+        rowId: item.rowId,
+        order: item.order,
+      };
+    });
+    const visibleFaculty = faculty
+      .filter((item) => item.visible !== false)
+      .sort((a, b) => (a.order || 0) - (b.order || 0))
+      .map((item) =>
+        Object.assign({}, item, {
+          club: item.club || "",
+          designation: item.designation || "Faculty",
+        }),
+      );
+    const rows = displayRows
+      .map((row) => {
+        const members = executives
+          .filter((item) => item.rowId === row.id)
+          .sort((a, b) => a.order - b.order);
+        if (row.id === "row_hod_faculty")
+          members.unshift(...visibleFaculty);
         return {
-          id: item.id,
-          name: item.name,
-          photo: item.photo,
-          club: clubNames.get(item.clubId) || "",
-          designation: designation.name || "Executive",
-          priority: designation.priority || 99,
-          year: item.year,
-          section: item.section,
-          order: item.order,
+          id: row.id,
+          name: row.data.name,
+          order: row.data.order,
+          members,
         };
-      }),
-      faculty: faculty
-        .filter((item) => item.visible !== false)
-        .sort((a, b) => (a.order || 0) - (b.order || 0)),
+      })
+      .filter((row) => row.members.length);
+    res.json({
+      executives,
+      faculty: visibleFaculty,
+      rows,
     });
   }),
 );
@@ -1884,9 +1996,66 @@ api.get(
   }),
 );
 api.put(
+  "/admin/executives/:id/placement",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const rowId = String(req.body.rowId || "");
+    const place = Number(req.body.place);
+    if (!rowId || !Number.isInteger(place) || place < 1)
+      throw fail(422, "Choose a display row and a positive whole-number place.");
+    const [row, executives] = await Promise.all([
+      Resource.findOne({ bucket: "executive-rows", id: rowId }).lean(),
+      Executive.find().sort({ rowId: 1, order: 1, createdAt: 1 }).lean(),
+    ]);
+    if (!row) throw fail(404, "Display row not found.");
+    const current = executives.find((item) => item.id === req.params.id);
+    if (!current) throw fail(404, "Executive application not found.");
+
+    const sourceRowId = current.rowId;
+    const source = executives.filter(
+      (item) => item.rowId === sourceRowId && item.id !== current.id,
+    );
+    const destination =
+      sourceRowId === rowId
+        ? source
+        : executives.filter((item) => item.rowId === rowId);
+    if (place > destination.length + 1)
+      throw fail(
+        422,
+        "Choose a place from 1 to " + (destination.length + 1) + ".",
+      );
+    destination.splice(place - 1, 0, current);
+    const updates = new Map();
+    if (sourceRowId && sourceRowId !== rowId) {
+      source.forEach((item, index) =>
+        updates.set(item.id, { rowId: sourceRowId, order: index + 1 }),
+      );
+    }
+    destination.forEach((item, index) =>
+      updates.set(item.id, { rowId, order: index + 1 }),
+    );
+    await Executive.bulkWrite(
+      Array.from(updates, ([id, placement]) => ({
+        updateOne: {
+          filter: { id },
+          update: { $set: placement },
+        },
+      })),
+    );
+    res.json(await Executive.findOne({ id: current.id }).lean());
+  }),
+);
+api.put(
   "/admin/executives/:id",
   asyncRoute(async (req, res) => {
     await requireRole(req, "admin");
+    const current = await Executive.findOne({ id: req.params.id }).lean();
+    if (!current) throw fail(404, "Executive application not found.");
+    if (req.body.status === "approved" && !current.rowId)
+      throw fail(
+        409,
+        "Assign this executive a public display row and place before approving.",
+      );
     const update = {};
     ["status", "visible", "isMentor", "order"].forEach((key) => {
       if (req.body[key] !== undefined) update[key] = req.body[key];
@@ -2236,6 +2405,31 @@ api.put(
     res.json(site.content);
   }),
 );
+api.put(
+  "/admin/executive-rows/:id/position",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const position = Number(req.body.position);
+    const rows = await Resource.find({ bucket: "executive-rows" })
+      .sort({ "data.order": 1, createdAt: 1 })
+      .lean();
+    const currentIndex = rows.findIndex((row) => row.id === req.params.id);
+    if (currentIndex < 0) throw fail(404, "Display row not found.");
+    if (!Number.isInteger(position) || position < 1 || position > rows.length)
+      throw fail(422, "Choose a valid display row position.");
+    const [current] = rows.splice(currentIndex, 1);
+    rows.splice(position - 1, 0, current);
+    await Resource.bulkWrite(
+      rows.map((row, index) => ({
+        updateOne: {
+          filter: { bucket: "executive-rows", id: row.id },
+          update: { $set: { "data.order": index + 1 } },
+        },
+      })),
+    );
+    res.json({ id: current.id, order: position });
+  }),
+);
 api.get(
   "/admin/:res",
   asyncRoute(async (req, res, next) => {
@@ -2277,6 +2471,10 @@ api.post(
     await requireRole(req, "admin");
     const collection = req.params.res,
       id = randomId(collection.slice(0, 2));
+    const data =
+      collection === "executive-rows"
+        ? executiveRowData(req.body)
+        : req.body;
     if (collection === "domains") {
       const doc = await Domain.create(Object.assign({ _id: id }, req.body));
       return res.status(201).json(mapDomain(doc.toObject()));
@@ -2293,7 +2491,7 @@ api.post(
     const doc = await Resource.create({
       bucket: collection,
       id,
-      data: req.body,
+      data,
     });
     res.status(201).json(Object.assign({ id }, doc.data));
   }),
@@ -2327,9 +2525,13 @@ api.put(
     }
     if (!resourceCollections.has(collection))
       throw fail(404, "Resource not found.");
+    const data =
+      collection === "executive-rows"
+        ? executiveRowData(req.body)
+        : req.body;
     const doc = await Resource.findOneAndUpdate(
       { bucket: collection, id },
-      { $set: { data: req.body } },
+      { $set: { data } },
       { new: true, runValidators: true },
     ).lean();
     if (!doc) throw fail(404, "Resource not found.");
@@ -2347,7 +2549,16 @@ api.delete(
       await (collection === "clubs" ? Club : Designation).deleteOne({
         _id: id,
       });
-    else if (resourceCollections.has(collection))
+    else if (collection === "executive-rows") {
+      if (id === "row_hod_faculty")
+        throw fail(409, "The HOD & Faculty row is required.");
+      if (await Executive.countDocuments({ rowId: id }))
+        throw fail(
+          409,
+          "Move all executives to another row before deleting this row.",
+        );
+      await Resource.deleteOne({ bucket: collection, id });
+    } else if (resourceCollections.has(collection))
       await Resource.deleteOne({ bucket: collection, id });
     else throw fail(404, "Resource not found.");
     res.json({});
@@ -2536,6 +2747,7 @@ async function start() {
       { upsert: true },
     ),
   ]);
+  await initializeExecutiveRows();
   httpServer = app.listen(port, () =>
     console.info(
       "KQuest server listening at http://localhost:" + port,
