@@ -2877,17 +2877,244 @@ api.put(
         "Assign this executive a public display row and place before approving.",
       );
     const update = {};
-    ["status", "visible", "isMentor", "order"].forEach((key) => {
-      if (req.body[key] !== undefined) update[key] = req.body[key];
+    if (req.body.name !== undefined) {
+      const name = String(req.body.name || "").trim();
+      if (!name)
+        throw fail(422, "Enter the executive's name.", {
+          name: "Required",
+        });
+      update.name = name.toUpperCase();
+    }
+    if (req.body.email !== undefined) {
+      const email = String(req.body.email || "").trim().toLowerCase();
+      validateEmail(email);
+      update.email = email;
+    }
+    if (req.body.year !== undefined) {
+      const year = String(req.body.year || "").trim();
+      if (!executiveYearOptions.has(year))
+        throw fail(422, "Choose a valid academic year.", {
+          year: "Select one of the listed years.",
+        });
+      update.year = year;
+    }
+    if (req.body.section !== undefined) {
+      const section = String(req.body.section || "").trim();
+      if (!section || section.length > 6)
+        throw fail(422, "Enter a valid section.", {
+          section: "Enter a section of 1 to 6 characters.",
+        });
+      update.section = section;
+    }
+    if (req.body.clubAssignments !== undefined) {
+      const submittedAssignments = req.body.clubAssignments;
+      if (
+        !Array.isArray(submittedAssignments) ||
+        !submittedAssignments.length ||
+        submittedAssignments.some(
+          (assignment) =>
+            !assignment ||
+            typeof assignment.clubId !== "string" ||
+            !mongoose.Types.ObjectId.isValid(assignment.clubId.trim()) ||
+            typeof assignment.designationId !== "string" ||
+            !mongoose.Types.ObjectId.isValid(assignment.designationId.trim()),
+        )
+      )
+        throw fail(422, "Choose a designation for each selected club.", {
+          clubAssignments: "Select a club and its designation.",
+        });
+      const clubAssignments = submittedAssignments.map((assignment) => ({
+        clubId: assignment.clubId.trim(),
+        designationId: assignment.designationId.trim(),
+      }));
+      const clubIds = clubAssignments.map((assignment) => assignment.clubId);
+      if (new Set(clubIds).size !== clubIds.length)
+        throw fail(422, "Assign each club only once.", {
+          clubAssignments: "Remove duplicate club assignments.",
+        });
+      const designationIds = [
+        ...new Set(
+          clubAssignments.map((assignment) => assignment.designationId),
+        ),
+      ];
+      const [clubs, designations] = await Promise.all([
+        Club.find({ _id: { $in: clubIds } }).lean(),
+        Promise.all(
+          designationIds.map((id) => Designation.findById(id).lean()),
+        ),
+      ]);
+      if (clubs.length !== clubIds.length)
+        throw fail(422, "Choose only valid clubs.", {
+          clubAssignments: "One or more selected clubs no longer exist.",
+        });
+      if (designations.some((designation) => !designation))
+        throw fail(422, "Choose a designation for each club.", {
+          clubAssignments: "Select an available designation for each club.",
+        });
+      update.clubAssignments = clubAssignments;
+      update.clubIds = clubIds;
+      update.clubId = clubIds[0];
+      update.designationId = clubAssignments[0].designationId;
+    } else if (
+      req.body.clubIds !== undefined ||
+      req.body.clubId !== undefined ||
+      req.body.designationId !== undefined
+    ) {
+      const submittedClubIds =
+        req.body.clubIds !== undefined
+          ? req.body.clubIds
+          : req.body.clubId !== undefined
+            ? [req.body.clubId]
+            : executiveClubIds(current);
+      if (
+        !Array.isArray(submittedClubIds) ||
+        !submittedClubIds.length ||
+        submittedClubIds.some(
+          (id) =>
+            typeof id !== "string" ||
+            !mongoose.Types.ObjectId.isValid(id.trim()),
+        )
+      )
+        throw fail(422, "Choose one or more valid clubs.", {
+          clubId: "Select at least one valid club.",
+        });
+      const clubIds = [...new Set(submittedClubIds.map((id) => id.trim()))];
+      const designationId = String(
+        req.body.designationId ||
+          (executiveClubAssignments(current)[0] || {}).designationId ||
+          "",
+      ).trim();
+      if (!mongoose.Types.ObjectId.isValid(designationId))
+        throw fail(422, "Choose a valid designation.", {
+          designationId: "Select an available designation.",
+        });
+      const [clubs, designation] = await Promise.all([
+        Club.find({ _id: { $in: clubIds } }).lean(),
+        Designation.findById(designationId).lean(),
+      ]);
+      if (clubs.length !== clubIds.length || !designation) {
+        const fields = {};
+        if (clubs.length !== clubIds.length)
+          fields.clubId = "One or more selected clubs no longer exist.";
+        if (!designation)
+          fields.designationId = "Select an available designation.";
+        throw fail(422, "Choose valid clubs and a designation.", fields);
+      }
+      update.clubAssignments = clubIds.map((clubId) => ({
+        clubId,
+        designationId,
+      }));
+      update.clubIds = clubIds;
+      update.clubId = clubIds[0];
+      update.designationId = designationId;
+    }
+    if (req.body.status !== undefined) {
+      if (!["pending", "approved", "rejected"].includes(req.body.status))
+        throw fail(422, "Choose a valid application status.");
+      update.status = req.body.status;
+    }
+    ["visible", "isMentor"].forEach((key) => {
+      if (req.body[key] !== undefined) {
+        if (typeof req.body[key] !== "boolean")
+          throw fail(422, "Choose a valid value for " + key + ".");
+        update[key] = req.body[key];
+      }
     });
+    if (req.body.order !== undefined) {
+      const order = Number(req.body.order);
+      if (!Number.isInteger(order) || order < 1)
+        throw fail(422, "Choose a positive whole-number order.");
+      update.order = order;
+    }
     if (req.body.linkedinUrl !== undefined)
       update.linkedinUrl = normalizeLinkedinUrl(req.body.linkedinUrl);
-    const executive = await Executive.findOneAndUpdate(
-      { id: req.params.id },
-      { $set: update },
-      { new: true },
-    ).lean();
-    if (!executive) throw fail(404, "Executive application not found.");
+    if (req.body.photo !== undefined) {
+      const photo = String(req.body.photo || "");
+      if (
+        photo.length > 700000 ||
+        !/^data:image\/(?:jpeg|png|webp);base64,/.test(photo)
+      )
+        throw fail(422, "Upload a JPEG, PNG or WebP profile photograph.", {
+          photo: "Choose a supported image under 500 KB after resizing.",
+        });
+      update.photo = photo;
+    }
+    if (!Object.keys(update).length)
+      throw fail(422, "Choose an executive value to update.");
+
+    const emailChanged =
+      update.email !== undefined && update.email !== current.email;
+    if (emailChanged) {
+      const [existingExecutive, existingAccount, ownedAccount] =
+        await Promise.all([
+          Executive.findOne({
+            email: update.email,
+            id: { $ne: current.id },
+          }).lean(),
+          Account.findOne({ email: update.email }).lean(),
+          Account.findOne({
+            ownerId: current.id,
+            role: "executive",
+          }).lean(),
+        ]);
+      if (
+        existingExecutive ||
+        (existingAccount && existingAccount.ownerId !== current.id)
+      )
+        throw fail(409, "That email address is already in use.", {
+          email: "Choose another email address.",
+        });
+      if (!ownedAccount)
+        throw fail(409, "The executive account could not be found.");
+      try {
+        const accountUpdate = await Account.updateOne(
+          { ownerId: current.id, role: "executive" },
+          { $set: { email: update.email } },
+        );
+        if (!accountUpdate.matchedCount)
+          throw fail(409, "The executive account could not be found.");
+      } catch (error) {
+        if (error.status) throw error;
+        if (error.code === 11000)
+          throw fail(409, "That email address is already in use.", {
+            email: "Choose another email address.",
+          });
+        throw error;
+      }
+    }
+
+    let executive;
+    try {
+      executive = await Executive.findOneAndUpdate(
+        { id: req.params.id },
+        { $set: update },
+        { new: true },
+      ).lean();
+    } catch (error) {
+      if (emailChanged)
+        await Account.updateOne(
+          { ownerId: current.id, role: "executive" },
+          { $set: { email: current.email } },
+        );
+      if (error.code === 11000)
+        throw fail(409, "That email address is already in use.", {
+          email: "Choose another email address.",
+        });
+      throw error;
+    }
+    if (!executive) {
+      if (emailChanged)
+        await Account.updateOne(
+          { ownerId: current.id, role: "executive" },
+          { $set: { email: current.email } },
+        );
+      throw fail(404, "Executive application not found.");
+    }
+    if (emailChanged)
+      await Session.updateMany(
+        { email: current.email, role: "executive" },
+        { $set: { email: update.email } },
+      );
     res.json(executive);
   }),
 );

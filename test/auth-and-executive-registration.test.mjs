@@ -908,4 +908,156 @@ describe("session and executive registration", () => {
       { new: true },
     );
   });
+
+  it("saves per-club designations changed by an admin", async () => {
+    vi.spyOn(models.AuditEntry, "create").mockResolvedValue({});
+    vi.spyOn(models.Session, "findOne").mockReturnValue(
+      query({ email: "admin@example.com", role: "admin" }),
+    );
+    vi.spyOn(models.Executive, "findOne").mockReturnValue(
+      query({ id: "exec-1", email: "alex@example.com" }),
+    );
+    const clubIds = [
+      new mongoose.Types.ObjectId().toString(),
+      new mongoose.Types.ObjectId().toString(),
+    ];
+    const designationIds = [
+      new mongoose.Types.ObjectId().toString(),
+      new mongoose.Types.ObjectId().toString(),
+    ];
+    const clubAssignments = clubIds.map((clubId, index) => ({
+      clubId,
+      designationId: designationIds[index],
+    }));
+    vi.spyOn(models.Club, "find").mockReturnValue(
+      query(clubIds.map((_id) => ({ _id }))),
+    );
+    vi.spyOn(models.Designation, "findById").mockImplementation((id) =>
+      query({ _id: id }),
+    );
+    const updateExecutive = vi
+      .spyOn(models.Executive, "findOneAndUpdate")
+      .mockReturnValue(
+        query({
+          id: "exec-1",
+          clubAssignments,
+        }),
+      );
+
+    const response = await request(
+      "PUT",
+      "/admin/executives/exec-1",
+      { clubAssignments },
+      "kquest_admin=valid-session",
+    );
+
+    expect(response.status).toBe(200);
+    expect(updateExecutive).toHaveBeenCalledWith(
+      { id: "exec-1" },
+      {
+        $set: {
+          clubAssignments,
+          clubIds,
+          clubId: clubIds[0],
+          designationId: designationIds[0],
+        },
+      },
+      { new: true },
+    );
+  });
+
+  it("saves admin-edited executive details to the executive record", async () => {
+    vi.spyOn(models.AuditEntry, "create").mockResolvedValue({});
+    vi.spyOn(models.Session, "findOne").mockReturnValue(
+      query({ email: "admin@example.com", role: "admin" }),
+    );
+    vi.spyOn(models.Executive, "findOne").mockReturnValue(
+      query({ id: "exec-1", email: "alex@example.com" }),
+    );
+    const updateExecutive = vi
+      .spyOn(models.Executive, "findOneAndUpdate")
+      .mockReturnValue(
+        query({
+          id: "exec-1",
+          name: "ALEX EXAMPLE",
+          year: "3rd year",
+          section: "B",
+          linkedinUrl: "https://www.linkedin.com/in/alex-example",
+        }),
+      );
+
+    const response = await request(
+      "PUT",
+      "/admin/executives/exec-1",
+      {
+        name: "Alex Example",
+        year: "3rd year",
+        section: "B",
+        linkedinUrl: "https://linkedin.com/in/alex-example/",
+      },
+      "kquest_admin=valid-session",
+    );
+
+    expect(response.status).toBe(200);
+    expect(updateExecutive).toHaveBeenCalledWith(
+      { id: "exec-1" },
+      {
+        $set: {
+          name: "ALEX EXAMPLE",
+          year: "3rd year",
+          section: "B",
+          linkedinUrl: "https://www.linkedin.com/in/alex-example",
+        },
+      },
+      { new: true },
+    );
+  });
+
+  it("updates the executive account when an admin changes its email", async () => {
+    vi.spyOn(models.AuditEntry, "create").mockResolvedValue({});
+    vi.spyOn(models.Session, "findOne").mockReturnValue(
+      query({ email: "admin@example.com", role: "admin" }),
+    );
+    vi.spyOn(models.Executive, "findOne").mockImplementation((filter) =>
+      query(filter.email ? null : { id: "exec-1", email: "old@example.com" }),
+    );
+    vi.spyOn(models.Account, "findOne").mockImplementation((filter) =>
+      query(
+        filter.ownerId
+          ? { email: "old@example.com", ownerId: "exec-1", role: "executive" }
+          : null,
+      ),
+    );
+    const updateAccount = vi
+      .spyOn(models.Account, "updateOne")
+      .mockResolvedValue({ matchedCount: 1 });
+    const updateSessions = vi
+      .spyOn(models.Session, "updateMany")
+      .mockResolvedValue({ matchedCount: 1 });
+    const updateExecutive = vi
+      .spyOn(models.Executive, "findOneAndUpdate")
+      .mockReturnValue(query({ id: "exec-1", email: "new@example.com" }));
+
+    const response = await request(
+      "PUT",
+      "/admin/executives/exec-1",
+      { email: "NEW@example.com" },
+      "kquest_admin=valid-session",
+    );
+
+    expect(response.status).toBe(200);
+    expect(updateAccount).toHaveBeenCalledWith(
+      { ownerId: "exec-1", role: "executive" },
+      { $set: { email: "new@example.com" } },
+    );
+    expect(updateExecutive).toHaveBeenCalledWith(
+      { id: "exec-1" },
+      { $set: { email: "new@example.com" } },
+      { new: true },
+    );
+    expect(updateSessions).toHaveBeenCalledWith(
+      { email: "old@example.com", role: "executive" },
+      { $set: { email: "new@example.com" } },
+    );
+  });
 });
