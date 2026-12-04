@@ -314,13 +314,14 @@ const executiveClubAssignments = (executive) => {
     designationId: String(executive.designationId || ""),
   }));
 };
-const executiveYearOptions = new Set([
-  "1st year",
-  "2nd year",
-  "3rd year",
-  "4th year",
-  "5th year / PG",
-]);
+function validateExecutiveYear(value) {
+  const year = String(value || "").trim();
+  if (!year || year.length > 80)
+    throw fail(422, "Enter a valid academic year or education.", {
+      year: "Enter up to 80 characters.",
+    });
+  return year;
+}
 const otpSchema = new mongoose.Schema(
   {
     email: { type: String, required: true, lowercase: true, trim: true },
@@ -1725,9 +1726,14 @@ api.post(
       "name",
       "email",
       "year",
-      "section",
       "password",
     ]);
+    const year = validateExecutiveYear(body.year);
+    const section = String(body.section || "").trim();
+    if (section.length > 6)
+      throw fail(422, "Enter a valid section.", {
+        section: "Enter a section of up to 6 characters.",
+      });
     const usesAssignments = body.clubAssignments !== undefined;
     let clubAssignments;
     if (usesAssignments) {
@@ -1819,8 +1825,8 @@ api.post(
         clubIds,
         clubAssignments,
         designationId: clubAssignments[0].designationId,
-        year: body.year,
-        section: body.section,
+        year,
+        section,
         photo,
         linkedinUrl: normalizeLinkedinUrl(body.linkedinUrl),
         status: "pending",
@@ -2474,12 +2480,7 @@ api.put(
       update.photo = photo;
     }
     if (req.body.year !== undefined) {
-      const year = String(req.body.year).trim();
-      if (!executiveYearOptions.has(year))
-        throw fail(422, "Choose a valid academic year.", {
-          year: "Select one of the listed years.",
-        });
-      update.year = year;
+      update.year = validateExecutiveYear(req.body.year);
     }
     if (req.body.clubAssignments !== undefined) {
       const submittedAssignments = req.body.clubAssignments;
@@ -2889,18 +2890,13 @@ api.put(
       update.email = email;
     }
     if (req.body.year !== undefined) {
-      const year = String(req.body.year || "").trim();
-      if (!executiveYearOptions.has(year))
-        throw fail(422, "Choose a valid academic year.", {
-          year: "Select one of the listed years.",
-        });
-      update.year = year;
+      update.year = validateExecutiveYear(req.body.year);
     }
     if (req.body.section !== undefined) {
       const section = String(req.body.section || "").trim();
-      if (!section || section.length > 6)
+      if (section.length > 6)
         throw fail(422, "Enter a valid section.", {
-          section: "Enter a section of 1 to 6 characters.",
+          section: "Enter a section of up to 6 characters.",
         });
       update.section = section;
     }

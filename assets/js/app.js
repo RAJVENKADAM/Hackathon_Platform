@@ -720,7 +720,23 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
               </div>`;
             })}
           </div>`;
-        } else if (t === "select")
+        } else if (t === "suggest")
+          c = html`<input
+            class="input"
+            type="text"
+            id="${id}"
+            name="${d.name}"
+            list="${id}-options"
+            value="${v}"
+            ${raw(req + ar + attrs)}
+          /><datalist id="${id}-options">
+            ${(d.options || []).map((option) => {
+              const value =
+                typeof option === "object" ? option.value : option;
+              return html`<option value="${value}"></option>`;
+            })}
+          </datalist>`;
+        else if (t === "select")
           c = html`<select
             class="input"
             id="${id}"

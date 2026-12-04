@@ -132,26 +132,26 @@ describe("session and executive registration", () => {
     });
   });
 
-  it("allows an executive to update their academic year", async () => {
+  it("allows an executive to update their academic year to a custom value", async () => {
     stubApprovedExecutive();
     const updateExecutive = vi
       .spyOn(models.Executive, "findOneAndUpdate")
       .mockReturnValue(
-        query({ id: "exec-1", photo: "data:image/jpeg;base64,ZmFrZQ==", year: "2nd year" }),
+        query({ id: "exec-1", photo: "data:image/jpeg;base64,ZmFrZQ==", year: "M.Sc. 2nd year" }),
       );
 
     const response = await request(
       "PUT",
       "/executive/profile",
-      { year: "2nd year" },
+      { year: "M.Sc. 2nd year" },
       "kquest_participant=valid-executive-session",
     );
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ year: "2nd year" });
+    expect(await response.json()).toMatchObject({ year: "M.Sc. 2nd year" });
     expect(updateExecutive).toHaveBeenCalledWith(
       { id: "exec-1", status: "approved" },
-      { $set: { year: "2nd year" } },
+      { $set: { year: "M.Sc. 2nd year" } },
       { new: true },
     );
   });
@@ -381,20 +381,20 @@ describe("session and executive registration", () => {
     });
   });
 
-  it("rejects academic-year values outside the configured choices", async () => {
+  it("rejects academic-year values longer than the supported limit", async () => {
     stubApprovedExecutive();
     const updateExecutive = vi.spyOn(models.Executive, "findOneAndUpdate");
 
     const response = await request(
       "PUT",
       "/executive/profile",
-      { year: "Graduate" },
+      { year: "x".repeat(81) },
       "kquest_participant=valid-executive-session",
     );
     const body = await response.json();
 
     expect(response.status).toBe(422);
-    expect(body.fields.year).toContain("listed years");
+    expect(body.fields.year).toContain("80 characters");
     expect(updateExecutive).not.toHaveBeenCalled();
   });
 
@@ -672,8 +672,7 @@ describe("session and executive registration", () => {
       email: "alex@example.com",
       clubId: "club-1",
       designationId: "designation-1",
-      year: "III",
-      section: "A",
+      year: "M.Sc. 2nd year",
       password: "executive-password-123",
       linkedinUrl: "https://www.linkedin.com/in/alex-example/",
       photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
@@ -688,6 +687,8 @@ describe("session and executive registration", () => {
       expect.objectContaining({
         clubId: "club-1",
         clubIds: ["club-1"],
+        year: "M.Sc. 2nd year",
+        section: "",
         linkedinUrl: "https://www.linkedin.com/in/alex-example",
       }),
     );
@@ -968,8 +969,8 @@ describe("session and executive registration", () => {
         query({
           id: "exec-1",
           name: "ALEX EXAMPLE",
-          year: "3rd year",
-          section: "B",
+          year: "M.Sc. 2nd year",
+          section: "",
           linkedinUrl: "https://www.linkedin.com/in/alex-example",
         }),
       );
@@ -979,8 +980,8 @@ describe("session and executive registration", () => {
       "/admin/executives/exec-1",
       {
         name: "Alex Example",
-        year: "3rd year",
-        section: "B",
+        year: "M.Sc. 2nd year",
+        section: "",
         linkedinUrl: "https://linkedin.com/in/alex-example/",
       },
       "kquest_admin=valid-session",
@@ -992,8 +993,8 @@ describe("session and executive registration", () => {
       {
         $set: {
           name: "ALEX EXAMPLE",
-          year: "3rd year",
-          section: "B",
+          year: "M.Sc. 2nd year",
+          section: "",
           linkedinUrl: "https://www.linkedin.com/in/alex-example",
         },
       },

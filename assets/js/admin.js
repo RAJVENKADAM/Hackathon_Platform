@@ -307,8 +307,8 @@
             })),
             hint: 'Choose a designation for each club.',
           },
-          { name: 'year', label: 'Year', type: 'select', options: HX.cfg.yearOptions, required: true },
-          { name: 'section', label: 'Section', required: true, maxlength: 6 },
+          { name: 'year', label: 'Year / education', type: 'suggest', options: HX.cfg.yearOptions, required: true, maxlength: 80 },
+          { name: 'section', label: 'Section', optional: true, maxlength: 6 },
           {
             name: 'linkedinUrl',
             label: 'LinkedIn profile URL (optional)',
