@@ -63,7 +63,7 @@
 .exec-profile-club-list { display: flex; flex-wrap: wrap; gap: 8px 18px; min-width: 0; }
 .exec-profile-club { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: .9rem; overflow-wrap: anywhere; }
 .exec-profile-club > span { color: var(--muted); font-size: .82rem; }
-.exec-profile-details-edit { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--bg-2); color: var(--ink-2); cursor: pointer; }
+.exec-profile-details-edit { display: grid; place-items: center; align-self: start; justify-self: end; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--bg-2); color: var(--ink-2); cursor: pointer; }
 .exec-profile-details-edit:hover { border-color: var(--accent-line); color: var(--accent); }
 .exec-profile-details-edit:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .exec-committee-grid, .exec-team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px; }
