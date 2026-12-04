@@ -1019,8 +1019,18 @@
               />`
             : html`<b>${p.name.charAt(0)}</b>`}
         </div>`;
-    const card = (p) =>
-      html`<article class="person reveal">
+    const card = (p) => {
+      const designations = Array.isArray(p.clubAssignments)
+        ? [
+            ...new Set(
+              p.clubAssignments
+                .map((assignment) => String(assignment.designation || "").trim())
+                .filter(Boolean),
+            ),
+          ].join(" · ")
+        : "";
+      const designation = designations || p.designation || "Executive";
+      return html`<article class="person reveal">
         ${p.linkedinUrl
           ? html`<a
               class="person-photo-link"
@@ -1033,18 +1043,10 @@
           : portrait(p)}
         <div class="person-info">
           <h3>${p.name}</h3>
-          <span class="role"
-            >${p.clubAssignments && p.clubAssignments.length
-              ? p.clubAssignments
-                  .map(
-                    (assignment) =>
-                      `${assignment.club} — ${assignment.designation}`,
-                  )
-                  .join(", ")
-              : p.designation || "Executive"}</span
-          >
+          <span class="role">${designation}</span>
         </div>
       </article>`;
+    };
     const draw = () => {
       HX.mount(
         $("#tbody", el),
