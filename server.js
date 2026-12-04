@@ -2490,9 +2490,9 @@ api.put(
           (assignment) =>
             !assignment ||
             typeof assignment.clubId !== "string" ||
-            !mongoose.Types.ObjectId.isValid(assignment.clubId.trim()) ||
+            !assignment.clubId.trim() ||
             typeof assignment.designationId !== "string" ||
-            !mongoose.Types.ObjectId.isValid(assignment.designationId.trim()),
+            !assignment.designationId.trim(),
         )
       )
         throw fail(422, "Choose a designation for each selected club.", {
@@ -2535,9 +2535,7 @@ api.put(
         !Array.isArray(req.body.clubIds) ||
         req.body.clubIds.length < 1 ||
         req.body.clubIds.some(
-          (id) =>
-            typeof id !== "string" ||
-            !mongoose.Types.ObjectId.isValid(id.trim()),
+          (id) => typeof id !== "string" || !id.trim(),
         )
       )
         throw fail(422, "Choose one or more valid clubs.", {
@@ -2559,7 +2557,7 @@ api.put(
       req.body.designationId !== undefined
     ) {
       const designationId = String(req.body.designationId || "").trim();
-      if (!mongoose.Types.ObjectId.isValid(designationId))
+      if (!designationId)
         throw fail(422, "Choose a valid designation.", {
           designationId: "Select an available designation.",
         });
@@ -2915,9 +2913,9 @@ api.put(
           (assignment) =>
             !assignment ||
             typeof assignment.clubId !== "string" ||
-            !mongoose.Types.ObjectId.isValid(assignment.clubId.trim()) ||
+            !assignment.clubId.trim() ||
             typeof assignment.designationId !== "string" ||
-            !mongoose.Types.ObjectId.isValid(assignment.designationId.trim()),
+            !assignment.designationId.trim(),
         )
       )
         throw fail(422, "Choose a designation for each selected club.", {
@@ -2970,9 +2968,7 @@ api.put(
         !Array.isArray(submittedClubIds) ||
         !submittedClubIds.length ||
         submittedClubIds.some(
-          (id) =>
-            typeof id !== "string" ||
-            !mongoose.Types.ObjectId.isValid(id.trim()),
+          (id) => typeof id !== "string" || !id.trim(),
         )
       )
         throw fail(422, "Choose one or more valid clubs.", {
@@ -2984,7 +2980,7 @@ api.put(
           (executiveClubAssignments(current)[0] || {}).designationId ||
           "",
       ).trim();
-      if (!mongoose.Types.ObjectId.isValid(designationId))
+      if (!designationId)
         throw fail(422, "Choose a valid designation.", {
           designationId: "Select an available designation.",
         });

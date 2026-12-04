@@ -214,14 +214,8 @@ describe("session and executive registration", () => {
 
   it("allows an executive to update a different designation for each club", async () => {
     stubApprovedExecutive();
-    const clubIds = [
-      new mongoose.Types.ObjectId().toString(),
-      new mongoose.Types.ObjectId().toString(),
-    ];
-    const designationIds = [
-      new mongoose.Types.ObjectId().toString(),
-      new mongoose.Types.ObjectId().toString(),
-    ];
+    const clubIds = ["club-robotics", "club-coding"];
+    const designationIds = ["designation-lead", "designation-member"];
     const clubAssignments = clubIds.map((clubId, index) => ({
       clubId,
       designationId: designationIds[index],
@@ -917,14 +911,8 @@ describe("session and executive registration", () => {
     vi.spyOn(models.Executive, "findOne").mockReturnValue(
       query({ id: "exec-1", email: "alex@example.com" }),
     );
-    const clubIds = [
-      new mongoose.Types.ObjectId().toString(),
-      new mongoose.Types.ObjectId().toString(),
-    ];
-    const designationIds = [
-      new mongoose.Types.ObjectId().toString(),
-      new mongoose.Types.ObjectId().toString(),
-    ];
+    const clubIds = ["club-robotics", "club-coding"];
+    const designationIds = ["designation-lead", "designation-member"];
     const clubAssignments = clubIds.map((clubId, index) => ({
       clubId,
       designationId: designationIds[index],
