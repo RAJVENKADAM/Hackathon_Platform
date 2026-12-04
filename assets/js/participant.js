@@ -85,9 +85,13 @@
   /* -------------------- executive members dashboard -------------------- */
   P['members-dashboard'] = async ({ el }) => {
     HX.setTitle('Members Dashboard');
-    const data = await HX.api.get('/executive/me');
+    const [data, options] = await Promise.all([
+      HX.api.get('/executive/me'),
+      HX.api.get('/public/options'),
+    ]);
     const executive = data.executive;
     const initial = (executive.name || '?').charAt(0);
+    const executiveClubIds = executive.clubIds || [];
     const executiveClubs = executive.clubs && executive.clubs.length
       ? executive.clubs
       : executive.club ? [executive.club] : [];
@@ -102,7 +106,26 @@
     };
     HX.mount(el, html`<div class="pg-head"><span class="eyebrow">Executive workspace</span><h1>Members Dashboard</h1><p>Your committee assignments, responsibilities, and teams you mentor.</p></div>
       <div class="tiles">${tile('Committees', data.committees.length)}${tile('Mentored teams', data.teams.length)}${tile('Role', 'Executive Member')}</div>
-      <section class="panel exec-profile"><div class="exec-avatar-wrap"><div class="exec-avatar" data-exec-avatar>${photoMarkup()}</div><input class="exec-photo-input" type="file" accept=".jpg,.jpeg,.png,.webp" data-profile-photo aria-label="Choose a new profile photo"><button class="exec-photo-edit" type="button" data-profile-edit aria-label="Change profile photo" title="Change profile photo">${icon('pencil', { size: 14 })}</button></div><div class="exec-profile-info"><span class="eyebrow">Your profile</span><h2>${executive.name}</h2><p class="muted">${executive.email}</p><div class="exec-profile-facts"><div><span>Designation</span><strong>${executive.designation || 'Executive Member'}</strong></div><div><span>Club${executiveClubs.length === 1 ? '' : 's'}</span><strong>${executiveClubs.join(', ') || '—'}</strong></div><div class="exec-profile-year"><label for="exec-profile-year">Year</label><div><select class="input" id="exec-profile-year" data-profile-year aria-label="Academic year">${legacyYear ? html`<option value="${executive.year}" selected disabled>Current: ${executive.year}</option>` : ''}${yearOptions.map((year) => html`<option value="${year}" ${year === executive.year ? raw('selected') : ''}>${year}</option>`)}</select><button class="btn btn-primary btn-sm" type="button" data-profile-year-save>Save year</button></div></div><div><span>Section</span><strong>${executive.section || '—'}</strong></div></div></div></section>
+      <section class="panel exec-profile">
+        <div class="exec-avatar-wrap">
+          <div class="exec-avatar" data-exec-avatar>${photoMarkup()}</div>
+          <input class="exec-photo-input" type="file" accept=".jpg,.jpeg,.png,.webp" data-profile-photo aria-label="Choose a new profile photo">
+          <button class="exec-photo-edit" type="button" data-profile-edit aria-label="Change profile photo" title="Change profile photo">${icon('pencil', { size: 14 })}</button>
+        </div>
+        <div class="exec-profile-info">
+          <div class="exec-profile-primary">
+            <div><span>Name</span><strong class="exec-profile-name">${executive.name}</strong></div>
+            <div><span>Email</span><strong>${executive.email}</strong></div>
+            <div><span>Class year</span><strong>${executive.year || '—'}</strong></div>
+            <div><span>Section</span><strong>${executive.section || '—'}</strong></div>
+          </div>
+          <div class="exec-profile-affiliations">
+            <span class="exec-profile-label">Club and designation</span>
+            <div class="exec-profile-club-list">${executiveClubs.length ? executiveClubs.map((club) => html`<span class="exec-profile-club">${club}<b>${executive.designation || 'Executive Member'}</b></span>`) : '—'}</div>
+          </div>
+        </div>
+        <button class="exec-profile-details-edit" type="button" data-profile-edit-details aria-label="Edit academic year, clubs and designation" title="Edit academic year, clubs and designation">${icon('pencil', { size: 16 })}</button>
+      </section>
       <section class="exec-section"><div class="a-head"><div><h2>My committees</h2><p>Committee details and the work assigned to each team.</p></div></div>${data.committees.length ? html`<div class="exec-committee-grid">${data.committees.map((committee) => html`<article class="panel exec-committee"><div class="panel-h"><h3>${committee.name}</h3>${HX.badge(committee.role, 'info')}</div><div class="panel-pad"><p>${committee.description || 'No description has been added yet.'}</p>${committee.responsibilities ? html`<h4 class="exec-subhead">Committee work</h4><p class="exec-work">${committee.responsibilities}</p>` : html`<p class="muted exec-work">Committee work has not been described yet.</p>`}</div></article>`)}</div>` : HX.empty({ icon: 'briefcase', title: 'No committee assignments yet', text: 'Your assigned committees will appear here once an administrator adds you.' })}</section>
       <section class="exec-section"><div class="a-head"><div><h2>Teams I mentor</h2><p>View team information and read-only public GitHub activity. AI analysis is not available in this workspace.</p></div></div>${data.teams.length ? html`<div class="exec-team-grid">${data.teams.map((team) => html`<article class="panel exec-team"><div class="panel-h"><div><h3>${team.name}</h3><span class="cell-sub">${team.teamId || 'Approved team'}${team.domain ? ' · ' + team.domain : ''}</span></div></div><dl class="kv panel-pad"><dt>Problem</dt><dd>${team.problem || 'Not selected'}</dd><dt>Repository</dt><dd>${team.repoUrl ? html`<a class="link" href="${team.repoUrl}" target="_blank" rel="noopener">${team.repoUrl}</a>` : 'Not connected'}</dd></dl><div class="exec-team-members"><h4>Team members (${team.members.length})</h4><div class="table-wrap"><table class="table"><thead><tr><th>Name / email</th><th>Role</th><th>Phone</th><th>College / department</th><th>Year</th></tr></thead><tbody>${team.members.map((member) => html`<tr><td><span class="cell-main">${member.name}</span><br><span class="cell-sub">${member.email}</span></td><td>${member.role === 'leader' ? 'Team leader' : 'Member'}</td><td>${member.phone}</td><td>${member.college}${member.department ? html`<br><span class="cell-sub">${member.department}</span>` : ''}</td><td>${member.year}</td></tr>`)}</tbody></table></div></div><div class="panel-pad exec-github"><button class="btn btn-ghost btn-sm" data-team-github="${team.id}">${icon('github', { size: 15 })} Load GitHub activity</button><div class="exec-github-data" data-github-host="${team.id}" aria-live="polite"></div></div></article>`)}</div>` : HX.empty({ icon: 'users', title: 'No mentored teams', text: 'Teams assigned to you as a mentor will appear here.' })}</section>`);
 
@@ -126,27 +149,30 @@
         photoInput.value = '';
       }
     });
-    const yearSelect = $('[data-profile-year]', el);
-    const saveYear = $('[data-profile-year-save]', el);
-    saveYear.disabled = yearSelect.value === (executive.year || '');
-    yearSelect.addEventListener('change', () => {
-      saveYear.disabled = yearSelect.value === (executive.year || '');
-    });
-    HX.on(el, 'click', '[data-profile-year-save]', async () => {
-      if (!yearSelect.value || yearSelect.value === executive.year) return;
-      saveYear.disabled = true;
-      saveYear.classList.add('is-loading');
-      try {
-        const result = await HX.api.put('/executive/profile', {
-          year: yearSelect.value,
-        });
-        executive.year = result.year;
-        HX.toast('Academic year updated', 'ok');
-      } catch (error) {
-        HX.toast(error.message || 'Could not update your academic year.', 'err');
-      } finally {
-        saveYear.classList.remove('is-loading');
-        saveYear.disabled = yearSelect.value === (executive.year || '');
+    HX.on(el, 'click', '[data-profile-edit-details]', async () => {
+      const profileYearOptions = legacyYear
+        ? [executive.year, ...yearOptions].map((year) => ({ value: year, label: year }))
+        : yearOptions;
+      const result = await HX.formModal({
+        title: 'Edit profile details',
+        drawer: true,
+        intro: 'Choose your academic year and club memberships. The selected designation applies to each club.',
+        values: {
+          year: executive.year,
+          clubIds: executiveClubIds,
+          designationId: executive.designationId,
+        },
+        fields: [
+          { name: 'year', label: 'Academic year', type: 'select', required: true, options: profileYearOptions },
+          { name: 'clubIds', label: 'Clubs', type: 'multiselect', required: true, size: Math.min(6, options.clubs.length), options: options.clubs.map((club) => ({ value: club.id, label: club.name })), hint: 'Choose one or more clubs. On desktop, hold Ctrl (or Command on Mac) for multiple selections; on touch screens, tap each club.' },
+          { name: 'designationId', label: 'Designation', type: 'select', required: true, options: options.designations.map((designation) => ({ value: designation.id, label: designation.name })) },
+        ],
+        submitLabel: 'Save profile',
+        onSubmit: (values) => HX.api.put('/executive/profile', values),
+      });
+      if (result) {
+        HX.toast('Profile details updated', 'ok');
+        await P['members-dashboard']({ el });
       }
     });
     HX.on(el, 'click', '[data-team-github]', async (_event, button) => {

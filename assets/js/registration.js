@@ -12,7 +12,7 @@
     const defsOf = (s) => (s.fields ? s.fields(st) : []).concat(s.confirm ? [{ name: 'confirm', type: 'checkbox', label: s.confirm, required: true }] : []);
     function draw() {
       const s = steps[i], last = i === steps.length - 1;
-      HX.mount(el, html`<section class="section" style="padding-top:clamp(32px,5vw,64px)"><div class="container wiz"><aside class="wiz-rail"><div><a class="wiz-back" href="${HX.url('register/index.html')}">${icon('arrow-left', { size: 13 })} All entry paths</a><span class="eyebrow">KQuest ${HX.brand.year()}</span><h1 style="margin-top:12px">${cfg.title}</h1></div>
+      HX.mount(el, html`<section class="section" style="padding-top:clamp(32px,5vw,64px)"><div class="container wiz"><aside class="wiz-rail"><div><a class="wiz-back" href="${HX.url('register/index.html')}">${icon('arrow-left', { size: 13 })} All entry paths</a><h1 style="margin-top:12px">${cfg.title}</h1></div>
         <div class="wiz-mob"><span>Step ${i + 1} of ${steps.length}</span><span>${s.title}</span></div>
         <ol class="wiz-steps">${steps.map((x, k) => html`<li class="${k === i ? 'on' : k < i ? 'done' : ''}" ${k === i ? raw('aria-current="step"') : ''}>${x.title}</li>`)}</ol>
         ${cfg.needs ? html`<div class="wiz-need"><h4>Keep ready</h4><ul>${cfg.needs.map((n) => html`<li>${n}</li>`)}</ul></div>` : ''}</aside>

@@ -2251,6 +2251,8 @@ api.get(
         photo: executive.photo,
         year: executive.year,
         section: executive.section,
+        clubIds: executiveClubIds(executive),
+        designationId: executive.designationId || "",
         clubs: executiveClubs,
         club: executiveClubs.join(", "),
         designation: (designation && designation.name) || "",
@@ -2316,6 +2318,43 @@ api.put(
         });
       update.year = year;
     }
+    if (req.body.clubIds !== undefined) {
+      if (
+        !Array.isArray(req.body.clubIds) ||
+        req.body.clubIds.length < 1 ||
+        req.body.clubIds.some(
+          (id) =>
+            typeof id !== "string" ||
+            !mongoose.Types.ObjectId.isValid(id.trim()),
+        )
+      )
+        throw fail(422, "Choose one or more valid clubs.", {
+          clubIds: "Select at least one valid club.",
+        });
+      const clubIds = [
+        ...new Set(req.body.clubIds.map((id) => id.trim())),
+      ];
+      const clubs = await Club.find({ _id: { $in: clubIds } }).lean();
+      if (clubs.length !== clubIds.length)
+        throw fail(422, "Choose only valid clubs.", {
+          clubIds: "One or more selected clubs no longer exist.",
+        });
+      update.clubIds = clubIds;
+      update.clubId = clubIds[0];
+    }
+    if (req.body.designationId !== undefined) {
+      const designationId = String(req.body.designationId || "").trim();
+      if (!mongoose.Types.ObjectId.isValid(designationId))
+        throw fail(422, "Choose a valid designation.", {
+          designationId: "Select an available designation.",
+        });
+      const designation = await Designation.findById(designationId).lean();
+      if (!designation)
+        throw fail(422, "Choose a valid designation.", {
+          designationId: "Select an available designation.",
+        });
+      update.designationId = designationId;
+    }
     if (!Object.keys(update).length)
       throw fail(422, "Choose a profile update to save.");
     const updated = await Executive.findOneAndUpdate(
@@ -2324,7 +2363,12 @@ api.put(
       { new: true },
     ).lean();
     if (!updated) throw fail(404, "Executive profile not found.");
-    res.json({ photo: updated.photo, year: updated.year });
+    res.json({
+      photo: updated.photo,
+      year: updated.year,
+      clubIds: executiveClubIds(updated),
+      designationId: updated.designationId || "",
+    });
   }),
 );
 api.get(

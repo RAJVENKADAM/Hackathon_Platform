@@ -145,6 +145,80 @@ describe("session and executive registration", () => {
     );
   });
 
+  it("allows an executive to update year, clubs, and designation together", async () => {
+    stubApprovedExecutive();
+    const clubIds = [
+      new mongoose.Types.ObjectId().toString(),
+      new mongoose.Types.ObjectId().toString(),
+    ];
+    const designationId = new mongoose.Types.ObjectId().toString();
+    vi.spyOn(models.Club, "find").mockReturnValue(
+      query(clubIds.map((_id) => ({ _id }))),
+    );
+    vi.spyOn(models.Designation, "findById").mockReturnValue(
+      query({ _id: designationId }),
+    );
+    const updateExecutive = vi
+      .spyOn(models.Executive, "findOneAndUpdate")
+      .mockReturnValue(
+        query({
+          id: "exec-1",
+          year: "3rd year",
+          clubId: clubIds[0],
+          clubIds,
+          designationId,
+        }),
+      );
+
+    const response = await request(
+      "PUT",
+      "/executive/profile",
+      { year: "3rd year", clubIds, designationId },
+      "kquest_participant=valid-executive-session",
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      year: "3rd year",
+      clubIds,
+      designationId,
+    });
+    expect(updateExecutive).toHaveBeenCalledWith(
+      { id: "exec-1", status: "approved" },
+      {
+        $set: {
+          year: "3rd year",
+          clubIds,
+          clubId: clubIds[0],
+          designationId,
+        },
+      },
+      { new: true },
+    );
+  });
+
+  it("rejects club memberships that do not exist", async () => {
+    stubApprovedExecutive();
+    const clubId = new mongoose.Types.ObjectId().toString();
+    vi.spyOn(models.Club, "find").mockReturnValue(query([]));
+    const updateExecutive = vi.spyOn(
+      models.Executive,
+      "findOneAndUpdate",
+    );
+
+    const response = await request(
+      "PUT",
+      "/executive/profile",
+      { clubIds: [clubId] },
+      "kquest_participant=valid-executive-session",
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(422);
+    expect(body.fields.clubIds).toContain("no longer exist");
+    expect(updateExecutive).not.toHaveBeenCalled();
+  });
+
   it("keeps profile-photo updates valid without an academic-year change", async () => {
     stubApprovedExecutive();
     const updateExecutive = vi
@@ -211,6 +285,8 @@ describe("session and executive registration", () => {
 
     expect(response.status).toBe(200);
     expect((await response.json()).executive).toMatchObject({
+      clubIds: ["club-1", "club-2"],
+      designationId: "designation-1",
       clubs: ["Robotics", "IEEE"],
       club: "Robotics, IEEE",
       designation: "Treasurer",
