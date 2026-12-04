@@ -265,6 +265,7 @@ const executiveSchema = new mongoose.Schema(
       trim: true,
     },
     clubId: String,
+    clubIds: { type: [String], default: undefined },
     designationId: String,
     year: String,
     section: String,
@@ -284,6 +285,20 @@ const executiveSchema = new mongoose.Schema(
   { versionKey: false },
 );
 executiveSchema.index({ rowId: 1, order: 1, createdAt: 1 });
+const executiveClubIds = (executive) => {
+  const ids =
+    Array.isArray(executive.clubIds) && executive.clubIds.length
+      ? executive.clubIds
+      : [executive.clubId];
+  return [...new Set(ids.filter(Boolean).map(String))];
+};
+const executiveYearOptions = new Set([
+  "1st year",
+  "2nd year",
+  "3rd year",
+  "4th year",
+  "5th year / PG",
+]);
 const otpSchema = new mongoose.Schema(
   {
     email: { type: String, required: true, lowercase: true, trim: true },
@@ -361,6 +376,22 @@ const Otp = mongoose.model("Otp", otpSchema);
 const Verification = mongoose.model("Verification", verificationSchema);
 const Session = mongoose.model("Session", sessionSchema);
 const Account = mongoose.model("Account", accountSchema);
+const auditEntrySchema = new mongoose.Schema(
+  {
+    actor: { type: String, required: true },
+    action: {
+      type: String,
+      enum: ["Created", "Updated", "Deleted"],
+      required: true,
+    },
+    target: { type: String, required: true },
+    detail: { type: String, required: true },
+    at: { type: Date, default: now, required: true },
+  },
+  { versionKey: false },
+);
+auditEntrySchema.index({ at: -1 });
+const AuditEntry = mongoose.model("AuditEntry", auditEntrySchema);
 const resourceSchema = new mongoose.Schema(
   {
     bucket: { type: String, required: true },
@@ -491,6 +522,58 @@ api.use(express.json({ limit: DEFAULT_JSON_LIMIT }));
 api.use(limitConcurrentUploads);
 api.use(upload.any());
 api.use(parsePayload);
+api.use((req, res, next) => {
+  if (
+    !req.path.startsWith("/admin/") ||
+    !["POST", "PUT", "PATCH", "DELETE"].includes(req.method)
+  )
+    return next();
+
+  const send = res.send;
+  let auditAttempted = false;
+  res.send = function (body) {
+    if (
+      auditAttempted ||
+      !req.auth ||
+      req.auth.role !== "admin" ||
+      res.statusCode < 200 ||
+      res.statusCode >= 300
+    )
+      return send.call(this, body);
+
+    auditAttempted = true;
+    const action = {
+      POST: "Created",
+      PUT: "Updated",
+      PATCH: "Updated",
+      DELETE: "Deleted",
+    }[req.method];
+    const target = req.path.split("/")[2] || "platform";
+    AuditEntry.create({
+      actor: req.auth.email,
+      action,
+      target,
+      detail:
+        action +
+        " " +
+        target.replace(/-/g, " ") +
+        " configuration.",
+      at: now(),
+    })
+      .then(() => send.call(res, body))
+      .catch((error) => {
+        console.error("Could not persist administrator audit entry.", error);
+        if (res.headersSent) return;
+        res.status(500);
+        res.json({
+          message:
+            "The change may have been saved, but its audit entry could not be recorded. Refresh before retrying.",
+        });
+      });
+    return this;
+  };
+  next();
+});
 
 async function siteConfig() {
   const doc = await Config.findOne({ key: "site" }).lean();
@@ -1147,12 +1230,16 @@ api.get(
     const clubNames = new Map(clubs.map((item) => [item._id, item.name]));
     const executives = applications.map((item) => {
       const designation = roles.get(item.designationId) || {};
+      const executiveClubs = executiveClubIds(item)
+        .map((id) => clubNames.get(id))
+        .filter(Boolean);
       return {
         id: item.id,
         name: item.name,
         photo: item.photo,
         linkedinUrl: item.linkedinUrl || "",
-        club: clubNames.get(item.clubId) || "",
+        clubs: executiveClubs,
+        club: executiveClubs.join(", "),
         designation: designation.name || "Executive",
         rowId: item.rowId,
         order: item.order,
@@ -1577,24 +1664,39 @@ api.post(
     required(body, [
       "name",
       "email",
-      "clubId",
       "designationId",
       "year",
       "section",
       "password",
     ]);
+    const submittedClubIds =
+      body.clubIds === undefined ? [body.clubId] : body.clubIds;
+    if (
+      !Array.isArray(submittedClubIds) ||
+      !submittedClubIds.length ||
+      submittedClubIds.some(
+        (id) => typeof id !== "string" || !id.trim(),
+      )
+    )
+      throw fail(422, "Select at least one valid club.", {
+        clubIds: "Choose one or more clubs.",
+      });
+    const clubIds = [
+      ...new Set(submittedClubIds.map((id) => id.trim())),
+    ];
     validatePassword(body.password);
     const email = String(body.email).trim().toLowerCase();
     validateEmail(email);
-    const [club, designation] = await Promise.all([
-      Club.findById(body.clubId).lean(),
+    const [clubs, designation] = await Promise.all([
+      Promise.all(clubIds.map((id) => Club.findById(id).lean())),
       Designation.findById(body.designationId).lean(),
     ]);
-    if (!club || !designation) {
+    if (clubs.some((club) => !club) || !designation) {
       const fields = {};
-      if (!club) fields.clubId = "Select a valid club";
+      if (clubs.some((club) => !club))
+        fields.clubIds = "Choose only valid clubs.";
       if (!designation) fields.designationId = "Select a valid designation";
-      throw fail(422, "Select a valid club and designation.", fields);
+      throw fail(422, "Select valid clubs and a designation.", fields);
     }
     const photo = body.photo && body.photo.dataUrl;
     if (!photo || !/^data:image\/(?:jpeg|png|webp);base64,/.test(photo))
@@ -1607,7 +1709,8 @@ api.post(
         id: randomId("ex"),
         name: String(body.name).trim().toUpperCase(),
         email,
-        clubId: body.clubId,
+        clubId: clubIds[0],
+        clubIds,
         designationId: body.designationId,
         year: body.year,
         section: body.section,
@@ -1930,12 +2033,23 @@ api.get(
           }).lean()
         : Promise.resolve(null),
     ]);
-    const [mentorClub, mentorDesignation] = mentorExecutive
+    const [mentorClubs, mentorDesignation] = mentorExecutive
       ? await Promise.all([
-          Club.findById(mentorExecutive.clubId).lean(),
+          Club.find({
+            _id: { $in: executiveClubIds(mentorExecutive) },
+          }).lean(),
           Designation.findById(mentorExecutive.designationId).lean(),
         ])
       : [null, null];
+    const mentorClubNames = Array.isArray(mentorClubs)
+      ? new Map(mentorClubs.map((club) => [club._id, club.name]))
+      : new Map();
+    const mentorClub = mentorExecutive
+      ? executiveClubIds(mentorExecutive)
+          .map((id) => mentorClubNames.get(id))
+          .filter(Boolean)
+          .join(", ")
+      : "";
     const currentTime = Date.now();
     res.json({
       serverTime: Date.now(),
@@ -1955,7 +2069,7 @@ api.get(
             name: mentorExecutive.name,
             email: mentorExecutive.email,
             photo: mentorExecutive.photo,
-            club: (mentorClub && mentorClub.name) || "",
+            club: mentorClub,
             designation:
               (mentorDesignation && mentorDesignation.name) || "",
           }
@@ -2093,8 +2207,8 @@ api.get(
   "/executive/me",
   asyncRoute(async (req, res) => {
     const executive = await requireExecutive(req);
-    const [club, designation, committees, teams] = await Promise.all([
-      Club.findById(executive.clubId).lean(),
+    const [clubs, designation, committees, teams] = await Promise.all([
+      Club.find({ _id: { $in: executiveClubIds(executive) } }).lean(),
       Designation.findById(executive.designationId).lean(),
       Resource.find({
         bucket: "committees",
@@ -2125,6 +2239,10 @@ api.get(
     const problemTitles = new Map(
       problems.map((problem) => [problem.id, problem.data.title]),
     );
+    const clubNames = new Map(clubs.map((club) => [club._id, club.name]));
+    const executiveClubs = executiveClubIds(executive)
+      .map((id) => clubNames.get(id))
+      .filter(Boolean);
     res.json({
       executive: {
         id: executive.id,
@@ -2133,7 +2251,8 @@ api.get(
         photo: executive.photo,
         year: executive.year,
         section: executive.section,
-        club: (club && club.name) || "",
+        clubs: executiveClubs,
+        club: executiveClubs.join(", "),
         designation: (designation && designation.name) || "",
         linkedinUrl: executive.linkedinUrl || "",
       },
@@ -2177,21 +2296,35 @@ api.put(
   "/executive/profile",
   asyncRoute(async (req, res) => {
     const executive = await requireExecutive(req);
-    const photo = String(req.body.photo || "");
-    if (
-      photo.length > 700000 ||
-      !/^data:image\/(?:jpeg|png|webp);base64,/.test(photo)
-    )
-      throw fail(422, "Upload a JPEG, PNG or WebP profile photograph.", {
-        photo: "Choose a supported image under 500 KB after resizing.",
-      });
+    const update = {};
+    if (req.body.photo !== undefined) {
+      const photo = String(req.body.photo || "");
+      if (
+        photo.length > 700000 ||
+        !/^data:image\/(?:jpeg|png|webp);base64,/.test(photo)
+      )
+        throw fail(422, "Upload a JPEG, PNG or WebP profile photograph.", {
+          photo: "Choose a supported image under 500 KB after resizing.",
+        });
+      update.photo = photo;
+    }
+    if (req.body.year !== undefined) {
+      const year = String(req.body.year).trim();
+      if (!executiveYearOptions.has(year))
+        throw fail(422, "Choose a valid academic year.", {
+          year: "Select one of the listed years.",
+        });
+      update.year = year;
+    }
+    if (!Object.keys(update).length)
+      throw fail(422, "Choose a profile update to save.");
     const updated = await Executive.findOneAndUpdate(
       { id: executive.id, status: "approved" },
-      { $set: { photo } },
+      { $set: update },
       { new: true },
     ).lean();
     if (!updated) throw fail(404, "Executive profile not found.");
-    res.json({ photo: updated.photo });
+    res.json({ photo: updated.photo, year: updated.year });
   }),
 );
 api.get(
@@ -2706,7 +2839,19 @@ api.get(
   "/admin/audit",
   asyncRoute(async (req, res) => {
     await requireRole(req, "admin");
-    res.json([]);
+    const { limit, offset } = parsePagination(req.query);
+    const [entries, total] = await Promise.all([
+      AuditEntry.find()
+        .sort({ at: -1 })
+        .skip(offset)
+        .limit(limit)
+        .lean(),
+      AuditEntry.countDocuments(),
+    ]);
+    res.set("X-Total-Count", String(total));
+    res.set("X-Pagination-Limit", String(limit));
+    res.set("X-Pagination-Offset", String(offset));
+    res.json(entries);
   }),
 );
 api.get(

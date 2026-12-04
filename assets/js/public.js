@@ -145,7 +145,7 @@
               )}
             </dl>
             <div class="row hero-cta">
-              ${regCta("btn-lg")}
+              ${regCta("btn-lg", "Register")}
             </div>
             <aside
               class="hero-countdown"
@@ -934,8 +934,9 @@
             ${o.length
               ? html`<div class="org-big">
                   ${o.map(
-                    (x) =>
-                      html`<article class="reveal">
+                  (x, i) =>
+                    html`<article class="reveal ${i % 2 ? "zig-right" : ""}">
+                      <div class="org-mark">
                         ${x.logo
                           ? html`<img
                               class="org-logo"
@@ -947,27 +948,26 @@
                               >${x.short ||
                               x.name.slice(0, 3).toUpperCase()}</span
                             >`}
-                        <div>
-                          <span class="role-l">${x.role}</span>
-                          <h3>${x.name}</h3>
-                        </div>
-                        <div class="org-description">
-                          <p class="muted">
-                            ${x.description ||
-                            "The organisers have not added a description yet."}
-                          </p>
-                          ${x.url
-                            ? html`<a
-                                class="org-visit"
-                                href="${x.url}"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                >${icon("external-link", { size: 15 })} Visit
-                                website</a
-                              >`
-                            : ""}
-                        </div>
-                      </article>`,
+                      </div>
+                      <div class="org-info">
+                        <span class="role-l">${x.role}</span>
+                        <h3>${x.name}</h3>
+                        <p class="org-description">
+                          ${x.description ||
+                          "The organisers have not added a description yet."}
+                        </p>
+                        ${x.url
+                          ? html`<a
+                              class="org-visit"
+                              href="${x.url}"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              >${icon("external-link", { size: 15 })} View
+                              website</a
+                            >`
+                          : ""}
+                      </div>
+                    </article>`,
                   )}
                 </div>`
               : HX.empty({

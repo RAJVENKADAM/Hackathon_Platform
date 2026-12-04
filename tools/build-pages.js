@@ -164,7 +164,7 @@ function fallbackMarkup(seo, root) {
       ? `<nav class="row" aria-label="Explore KQuest">
   <a class="btn btn-primary" href="${root}problem-statements.html">Explore problem statements</a>
   <a class="btn btn-ghost" href="${root}timeline.html">View the event timeline</a>
-  <a class="btn btn-ghost" href="${root}register/">Register a team</a>
+  <a class="btn btn-ghost" href="${root}register/">Register</a>
 </nav>`
       : "";
   return `<section class="page-intro">

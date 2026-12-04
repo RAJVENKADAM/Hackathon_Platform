@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const express = require("express");
+const mongoose = require("mongoose");
 const config = require("../production-config");
 const seo = require("../seo-config");
 const buildFrontend = require("../tools/build-frontend");
@@ -18,6 +19,9 @@ process.env.GITHUB_REQUEST_TIMEOUT_MS = "5";
 const previousSessionSameSite = process.env.SESSION_SAMESITE;
 process.env.SESSION_SAMESITE = "lax";
 const server = require("../server");
+const AuditEntry = mongoose.model("AuditEntry");
+const Domain = mongoose.model("Domain");
+const Session = mongoose.model("Session");
 if (previousSessionSameSite === undefined)
   delete process.env.SESSION_SAMESITE;
 else process.env.SESSION_SAMESITE = previousSessionSameSite;
@@ -424,6 +428,7 @@ describe("HTTP readiness and CORS runtime", () => {
       await new Promise((resolve) => httpServer.close(resolve));
       httpServer = null;
     }
+    vi.restoreAllMocks();
   });
 
   it("serves liveness 200 and readiness 503 while MongoDB is disconnected", async () => {
@@ -452,6 +457,123 @@ describe("HTTP readiness and CORS runtime", () => {
     expect(response.status).toBe(403);
     if (oldOrigins === undefined) delete process.env.CORS_ALLOWED_ORIGINS;
     else process.env.CORS_ALLOWED_ORIGINS = oldOrigins;
+  });
+
+  it("returns persisted audit entries in newest-first paginated order", async () => {
+    const entries = [
+      {
+        actor: "admin@example.com",
+        action: "Updated",
+        target: "content",
+        detail: "Updated content configuration.",
+        at: new Date("2026-12-04T07:00:00.000Z"),
+      },
+    ];
+    vi.spyOn(Session, "findOne").mockReturnValue({
+      lean: () =>
+        Promise.resolve({ email: "admin@example.com", role: "admin" }),
+    });
+    const query = {
+      sort: vi.fn().mockReturnThis(),
+      skip: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
+      lean: vi.fn().mockResolvedValue(entries),
+    };
+    vi.spyOn(AuditEntry, "find").mockReturnValue(query);
+    vi.spyOn(AuditEntry, "countDocuments").mockResolvedValue(1);
+    httpServer = server.app.listen(0);
+    await new Promise((resolve) => httpServer.once("listening", resolve));
+    const { port } = httpServer.address();
+    const response = await fetch(
+      `http://127.0.0.1:${port}/api/v1/admin/audit?limit=20&offset=0`,
+      { headers: { Cookie: "kquest_admin=test-admin-session" } },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-total-count")).toBe("1");
+    expect(await response.json()).toMatchObject([
+      {
+        ...entries[0],
+        at: entries[0].at.toISOString(),
+      },
+    ]);
+    expect(query.sort).toHaveBeenCalledWith({ at: -1 });
+    expect(query.limit).toHaveBeenCalledWith(20);
+  });
+
+  it("writes a body-free audit entry before confirming an admin change", async () => {
+    vi.spyOn(Session, "findOne").mockReturnValue({
+      lean: () =>
+        Promise.resolve({ email: "admin@example.com", role: "admin" }),
+    });
+    vi.spyOn(Domain, "create").mockResolvedValue({
+      _id: "domain-1",
+      name: "Robotics",
+      toObject() {
+        return { _id: this._id, name: this.name };
+      },
+    });
+    const createAudit = vi.spyOn(AuditEntry, "create").mockResolvedValue({});
+    httpServer = server.app.listen(0);
+    await new Promise((resolve) => httpServer.once("listening", resolve));
+    const { port } = httpServer.address();
+    const response = await fetch(`http://127.0.0.1:${port}/api/v1/admin/domains`, {
+      method: "POST",
+      headers: {
+        Cookie: "kquest_admin=test-admin-session",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: "Robotics",
+        description: "Never store request content in the audit history.",
+      }),
+    });
+
+    expect(response.status).toBe(201);
+    expect(createAudit).toHaveBeenCalledOnce();
+    expect(createAudit.mock.calls[0][0]).toMatchObject({
+      actor: "admin@example.com",
+      action: "Created",
+      target: "domains",
+      detail: "Created domains configuration.",
+    });
+    expect(JSON.stringify(createAudit.mock.calls[0][0])).not.toContain(
+      "Never store request content",
+    );
+  });
+
+  it("reports audit persistence failure after an administrator change", async () => {
+    vi.spyOn(Session, "findOne").mockReturnValue({
+      lean: () =>
+        Promise.resolve({ email: "admin@example.com", role: "admin" }),
+    });
+    vi.spyOn(Domain, "create").mockResolvedValue({
+      _id: "domain-1",
+      name: "Robotics",
+      toObject() {
+        return { _id: this._id, name: this.name };
+      },
+    });
+    vi.spyOn(AuditEntry, "create").mockRejectedValue(
+      new Error("audit database unavailable"),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    httpServer = server.app.listen(0);
+    await new Promise((resolve) => httpServer.once("listening", resolve));
+    const { port } = httpServer.address();
+    const response = await fetch(`http://127.0.0.1:${port}/api/v1/admin/domains`, {
+      method: "POST",
+      headers: {
+        Cookie: "kquest_admin=test-admin-session",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ name: "Robotics" }),
+    });
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({
+      message: expect.stringContaining("audit entry could not be recorded"),
+    });
   });
 
   it("serves a canonical-host sitemap without listing private pages", async () => {

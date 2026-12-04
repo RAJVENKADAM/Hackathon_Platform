@@ -12,9 +12,12 @@ if (previousSessionSameSite === undefined)
 else process.env.SESSION_SAMESITE = previousSessionSameSite;
 const models = {
   Account: mongoose.model("Account"),
+  AuditEntry: mongoose.model("AuditEntry"),
   Club: mongoose.model("Club"),
   Designation: mongoose.model("Designation"),
+  Domain: mongoose.model("Domain"),
   Executive: mongoose.model("Executive"),
+  Resource: mongoose.model("Resource"),
   Session: mongoose.model("Session"),
   Team: mongoose.model("Team"),
 };
@@ -31,6 +34,23 @@ afterEach(async () => {
 
 function query(value) {
   return { lean: () => Promise.resolve(value) };
+}
+
+function stubApprovedExecutive() {
+  vi.spyOn(models.Session, "findOne").mockReturnValue(
+    query({ email: "alex@example.com", role: "executive" }),
+  );
+  vi.spyOn(models.Account, "findOne").mockReturnValue(
+    query({ ownerId: "exec-1", role: "executive" }),
+  );
+  vi.spyOn(models.Executive, "findOne").mockReturnValue(
+    query({
+      id: "exec-1",
+      email: "alex@example.com",
+      status: "approved",
+      year: "1st year",
+    }),
+  );
 }
 
 async function request(method, path, body, cookie) {
@@ -99,6 +119,119 @@ describe("session and executive registration", () => {
       authenticated: true,
       role: "executive",
     });
+  });
+
+  it("allows an executive to update their academic year", async () => {
+    stubApprovedExecutive();
+    const updateExecutive = vi
+      .spyOn(models.Executive, "findOneAndUpdate")
+      .mockReturnValue(
+        query({ id: "exec-1", photo: "data:image/jpeg;base64,ZmFrZQ==", year: "2nd year" }),
+      );
+
+    const response = await request(
+      "PUT",
+      "/executive/profile",
+      { year: "2nd year" },
+      "kquest_participant=valid-executive-session",
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ year: "2nd year" });
+    expect(updateExecutive).toHaveBeenCalledWith(
+      { id: "exec-1", status: "approved" },
+      { $set: { year: "2nd year" } },
+      { new: true },
+    );
+  });
+
+  it("keeps profile-photo updates valid without an academic-year change", async () => {
+    stubApprovedExecutive();
+    const updateExecutive = vi
+      .spyOn(models.Executive, "findOneAndUpdate")
+      .mockReturnValue(
+        query({ id: "exec-1", photo: "data:image/jpeg;base64,ZmFrZQ==" }),
+      );
+
+    const response = await request(
+      "PUT",
+      "/executive/profile",
+      { photo: "data:image/jpeg;base64,ZmFrZQ==" },
+      "kquest_participant=valid-executive-session",
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      photo: "data:image/jpeg;base64,ZmFrZQ==",
+    });
+    expect(updateExecutive).toHaveBeenCalledWith(
+      { id: "exec-1", status: "approved" },
+      { $set: { photo: "data:image/jpeg;base64,ZmFrZQ==" } },
+      { new: true },
+    );
+  });
+
+  it("returns designation and all club memberships to the executive dashboard", async () => {
+    vi.spyOn(models.Session, "findOne").mockReturnValue(
+      query({ email: "alex@example.com", role: "executive" }),
+    );
+    vi.spyOn(models.Account, "findOne").mockReturnValue(
+      query({ ownerId: "exec-1", role: "executive" }),
+    );
+    vi.spyOn(models.Executive, "findOne").mockReturnValue(
+      query({
+        id: "exec-1",
+        email: "alex@example.com",
+        status: "approved",
+        year: "1st year",
+        clubId: "club-1",
+        clubIds: ["club-1", "club-2"],
+        designationId: "designation-1",
+        isMentor: false,
+      }),
+    );
+    vi.spyOn(models.Club, "find").mockReturnValue(
+      query([
+        { _id: "club-1", name: "Robotics" },
+        { _id: "club-2", name: "IEEE" },
+      ]),
+    );
+    vi.spyOn(models.Designation, "findById").mockReturnValue(
+      query({ _id: "designation-1", name: "Treasurer" }),
+    );
+    vi.spyOn(models.Resource, "find").mockReturnValue(query([]));
+    vi.spyOn(models.Domain, "find").mockReturnValue(query([]));
+
+    const response = await request(
+      "GET",
+      "/executive/me",
+      undefined,
+      "kquest_participant=valid-executive-session",
+    );
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).executive).toMatchObject({
+      clubs: ["Robotics", "IEEE"],
+      club: "Robotics, IEEE",
+      designation: "Treasurer",
+    });
+  });
+
+  it("rejects academic-year values outside the configured choices", async () => {
+    stubApprovedExecutive();
+    const updateExecutive = vi.spyOn(models.Executive, "findOneAndUpdate");
+
+    const response = await request(
+      "PUT",
+      "/executive/profile",
+      { year: "Graduate" },
+      "kquest_participant=valid-executive-session",
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(422);
+    expect(body.fields.year).toContain("listed years");
+    expect(updateExecutive).not.toHaveBeenCalled();
   });
 
   it("detects administrator credentials through the common login", async () => {
@@ -269,6 +402,8 @@ describe("session and executive registration", () => {
     });
     expect(createExecutive).toHaveBeenCalledWith(
       expect.objectContaining({
+        clubId: "club-1",
+        clubIds: ["club-1"],
         linkedinUrl: "https://www.linkedin.com/in/alex-example",
       }),
     );
@@ -281,6 +416,64 @@ describe("session and executive registration", () => {
         passwordHash: expect.not.stringContaining("executive-password-123"),
       }),
     );
+  });
+
+  it("stores multiple valid clubs selected by an executive applicant", async () => {
+    vi.spyOn(models.Club, "findById").mockImplementation((id) =>
+      query({ _id: id, name: id === "club-1" ? "Robotics" : "IEEE" }),
+    );
+    vi.spyOn(models.Designation, "findById").mockReturnValue(
+      query({ _id: "designation-1" }),
+    );
+    const createExecutive = vi
+      .spyOn(models.Executive, "create")
+      .mockImplementation(async (data) => data);
+    vi.spyOn(models.Account, "create").mockResolvedValue({});
+
+    const response = await request("POST", "/register/executive", {
+      name: "Alex Example",
+      email: "alex@example.com",
+      clubIds: ["club-1", "club-2", "club-1"],
+      designationId: "designation-1",
+      year: "III",
+      section: "A",
+      password: "executive-password-123",
+      photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
+    });
+
+    expect(response.status).toBe(201);
+    expect(createExecutive).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clubId: "club-1",
+        clubIds: ["club-1", "club-2"],
+      }),
+    );
+  });
+
+  it("rejects an executive application containing an unknown club", async () => {
+    vi.spyOn(models.Club, "findById").mockImplementation((id) =>
+      query(id === "club-1" ? { _id: id } : null),
+    );
+    vi.spyOn(models.Designation, "findById").mockReturnValue(
+      query({ _id: "designation-1" }),
+    );
+    const createExecutive = vi.spyOn(models.Executive, "create");
+
+    const response = await request("POST", "/register/executive", {
+      name: "Alex Example",
+      email: "alex@example.com",
+      clubIds: ["club-1", "unknown-club"],
+      designationId: "designation-1",
+      year: "III",
+      section: "A",
+      password: "executive-password-123",
+      photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
+    });
+    const body = await response.json();
+
+    expect(response.status).toBe(422);
+    expect(body.fields.clubIds).toContain("valid clubs");
+    expect(createExecutive).not.toHaveBeenCalled();
   });
 
   it("allows an executive application to omit the LinkedIn URL", async () => {
@@ -336,6 +529,7 @@ describe("session and executive registration", () => {
   });
 
   it("saves LinkedIn URLs edited by an admin", async () => {
+    vi.spyOn(models.AuditEntry, "create").mockResolvedValue({});
     vi.spyOn(models.Session, "findOne").mockReturnValue(
       query({ email: "admin@example.com", role: "admin" }),
     );

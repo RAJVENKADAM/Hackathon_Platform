@@ -11,6 +11,7 @@ if (previousSessionSameSite === undefined)
 else process.env.SESSION_SAMESITE = previousSessionSameSite;
 const models = {
   Account: mongoose.model("Account"),
+  AuditEntry: mongoose.model("AuditEntry"),
   Executive: mongoose.model("Executive"),
   Otp: mongoose.model("Otp"),
   RepositoryAnalysis: mongoose.model("RepositoryAnalysis"),
@@ -61,6 +62,7 @@ describe("administrator account deletion", () => {
       ],
     };
     stubAdminSession();
+    vi.spyOn(models.AuditEntry, "create").mockResolvedValue({});
     vi.spyOn(models.Team, "findOne").mockReturnValue(query(team));
     vi.spyOn(models.Account, "deleteMany").mockResolvedValue({});
     vi.spyOn(models.Session, "deleteMany").mockResolvedValue({});
@@ -100,6 +102,7 @@ describe("administrator account deletion", () => {
       email: "executive@example.com",
     };
     stubAdminSession();
+    vi.spyOn(models.AuditEntry, "create").mockResolvedValue({});
     vi.spyOn(models.Executive, "findOne").mockReturnValue(query(executive));
     vi.spyOn(models.Account, "deleteMany").mockResolvedValue({});
     vi.spyOn(models.Session, "deleteMany").mockResolvedValue({});

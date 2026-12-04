@@ -620,6 +620,29 @@ ${v}</textarea
           >
 ${Array.isArray(v) ? v.join("\n") : v}</textarea
           >`;
+        else if (t === "multiselect")
+          c = html`<select
+            class="input"
+            id="${id}"
+            name="${d.name}"
+            multiple
+            size="${d.size || 4}"
+            ${raw(req + ar)}
+          >
+            ${(d.options || []).map((o) => {
+              const ov = typeof o === "object" ? o.value : o,
+                ol = typeof o === "object" ? o.label : o,
+                selectedValues = Array.isArray(v) ? v.map(String) : [String(v)];
+              return html`<option
+                value="${ov}"
+                ${selectedValues.includes(String(ov))
+                  ? raw("selected")
+                  : ""}
+              >
+                ${ol}
+              </option>`;
+            })}
+          </select>`;
         else if (t === "select")
           c = html`<select
             class="input"
@@ -778,6 +801,10 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
         const t = d.type || "text";
         if (t === "checkbox") v[d.name] = el.checked;
         else if (t === "file") v[d.name] = el.files[0] || null;
+        else if (t === "multiselect")
+          v[d.name] = Array.from(el.selectedOptions, (option) =>
+            option.value.trim(),
+          );
         else if (t === "list")
           v[d.name] = el.value
             .split("\n")

@@ -10,6 +10,7 @@ if (previousSessionSameSite === undefined)
   delete process.env.SESSION_SAMESITE;
 else process.env.SESSION_SAMESITE = previousSessionSameSite;
 const models = {
+  AuditEntry: mongoose.model("AuditEntry"),
   Club: mongoose.model("Club"),
   Designation: mongoose.model("Designation"),
   Executive: mongoose.model("Executive"),
@@ -65,6 +66,7 @@ describe("public executive rows", () => {
           rowId: "row_techtastic",
           order: 1,
           clubId: "club-tt",
+          clubIds: ["club-tt", "club-ieee"],
           designationId: "designation-1",
           linkedinUrl: "https://www.linkedin.com/in/tech-member",
         },
@@ -130,7 +132,8 @@ describe("public executive rows", () => {
     });
     expect(data.rows[1].members[0]).toMatchObject({
       name: "Tech member",
-      club: "TechTastic Club",
+      club: "TechTastic Club, IEEE CIS Student Chapter",
+      clubs: ["TechTastic Club", "IEEE CIS Student Chapter"],
       linkedinUrl: "https://www.linkedin.com/in/tech-member",
     });
     expect(data.rows[2].members[0]).toMatchObject({
@@ -143,6 +146,7 @@ describe("public executive rows", () => {
 describe("executive placement", () => {
   it("inserts into the requested place and shifts existing people down", async () => {
     stubAdminSession();
+    vi.spyOn(models.AuditEntry, "create").mockResolvedValue({});
     vi.spyOn(models.Resource, "findOne").mockReturnValue(
       query({ id: "row-1" }),
     );
