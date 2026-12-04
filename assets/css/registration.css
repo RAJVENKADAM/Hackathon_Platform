@@ -46,11 +46,6 @@
   .wiz-need li { padding: 0; }
 }
 
-.password-input { position: relative; display: block; }
-.password-input .input { padding-right: 48px; }
-.password-toggle { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--r); color: var(--muted); background: transparent; cursor: pointer; }
-.password-toggle:hover, .password-toggle:focus-visible { color: var(--ink); background: var(--bg-2); }
-
 @media (max-width: 720px) { .member-row { grid-template-columns: 1fr; } }
 .review { display: grid; gap: 22px; } .review section { border: 1px solid var(--line); border-radius: var(--r-lg); } .review h3 { font: 600 .75rem var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--bg-2); border-radius: var(--r-lg) var(--r-lg) 0 0; display: flex; justify-content: space-between; } .review .kv { padding: 0 18px; }
 .lookup { display: flex; gap: 12px; align-items: center; padding: 14px 18px; border-radius: var(--r); font-weight: 600; font-size: .92rem; } .lookup.ok { background: var(--ok-bg); color: var(--ok); } .lookup.bad { background: var(--err-bg); color: var(--err); } .lookup.idle { background: var(--bg-2); color: var(--muted); }

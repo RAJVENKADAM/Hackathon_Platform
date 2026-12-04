@@ -20,25 +20,7 @@
         <form class="wiz-body ${back ? 'back' : ''} form-grid" novalidate>${s.render ? s.render(st) : HX.fields.render(defsOf(s), st)}${s.render && s.confirm ? HX.fields.render(defsOf(s).slice(-1), st) : ''}<p class="form-err" role="alert" hidden></p></form>
         <footer class="wiz-foot"><button class="btn btn-ghost" type="button" data-back ${i === 0 ? 'disabled' : ''}>${icon('arrow-left', { size: 16 })} Back</button><button class="btn btn-primary" type="button" data-next>${last ? cfg.submitLabel || 'Submit' : 'Continue'} ${last ? '' : icon('arrow-right', { size: 16 })}</button></footer></div></div></section>`);
       const form = $('form', el); HX.fields.bind(form);
-      form.querySelectorAll('input[type="password"]').forEach((input) => {
-        const wrap = document.createElement('span');
-        wrap.className = 'password-input';
-        const toggle = document.createElement('button');
-        toggle.className = 'password-toggle';
-        toggle.type = 'button';
-        const label = input.labels[0]?.firstChild?.textContent.trim() || 'password';
-        toggle.setAttribute('aria-label', 'Show ' + label);
-        toggle.setAttribute('aria-pressed', 'false');
-        toggle.innerHTML = icon('eye', 16).s;
-        input.parentNode.insertBefore(wrap, input);
-        wrap.append(input, toggle);
-        toggle.addEventListener('click', () => {
-          const visible = input.type === 'password';
-          input.type = visible ? 'text' : 'password';
-          toggle.setAttribute('aria-pressed', String(visible));
-          toggle.setAttribute('aria-label', (visible ? 'Hide ' : 'Show ') + label);
-        });
-      });
+      HX.passwordToggle(form);
       defsOf(s).forEach((d) => { if (d.type === 'file' && st[d.name]) { const lab = form.querySelector('label.file-drop[for="f-' + d.name + '"] .file-name'); if (lab) lab.textContent = st[d.name].name + ' (kept)'; } });
       if (s.bind) s.bind(form, st, { next: go, form });
       const first = form.querySelector('input:not([type=hidden]),select,textarea'); if (first && !s.render) first.focus({ preventScroll: true });

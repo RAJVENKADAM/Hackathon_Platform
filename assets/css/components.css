@@ -294,6 +294,39 @@ select.input {
 .field-err:empty {
   display: none;
 }
+.password-input {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.password-input .input {
+  padding-right: 48px;
+}
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r);
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+.password-toggle:hover,
+.password-toggle:focus-visible {
+  color: var(--ink);
+  background: var(--bg-2);
+}
+.password-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .has-err .input,
 .has-err .file-drop {
   border-color: var(--err);

@@ -44,6 +44,7 @@
     ];
     HX.mount(el, html`<div class="auth-card"><div><span class="eyebrow"><i class="brand-k">K</i>Quest ${HX.brand.year()} · Common login</span><h1 style="margin-top:14px">Sign in</h1><p class="muted" style="margin-top:8px">Use your participant or executive account credentials, or the administrator credentials configured on the server. Your role determines which dashboard opens.</p></div><form novalidate>${HX.fields.render(defs, {})}<p class="form-err" hidden role="alert"></p><button class="btn btn-primary btn-lg" style="margin-top:6px">Sign in</button></form><p class="muted" style="font-size:.88rem">New team or executive application? <a class="link" href="${HX.url('register/index.html')}">Register</a></p></div>`);
     const f = $('form', el); HX.fields.bind(f);
+    HX.passwordToggle(f);
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       const values = HX.fields.read(f, defs), errors = HX.fields.validate(defs, values); HX.fields.showErrors(f, errors);

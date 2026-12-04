@@ -3012,16 +3012,8 @@ app.get("/sitemap.xml", (req, res) => {
     .set("Cache-Control", "public, max-age=3600")
     .send(renderSitemap(origin));
 });
-/* favicon.ico is requested automatically by browsers; serve a 1x1 transparent
-   GIF so the console isn't littered with 404 errors on every page load. */
 app.get("/favicon.ico", (req, res) => {
-  const ico = Buffer.from(
-    "AAABAAEAEBAQAAAAAAAoAQAAFgAAACgAAAAQAAAAIAAAAAEABAAAAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wBVS0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-    "base64",
-  );
-  res.set("Content-Type", "image/x-icon");
-  res.set("Cache-Control", "public, max-age=86400");
-  res.send(ico);
+  res.redirect(308, "/assets/favicon.svg");
 });
 app.use(
   express.static(frontendRoot, {

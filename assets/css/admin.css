@@ -1,13 +1,14 @@
 /* admin.css — dense operations console (13–14px type, tables first) */
 body.scope-admin { font-size: 14px; }
-body.scope-admin .app-shell { grid-template-columns: 232px minmax(0, 1fr); }
-body.scope-admin .app-side { background: var(--bg); padding: 14px 10px; gap: 14px; }
+body.scope-admin .app-shell { width: 100%; min-width: 0; grid-template-columns: clamp(200px, 18vw, 256px) minmax(0, 1fr); }
+body.scope-admin .app-side { min-width: 0; background: var(--bg); padding: 14px 10px; gap: 14px; }
 body.scope-admin .app-side nav { gap: 14px; } .side-group { display: grid; gap: 1px; } .side-group h4 { padding: 0 12px 6px; font: 500 .66rem var(--font-mono); letter-spacing: .14em; }
 body.scope-admin .app-side nav a { padding: 7px 12px; font-size: .86rem; gap: 10px; border-left-width: 2px; } body.scope-admin .app-side nav a[aria-current='page'] { background: var(--accent-soft); box-shadow: none; }
+body.scope-admin .app-main, body.scope-admin .app-main main { min-width: 0; width: 100%; }
 body.scope-admin .app-main main { max-width: none; padding-top: 24px; }
 .top-edition { font: 700 .9rem/1.1 var(--font-display); letter-spacing: -.02em; text-transform: none; color: var(--muted); } .top-edition i { font-style: normal; }
 .side-toggle { display: none; }
-@media (max-width: 960px) {
+@media (max-width: 1160px) {
   body.scope-admin .app-shell { grid-template-columns: 1fr; }
   body.scope-admin .app-side { position: fixed; z-index: 90; inset: 0 auto 0 0; width: min(260px, calc(100vw - 24px)); height: 100vh; height: 100dvh; transform: translateX(-100%); transition: transform .25s var(--ease); box-shadow: var(--shadow-2); }
   body.scope-admin .app-side nav a { font-size: .8rem; }
@@ -33,6 +34,23 @@ body.scope-admin .input { min-height: 40px; font-size: .9rem; }
 .editor-grid { display: grid; gap: 24px; } .editor-sec { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); } .editor-sec > header { padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--bg-2); border-radius: var(--r-lg) var(--r-lg) 0 0; } .editor-sec > header h3 { font: 700 .95rem var(--font-ui); } .editor-sec > header p { color: var(--muted); font-size: .82rem; } .editor-sec form, .editor-sec .body { padding: 20px; }
 .save-bar { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border: 1px solid var(--line-2); border-radius: var(--r-lg); box-shadow: var(--shadow-2); margin-top: 24px; z-index: 5; }
 .auth-admin .auth-card { margin-top: clamp(32px, 10vw, 120px); } .auth-admin .lockup { display: inline-flex; gap: 8px; align-items: center; font: 500 .72rem var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+
+body.scope-admin .app-main main > *,
+body.scope-admin .panel,
+body.scope-admin .editor-sec,
+body.scope-admin .diff > * { min-width: 0; max-width: 100%; }
+body.scope-admin .table-wrap { min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+body.scope-admin .table { min-width: max-content; }
+body.scope-admin .table td,
+body.scope-admin .table .cell-main,
+body.scope-admin .table .cell-sub { overflow-wrap: anywhere; }
+body.scope-admin .a-head > div { min-width: 0; }
+body.scope-admin .a-head .row,
+body.scope-admin .panel-h { flex-wrap: wrap; }
+body.scope-admin .toolbar > * { min-width: 0; max-width: 100%; }
+body.scope-admin .app-top-in,
+body.scope-admin .top-edition { min-width: 0; }
+body.scope-admin .top-edition { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 640px) {
   body.scope-admin .app-top-in { gap: 8px; padding-inline: 12px; }

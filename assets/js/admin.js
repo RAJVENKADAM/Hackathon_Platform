@@ -89,6 +89,7 @@
     HX.setTitle('Admin sign in'); document.body.classList.add('auth-admin'); if (HX.session.get('admin')) { location.replace('dashboard.html'); return; }
     HX.mount(el, html`<div class="auth-card"><div><span class="lockup">${icon('lock', { size: 14 })} Restricted</span><h1 style="margin-top:14px">Admin sign in</h1><p class="muted" style="margin-top:8px">Sign in with the administrator credentials configured on the server.</p></div><form novalidate>${HX.fields.render([{ name: 'username', label: 'Administrator email', type: 'email', required: true, autocomplete: 'username' }, { name: 'password', label: 'Password', type: 'password', required: true, autocomplete: 'current-password' }], {})}<p class="form-err" role="alert" hidden></p><button class="btn btn-primary btn-lg">Sign in</button></form></div>`);
     const f = $('form', el); HX.fields.bind(f);
+    HX.passwordToggle(f);
     f.addEventListener('submit', async (e) => { e.preventDefault(); const v = HX.fields.read(f, [{ name: 'username' }, { name: 'password' }]); const b = $('button', f); b.classList.add('is-loading'); try { const r = await api.post('/auth/admin/login', v); HX.session.set('admin', r.token); location.href = 'dashboard.html'; } catch (x) { b.classList.remove('is-loading'); const fe = $('.form-err', f); fe.textContent = x.message; fe.hidden = false; } });
   };
 

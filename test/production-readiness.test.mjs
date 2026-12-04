@@ -129,6 +129,14 @@ describe("production static frontend package", () => {
       expect(sharedAdminLogin).toContain('data-page="p-login"');
       expect(sharedAdminLogin).toContain("assets/js/participant.js");
       expect(sharedAdminLogin).not.toContain("assets/js/admin.js");
+      expect(sharedAdminLogin).toContain(
+        'href="../assets/favicon.svg"',
+      );
+      const favicon = fs.readFileSync(
+        path.join(output, "assets", "favicon.svg"),
+        "utf8",
+      );
+      expect(favicon).toContain('fill="#fa1528"');
       const homePage = fs.readFileSync(path.join(output, "index.html"), "utf8");
       expect(homePage).toContain(
         "<title>KQuest KIOT Hackathon | 24-Hour Student Innovation Challenge</title>",
@@ -477,6 +485,27 @@ describe("HTTP readiness and CORS runtime", () => {
     } finally {
       if (oldPublicSiteUrl === undefined) delete process.env.PUBLIC_SITE_URL;
       else process.env.PUBLIC_SITE_URL = oldPublicSiteUrl;
+    }
+  });
+
+  it("serves the red SVG site icon from the favicon fallback route", async () => {
+    httpServer = server.app.listen(0);
+    await new Promise((resolve) => httpServer.once("listening", resolve));
+    const address = httpServer.address();
+    const base = `http://127.0.0.1:${address.port}`;
+    try {
+      const redirect = await fetch(`${base}/favicon.ico`, {
+        redirect: "manual",
+      });
+      expect(redirect.status).toBe(308);
+      expect(redirect.headers.get("location")).toBe("/assets/favicon.svg");
+      const icon = await fetch(`${base}/assets/favicon.svg`);
+      expect(icon.status).toBe(200);
+      expect(icon.headers.get("content-type")).toContain("image/svg+xml");
+      expect(await icon.text()).toContain('fill="#fa1528"');
+    } finally {
+      await new Promise((resolve) => httpServer.close(resolve));
+      httpServer = null;
     }
   });
 });

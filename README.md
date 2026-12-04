@@ -34,7 +34,7 @@ Admins can request a qualitative Groq summary from the GitHub Activity page. The
 ## Project layout
 
 - Root HTML pages are public; `register/` contains registration flows, `participant/` contains participant and executive workspaces, and `admin/` contains the admin console.
-- `assets/css/` contains shared tokens, components, and page-specific styles.
+- `assets/css/` contains shared tokens, components, and page-specific styles; `assets/favicon.svg` is the red globe site icon.
 - `assets/js/` contains the browser app, API client, navigation, themes, and page controllers. `mock-backend.js` is the development-only mock adapter; production fails closed rather than using mock data.
 - `server.js` and `production-config.js` implement the API and runtime boundaries. `tools/build-pages.js` generates the committed HTML shells; it should be run when adding or changing pages.
 - `tools/build-frontend.js` packages the allowlisted frontend into `dist/`. The server serves `dist/` in production and does not expose the repository root.

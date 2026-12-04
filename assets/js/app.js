@@ -51,6 +51,35 @@
     raw = HX.raw,
     icon = (n, o) => HX.icon(n, o);
 
+  HX.passwordToggle = (root) => {
+    root.querySelectorAll('input[type="password"]').forEach((input) => {
+      if (input.closest(".password-input")) return;
+      const wrapper = document.createElement("span");
+      wrapper.className = "password-input";
+      const toggle = document.createElement("button");
+      toggle.className = "password-toggle";
+      toggle.type = "button";
+      const label =
+        input.labels[0]?.childNodes[0]?.textContent.trim() ||
+        input.name ||
+        "password";
+      toggle.setAttribute("aria-label", "Show " + label);
+      toggle.setAttribute("aria-pressed", "false");
+      toggle.innerHTML = icon("eye", { size: 16 }).s;
+      input.parentNode.insertBefore(wrapper, input);
+      wrapper.append(input, toggle);
+      toggle.addEventListener("click", () => {
+        const visible = input.type === "password";
+        input.type = visible ? "text" : "password";
+        toggle.setAttribute("aria-pressed", String(visible));
+        toggle.setAttribute(
+          "aria-label",
+          (visible ? "Hide " : "Show ") + label,
+        );
+      });
+    });
+  };
+
   HX.on = (root, evt, sel, fn) =>
     root.addEventListener(evt, (e) => {
       const t = e.target.closest(sel);
