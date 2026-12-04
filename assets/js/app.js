@@ -622,29 +622,105 @@ ${v}</textarea
 ${Array.isArray(v) ? v.join("\n") : v}</textarea
           >`;
         else if (t === "multiselect")
-          c = html`<select
-            class="input"
+          c = html`<div
+            class="multi-options"
             id="${id}"
-            name="${d.name}"
-            multiple
-            size="${d.size || 4}"
-            ${raw(req + ar)}
+            role="group"
+            aria-labelledby="${id}-label"
+            aria-describedby="${id}-err${d.hint ? " " + id + "-h" : ""}"
+            aria-required="${d.required ? "true" : "false"}"
+            tabindex="-1"
           >
             ${(d.options || []).map((o) => {
               const ov = typeof o === "object" ? o.value : o,
                 ol = typeof o === "object" ? o.label : o,
-                selectedValues = Array.isArray(v) ? v.map(String) : [String(v)];
-              return html`<option
-                value="${ov}"
-                ${selectedValues.includes(String(ov))
-                  ? raw("selected")
-                  : ""}
-              >
-                ${ol}
-              </option>`;
+                selectedValues = Array.isArray(v) ? v.map(String) : [];
+              return html`<label class="multi-option">
+                <input
+                  type="checkbox"
+                  name="${d.name}"
+                  value="${ov}"
+                  ${selectedValues.includes(String(ov))
+                    ? raw("checked")
+                    : ""}
+                />
+                <span class="multi-option-check" aria-hidden="true"
+                  >${icon("check", { size: 12, stroke: 3 })}</span
+                ><span class="multi-option-label">${ol}</span>
+              </label>`;
             })}
-          </select>`;
-        else if (t === "select")
+          </div>`;
+        else if (t === "clubassignments") {
+          const assignments = Array.isArray(v) ? v : [];
+          c = html`<div
+            class="club-assignment-list multi-options"
+            id="${id}"
+            role="group"
+            aria-labelledby="${id}-label"
+            aria-describedby="${id}-err${d.hint ? " " + id + "-h" : ""}"
+            aria-required="${d.required ? "true" : "false"}"
+            tabindex="-1"
+          >
+            ${(d.options || []).map((option) => {
+              const clubId =
+                  typeof option === "object" ? option.value : option,
+                clubName =
+                  typeof option === "object" ? option.label : option,
+                assignment = assignments.find(
+                  (item) => String(item.clubId) === String(clubId),
+                ),
+                designationId = assignment
+                  ? String(assignment.designationId || "")
+                  : "";
+              return html`<div class="club-assignment">
+                <label class="multi-option">
+                  <input
+                    type="checkbox"
+                    value="${clubId}"
+                    data-club-assignment-toggle
+                    ${assignment ? raw("checked") : ""}
+                  />
+                  <span class="multi-option-check" aria-hidden="true"
+                    >${icon("check", { size: 12, stroke: 3 })}</span
+                  ><span class="multi-option-label">${clubName}</span>
+                </label>
+                <div
+                  class="club-assignment-designation"
+                  data-club-assignment-designation="${clubId}"
+                  ${assignment ? "" : raw("hidden")}
+                >
+                  <label for="${id}-designation-${clubId}"
+                    >Designation for ${clubName}</label
+                  >
+                  <select
+                    class="input"
+                    id="${id}-designation-${clubId}"
+                    data-club-designation="${clubId}"
+                  >
+                    <option value="">Select designation…</option>
+                    ${(d.designationOptions || []).map((designation) => {
+                      const value =
+                          typeof designation === "object"
+                            ? designation.value
+                            : designation,
+                        label =
+                          typeof designation === "object"
+                            ? designation.label
+                            : designation;
+                      return html`<option
+                        value="${value}"
+                        ${String(value) === designationId
+                          ? raw("selected")
+                          : ""}
+                        >${label}</option
+                      >`;
+                    })}
+                  </select>
+                </div>
+              </div>`;
+            })}
+          </div>`;
+        } else if (t === "select")
           c = html`<select
             class="input"
             id="${id}"
@@ -728,17 +804,20 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
                   : ""),
             )}
           />`;
+        const fieldLabel = html`${d.label}${d.required
+          ? html`<i class="req" aria-hidden="true">*</i>`
+          : ""}${d.optional
+          ? html`<small class="opt">Optional</small>`
+          : ""}`;
         return html`<div
           class="field ${d.full ? "field-full" : ""}"
           data-field="${d.name}"
         >
-          <label for="${id}"
-            >${d.label}${d.required
-              ? html`<i class="req" aria-hidden="true">*</i>`
-              : ""}${d.optional
-              ? html`<small class="opt">Optional</small>`
-              : ""}</label
-          >${c}${d.hint
+          ${t === "multiselect" || t === "clubassignments"
+            ? html`<span class="field-label" id="${id}-label"
+                >${fieldLabel}</span
+              >`
+            : html`<label for="${id}">${fieldLabel}</label>`}${c}${d.hint
             ? html`<p class="field-hint" id="${id}-h">${d.hint}</p>`
             : ""}
           <p class="field-err" id="${id}-err" role="alert"></p>
@@ -748,6 +827,16 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
     bind(form) {
       form.addEventListener("change", (e) => {
         const i = e.target;
+        if (i.matches("[data-club-assignment-toggle]")) {
+          const assignment = Array.from(
+            form.querySelectorAll("[data-club-assignment-designation]"),
+          ).find(
+            (row) =>
+              row.dataset.clubAssignmentDesignation === i.value,
+          );
+          if (assignment) assignment.hidden = !i.checked;
+          return;
+        }
         if (i.type !== "file") return;
         const f = i.files[0],
           lab = form.querySelector('label.file-drop[for="' + i.id + '"]');
@@ -797,15 +886,40 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
       const v = {};
       defs.forEach((d) => {
         if (d.type === "heading") return;
+        if (d.type === "multiselect") {
+          v[d.name] = Array.from(form.elements)
+            .filter(
+              (control) =>
+                control.name === d.name &&
+                control.type === "checkbox" &&
+                control.checked,
+            )
+            .map((control) => control.value.trim());
+          return;
+        }
+        if (d.type === "clubassignments") {
+          const designations = Array.from(
+            form.querySelectorAll("[data-club-designation]"),
+          );
+          v[d.name] = Array.from(
+            form.querySelectorAll("[data-club-assignment-toggle]:checked"),
+          ).map((toggle) => {
+            const designation = designations.find(
+              (control) =>
+                control.dataset.clubDesignation === toggle.value,
+            );
+            return {
+              clubId: toggle.value,
+              designationId: designation ? designation.value.trim() : "",
+            };
+          });
+          return;
+        }
         const el = form.elements[d.name];
         if (!el) return;
         const t = d.type || "text";
         if (t === "checkbox") v[d.name] = el.checked;
         else if (t === "file") v[d.name] = el.files[0] || null;
-        else if (t === "multiselect")
-          v[d.name] = Array.from(el.selectedOptions, (option) =>
-            option.value.trim(),
-          );
         else if (t === "list")
           v[d.name] = el.value
             .split("\n")
@@ -844,6 +958,13 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
           return;
         }
         if (empty) return;
+        if (
+          t === "clubassignments" &&
+          val.some((assignment) => !assignment.designationId)
+        ) {
+          e[d.name] = "Choose a designation for each selected club.";
+          return;
+        }
         if (t === "email" && !em.test(val))
           e[d.name] = "Enter a valid email address";
         else if (
@@ -877,7 +998,7 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
         const w = form.querySelector('[data-field="' + k + '"]');
         if (!w) return;
         const p = w.querySelector(".field-err"),
-          i = w.querySelector("input,select,textarea");
+          i = w.querySelector(".multi-options, input, select, textarea");
         p.textContent = errs[k] || "";
         w.classList.toggle("has-err", !!errs[k]);
         if (i) i.setAttribute("aria-invalid", errs[k] ? "true" : "false");

@@ -248,8 +248,15 @@
     HX.setTitle('Executives'); let rows = [], opts = {}, f = { q: '', status: HX.params().get('status') || '', club: '', des: '', year: '', section: '' };
     const load = async () => { const [r, c, d, p] = await Promise.all([api.get('/admin/executives', { query: { limit: 200 } }), api.get('/admin/clubs'), api.get('/admin/designations'), api.get('/admin/executive-rows')]); rows = r; opts = { clubs: c, des: d, rows: p }; draw(); };
     const nm = (list, id) => (list.find((x) => x.id === id) || {}).name || '—';
-    const clubNames = (x) => (Array.isArray(x.clubIds) && x.clubIds.length ? x.clubIds : [x.clubId]).map((id) => nm(opts.clubs, id)).filter((name) => name !== '—').join(', ') || '—';
-    const view = () => rows.filter((x) => (!f.q || x.name.toLowerCase().includes(f.q.toLowerCase())) && (!f.status || x.status === f.status) && (!f.club || (Array.isArray(x.clubIds) && x.clubIds.length ? x.clubIds : [x.clubId]).includes(f.club)) && (!f.des || x.designationId === f.des) && (!f.year || x.year === f.year) && (!f.section || x.section.toLowerCase() === f.section.toLowerCase()));
+    const assignments = (x) => Array.isArray(x.clubAssignments) && x.clubAssignments.length
+      ? x.clubAssignments
+      : (Array.isArray(x.clubIds) && x.clubIds.length ? x.clubIds : [x.clubId]).map((clubId) => ({ clubId, designationId: x.designationId }));
+    const clubNames = (x) => assignments(x).map((assignment) => {
+      const club = nm(opts.clubs, assignment.clubId);
+      const designation = nm(opts.des, assignment.designationId);
+      return club === '—' ? club : club + (designation === '—' ? '' : ' · ' + designation);
+    }).filter((name) => name !== '—').join(', ') || '—';
+    const view = () => rows.filter((x) => (!f.q || x.name.toLowerCase().includes(f.q.toLowerCase())) && (!f.status || x.status === f.status) && (!f.club || assignments(x).some((assignment) => assignment.clubId === f.club)) && (!f.des || assignments(x).some((assignment) => assignment.designationId === f.des)) && (!f.year || x.year === f.year) && (!f.section || x.section.toLowerCase() === f.section.toLowerCase()));
     function draw() {
       const v = view();
       HX.mount(el, html`${head('Executives', 'Assign each person a public row and place. Approved executives without a placement cannot be published.', html`<button class="btn btn-ghost" data-man="executive-rows">Display rows</button><button class="btn btn-ghost" data-man="clubs">Clubs</button><button class="btn btn-ghost" data-man="designations">Designations</button>`)}
@@ -259,7 +266,7 @@
           <select class="input" data-f="des" aria-label="Designation"><option value="">Designation: all</option>${opts.des.map((c) => html`<option value="${c.id}" ${f.des === c.id ? raw('selected') : ''}>${c.name}</option>`)}</select>
           <select class="input" data-f="year" aria-label="Year"><option value="">Year: all</option>${HX.cfg.yearOptions.map((y) => html`<option ${f.year === y ? raw('selected') : ''}>${y}</option>`)}</select>
           <input class="input" data-f="section" placeholder="Section" value="${f.section}" style="width:90px" aria-label="Section"><span class="count">${v.length} of ${rows.length}</span></div>
-        ${table([{ label: 'Name', render: (x) => html`${avatar(x.photo, x.name)}<span class="cell-main">${x.name}</span><br><span class="cell-sub" style="margin-left:46px">${x.email}</span>` }, { label: 'Club(s)', render: (x) => clubNames(x) }, { label: 'Designation', render: (x) => nm(opts.des, x.designationId) }, { label: 'Year / Sec', render: (x) => x.year + ' · ' + x.section },
+        ${table([{ label: 'Club · designation', render: (x) => clubNames(x) }, { label: 'Name', render: (x) => html`${avatar(x.photo, x.name)}<span class="cell-main">${x.name}</span><br><span class="cell-sub" style="margin-left:46px">${x.email}</span>` }, { label: 'Year / Sec', render: (x) => x.year + ' · ' + x.section },
           { label: '', cls: 'actions', render: (x) => html`${x.status === 'pending' ? html`<button class="btn btn-primary btn-sm" data-st="approved" data-id="${x.id}">Approve</button> <button class="btn btn-danger-ghost btn-sm" data-st="rejected" data-id="${x.id}">Reject</button>` : html`<button class="btn btn-ghost btn-sm" data-vis="${x.id}">${x.visible === false ? 'Show' : 'Hide'}</button>`} <button class="btn btn-ghost btn-sm" data-place="${x.id}">Set row / place</button><button class="btn btn-ghost btn-sm btn-icon" data-edit="${x.id}" aria-label="Edit">${icon('pencil', { size: 14 })}</button> <button class="btn btn-danger-ghost btn-sm btn-icon" data-del="${x.id}" aria-label="Delete">${icon('trash', { size: 14 })}</button>` }], v, { icon: 'user', emptyTitle: rows.length ? 'No matches' : 'No executive applications yet', emptyText: rows.length ? 'Adjust the filters.' : 'Applications arrive through the public executive registration form.' })}`);
     }
     el.addEventListener('input', HX.debounce((e) => { if (e.target.dataset.f && e.target.tagName === 'INPUT') { f[e.target.dataset.f] = e.target.value; const p = e.target.selectionStart, k = e.target.dataset.f; draw(); const n = $('[data-f=' + k + ']', el); n.focus(); n.setSelectionRange(p, p); } }, 200));

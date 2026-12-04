@@ -1033,7 +1033,16 @@
           : portrait(p)}
         <div class="person-info">
           <h3>${p.name}</h3>
-          <span class="role">${p.designation || "Executive"}</span>
+          <span class="role"
+            >${p.clubAssignments && p.clubAssignments.length
+              ? p.clubAssignments
+                  .map(
+                    (assignment) =>
+                      `${assignment.club} — ${assignment.designation}`,
+                  )
+                  .join(", ")
+              : p.designation || "Executive"}</span
+          >
         </div>
       </article>`;
     const draw = () => {

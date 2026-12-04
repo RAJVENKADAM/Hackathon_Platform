@@ -306,6 +306,16 @@
         : executive.club
           ? [executive.club]
           : [];
+    const executiveClubAssignments =
+      Array.isArray(executive.clubAssignments) &&
+      executive.clubAssignments.length
+        ? executive.clubAssignments
+        : executiveClubIds.map((clubId, index) => ({
+            clubId,
+            club: executiveClubs[index] || "",
+            designationId: executive.designationId || "",
+            designation: executive.designation || "",
+          }));
     const yearOptions = HX.cfg.yearOptions || [];
     const legacyYear = executive.year && !yearOptions.includes(executive.year);
     const photoMarkup = () =>
@@ -392,13 +402,13 @@
             <div class="exec-profile-affiliations">
               <span class="exec-profile-label">Club and designation</span>
               <div class="exec-profile-club-list">
-                ${executiveClubs.length
-                  ? executiveClubs.map(
-                      (club) =>
+                ${executiveClubAssignments.length
+                  ? executiveClubAssignments.map(
+                      (assignment) =>
                         html`<span class="exec-profile-club"
-                          ><strong>${club}</strong
+                          ><strong>${assignment.club}</strong
                           ><span
-                            >${executive.designation ||
+                            >${assignment.designation ||
                             "Executive Member"}</span
                           ></span
                         >`,
@@ -603,11 +613,10 @@
         title: "Edit profile details",
         drawer: true,
         intro:
-          "Choose your academic year and club memberships. The selected designation applies to each club.",
+          "Choose each club and its designation. You can assign different designations for each club.",
         values: {
           year: executive.year,
-          clubIds: executiveClubIds,
-          designationId: executive.designationId,
+          clubAssignments: executiveClubAssignments,
         },
         fields: [
           {
@@ -618,26 +627,19 @@
             options: profileYearOptions,
           },
           {
-            name: "clubIds",
-            label: "Clubs",
-            type: "multiselect",
+            name: "clubAssignments",
+            label: "Clubs and designations",
+            type: "clubassignments",
             required: true,
-            size: Math.min(6, options.clubs.length),
             options: options.clubs.map((club) => ({
               value: club.id,
               label: club.name,
             })),
-            hint: "Choose one or more clubs. On desktop, hold Ctrl (or Command on Mac) for multiple selections; on touch screens, tap each club.",
-          },
-          {
-            name: "designationId",
-            label: "Designation",
-            type: "select",
-            required: true,
-            options: options.designations.map((designation) => ({
+            designationOptions: options.designations.map((designation) => ({
               value: designation.id,
               label: designation.name,
             })),
+            hint: "Select each club, then choose its designation.",
           },
         ],
         submitLabel: "Save profile",
@@ -702,8 +704,15 @@
                 <dd>
                   ${ME.mentor
                     ? html`${ME.mentor.name}<br /><span class="muted"
-                          >${ME.mentor.designation || ""} ·
-                          ${ME.mentor.club || ""}</span
+                          >${ME.mentor.clubAssignments &&
+                          ME.mentor.clubAssignments.length
+                            ? ME.mentor.clubAssignments
+                                .map(
+                                  (assignment) =>
+                                    `${assignment.club} — ${assignment.designation}`,
+                                )
+                                .join(", ")
+                            : `${ME.mentor.designation || ""} · ${ME.mentor.club || ""}`}</span
                         ><br /><a class="link" href="mailto:${ME.mentor.email}"
                           >${ME.mentor.email}</a
                         >`

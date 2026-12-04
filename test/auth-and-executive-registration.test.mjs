@@ -202,6 +202,69 @@ describe("session and executive registration", () => {
           clubIds,
           clubId: clubIds[0],
           designationId,
+          clubAssignments: clubIds.map((clubId) => ({
+            clubId,
+            designationId,
+          })),
+        },
+      },
+      { new: true },
+    );
+  });
+
+  it("allows an executive to update a different designation for each club", async () => {
+    stubApprovedExecutive();
+    const clubIds = [
+      new mongoose.Types.ObjectId().toString(),
+      new mongoose.Types.ObjectId().toString(),
+    ];
+    const designationIds = [
+      new mongoose.Types.ObjectId().toString(),
+      new mongoose.Types.ObjectId().toString(),
+    ];
+    const clubAssignments = clubIds.map((clubId, index) => ({
+      clubId,
+      designationId: designationIds[index],
+    }));
+    vi.spyOn(models.Club, "find").mockReturnValue(
+      query(clubIds.map((_id) => ({ _id }))),
+    );
+    vi.spyOn(models.Designation, "findById").mockImplementation((id) =>
+      query({ _id: id }),
+    );
+    const updateExecutive = vi
+      .spyOn(models.Executive, "findOneAndUpdate")
+      .mockReturnValue(
+        query({
+          id: "exec-1",
+          clubId: clubIds[0],
+          clubIds,
+          designationId: designationIds[0],
+          clubAssignments,
+        }),
+      );
+
+    const response = await request(
+      "PUT",
+      "/executive/profile",
+      { clubAssignments },
+      "kquest_participant=valid-executive-session",
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      clubIds,
+      designationId: designationIds[0],
+      clubAssignments,
+    });
+    expect(updateExecutive).toHaveBeenCalledWith(
+      { id: "exec-1", status: "approved" },
+      {
+        $set: {
+          clubAssignments,
+          clubIds,
+          clubId: clubIds[0],
+          designationId: designationIds[0],
         },
       },
       { new: true },
@@ -271,7 +334,10 @@ describe("session and executive registration", () => {
         year: "1st year",
         clubId: "club-1",
         clubIds: ["club-1", "club-2"],
-        designationId: "designation-1",
+        clubAssignments: [
+          { clubId: "club-1", designationId: "designation-1" },
+          { clubId: "club-2", designationId: "designation-2" },
+        ],
         isMentor: false,
       }),
     );
@@ -281,8 +347,11 @@ describe("session and executive registration", () => {
         { _id: "club-2", name: "IEEE" },
       ]),
     );
-    vi.spyOn(models.Designation, "findById").mockReturnValue(
-      query({ _id: "designation-1", name: "Treasurer" }),
+    vi.spyOn(models.Designation, "findById").mockImplementation((id) =>
+      query({
+        _id: id,
+        name: id === "designation-1" ? "Treasurer" : "President",
+      }),
     );
     vi.spyOn(models.Resource, "find").mockReturnValue(query([]));
     vi.spyOn(models.Domain, "find").mockReturnValue(query([]));
@@ -301,6 +370,20 @@ describe("session and executive registration", () => {
       clubs: ["Robotics", "IEEE"],
       club: "Robotics, IEEE",
       designation: "Treasurer",
+      clubAssignments: [
+        {
+          clubId: "club-1",
+          club: "Robotics",
+          designationId: "designation-1",
+          designation: "Treasurer",
+        },
+        {
+          clubId: "club-2",
+          club: "IEEE",
+          designationId: "designation-2",
+          designation: "President",
+        },
+      ],
     });
   });
 
@@ -655,6 +738,65 @@ describe("session and executive registration", () => {
         clubIds: ["club-1", "club-2"],
       }),
     );
+  });
+
+  it("stores the selected designation separately for each club", async () => {
+    vi.spyOn(models.Club, "findById").mockImplementation((id) =>
+      query({ _id: id }),
+    );
+    vi.spyOn(models.Designation, "findById").mockImplementation((id) =>
+      query({ _id: id }),
+    );
+    const createExecutive = vi
+      .spyOn(models.Executive, "create")
+      .mockImplementation(async (data) => data);
+    vi.spyOn(models.Account, "create").mockResolvedValue({});
+    const clubAssignments = [
+      { clubId: "club-1", designationId: "designation-1" },
+      { clubId: "club-2", designationId: "designation-2" },
+    ];
+
+    const response = await request("POST", "/register/executive", {
+      name: "Alex Example",
+      email: "alex@example.com",
+      clubAssignments,
+      year: "III",
+      section: "A",
+      password: "executive-password-123",
+      photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
+    });
+
+    expect(response.status).toBe(201);
+    expect(createExecutive).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clubId: "club-1",
+        clubIds: ["club-1", "club-2"],
+        designationId: "designation-1",
+        clubAssignments,
+      }),
+    );
+  });
+
+  it("rejects a selected club without its own designation", async () => {
+    const createExecutive = vi.spyOn(models.Executive, "create");
+
+    const response = await request("POST", "/register/executive", {
+      name: "Alex Example",
+      email: "alex@example.com",
+      clubAssignments: [
+        { clubId: "club-1", designationId: "designation-1" },
+        { clubId: "club-2", designationId: "" },
+      ],
+      year: "III",
+      section: "A",
+      password: "executive-password-123",
+      photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
+    });
+    const body = await response.json();
+
+    expect(response.status).toBe(422);
+    expect(body.fields.clubAssignments).toContain("designation");
+    expect(createExecutive).not.toHaveBeenCalled();
   });
 
   it("rejects an executive application containing an unknown club", async () => {

@@ -68,6 +68,10 @@ describe("public executive rows", () => {
           clubId: "club-tt",
           clubIds: ["club-tt", "club-ieee"],
           designationId: "designation-1",
+          clubAssignments: [
+            { clubId: "club-tt", designationId: "designation-1" },
+            { clubId: "club-ieee", designationId: "designation-2" },
+          ],
           linkedinUrl: "https://www.linkedin.com/in/tech-member",
         },
         {
@@ -81,7 +85,10 @@ describe("public executive rows", () => {
       ]),
     );
     vi.spyOn(models.Designation, "find").mockReturnValue(
-      query([{ _id: "designation-1", name: "Member", priority: 1 }]),
+      query([
+        { _id: "designation-1", name: "Member", priority: 1 },
+        { _id: "designation-2", name: "Treasurer", priority: 2 },
+      ]),
     );
     vi.spyOn(models.Club, "find").mockReturnValue(
       query([
@@ -134,6 +141,20 @@ describe("public executive rows", () => {
       name: "Tech member",
       club: "TechTastic Club, IEEE CIS Student Chapter",
       clubs: ["TechTastic Club", "IEEE CIS Student Chapter"],
+      clubAssignments: [
+        {
+          clubId: "club-tt",
+          club: "TechTastic Club",
+          designationId: "designation-1",
+          designation: "Member",
+        },
+        {
+          clubId: "club-ieee",
+          club: "IEEE CIS Student Chapter",
+          designationId: "designation-2",
+          designation: "Treasurer",
+        },
+      ],
       linkedinUrl: "https://www.linkedin.com/in/tech-member",
     });
     expect(data.rows[2].members[0]).toMatchObject({

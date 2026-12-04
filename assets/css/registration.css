@@ -21,7 +21,6 @@
 .wiz-need { padding: 16px; border: 1px dashed var(--line-2); border-radius: var(--r); font-size: .85rem; color: var(--ink-2); } .wiz-need h4 { margin-bottom: 8px; } .wiz-need li { display: flex; gap: 8px; padding: 3px 0; } .wiz-need li::before { content: '→'; color: var(--accent); }
 .wiz-main { overflow: hidden; } .wiz-head { padding: 28px clamp(20px, 4vw, 36px) 0; display: grid; gap: 10px; } .wiz-head h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); } .wiz-head p { color: var(--ink-2); max-width: 60ch; }
 .wiz-body { padding: 26px clamp(20px, 4vw, 36px) 32px; animation: stepIn .35s var(--ease); } @keyframes stepIn { from { opacity: 0; transform: translateX(18px); } }
-.wiz-body select[multiple] { min-height: 7rem; padding-block: 8px; }
 .wiz-body.back { animation-name: stepBack; } @keyframes stepBack { from { opacity: 0; transform: translateX(-18px); } }
 .wiz-foot { display: flex; justify-content: space-between; gap: 12px; padding: 16px clamp(20px, 4vw, 36px); border-top: 1px solid var(--line); background: var(--bg-2); position: sticky; bottom: 0; }
 @media (max-width: 900px) { .wiz { grid-template-columns: 1fr; } .wiz-rail { position: static; gap: 14px; } .wiz-steps, .wiz-need { display: none; } .wiz-rail h1 { font-size: 1.5rem; } .wiz-mob { display: flex !important; } }

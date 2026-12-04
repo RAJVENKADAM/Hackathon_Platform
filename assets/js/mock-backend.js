@@ -14,6 +14,9 @@
   const KEY = 'hx.mock.v1', DAY = 864e5, HOUR = 36e5, IST = 5.5 * HOUR;
   const uid = (p) => (p || 'id') + '_' + Math.random().toString(36).slice(2, 10);
   const LINKEDIN_PROFILE_RE = /^https:\/\/(?:www\.)?linkedin\.com\/in\/[A-Za-z0-9_%.-]+\/?$/i;
+  const executiveAssignments = (executive) => Array.isArray(executive.clubAssignments) && executive.clubAssignments.length
+    ? executive.clubAssignments
+    : (executive.clubIds || [executive.clubId]).filter(Boolean).map((clubId) => ({ clubId, designationId: executive.designationId }));
   const pad = (n) => String(n).padStart(2, '0');
   function istIso(offsetDays, hour) {
     const d = new Date(Date.now() + offsetDays * DAY + IST);
@@ -220,7 +223,22 @@
   R('GET', '/public/timeline', () => { const ed = publicEd(); if (!ed) return []; return scoped(db.timeline, ed).filter((e) => e.published).sort((a, b) => (a.date + (a.startTime || '')).localeCompare(b.date + (b.startTime || ''))); });
   R('GET', '/public/faqs', () => db.faqs.filter((q) => q.published !== false).sort((a, b) => (a.order || 0) - (b.order || 0)));
   R('GET', '/public/team', () => {
-    const executives = db.executives.filter((x) => x.status === 'approved' && x.visible !== false).map((x) => Object.assign({}, x, { email: undefined, club: (db.clubs.find((c) => c.id === x.clubId) || {}).name, designation: (db.designations.find((d) => d.id === x.designationId) || {}).name || 'Executive', priority: (db.designations.find((d) => d.id === x.designationId) || {}).priority || 99 }));
+    const executives = db.executives.filter((x) => x.status === 'approved' && x.visible !== false).map((x) => {
+      const clubAssignments = executiveAssignments(x).map((assignment) => ({
+        clubId: assignment.clubId,
+        club: (db.clubs.find((club) => club.id === assignment.clubId) || {}).name || '',
+        designationId: assignment.designationId,
+        designation: (db.designations.find((designation) => designation.id === assignment.designationId) || {}).name || 'Executive'
+      }));
+      return Object.assign({}, x, {
+        email: undefined,
+        clubs: clubAssignments.map((assignment) => assignment.club).filter(Boolean),
+        club: clubAssignments.map((assignment) => assignment.club).filter(Boolean).join(', '),
+        clubAssignments,
+        designation: (clubAssignments[0] || {}).designation || 'Executive',
+        priority: (db.designations.find((d) => d.id === ((clubAssignments[0] || {}).designationId)) || {}).priority || 99
+      });
+    });
     const faculty = db.faculty.filter((x) => x.visible !== false).sort((a, b) => (a.order || 0) - (b.order || 0)).map((x) => Object.assign({}, x, { club: x.club || '', designation: x.designation || 'Faculty' }));
     const rows = db['executive-rows'].slice().sort((a, b) => a.order - b.order).map((row) => {
       const members = executives.filter((x) => x.rowId === row.id).sort((a, b) => a.order - b.order);
@@ -289,15 +307,25 @@
     db.teams.push(t); save(); return { ref: t.ref, teamName: t.name, fee: total, paymentStatus: t.paymentStatus, approvalStatus: t.approvalStatus };
   });
   R('POST', '/register/executive', (c) => {
-    const b = c.body; req(b, ['name', 'email', 'clubId', 'designationId', 'year', 'section']);
+    const b = c.body; req(b, ['name', 'email', 'year', 'section']);
     const fl = {}; chkEmail(b, fl); chkFile(b.photo, 'photo', fl, true);
     if (b.photo && b.photo.type && !/^image\//.test(b.photo.type)) fl.photo = 'Photograph must be an image';
-    if (!db.clubs.some((x) => x.id === b.clubId)) fl.clubId = 'Select a valid club';
-    if (!db.designations.some((x) => x.id === b.designationId)) fl.designationId = 'Select a valid designation';
+    const clubAssignments = Array.isArray(b.clubAssignments)
+      ? b.clubAssignments
+      : (b.clubIds || [b.clubId]).map((clubId) => ({ clubId, designationId: b.designationId }));
+    if (!clubAssignments.length) fl.clubAssignments = 'Choose one or more clubs.';
+    const clubIds = clubAssignments.map((assignment) => assignment.clubId);
+    if (new Set(clubIds).size !== clubIds.length) fl.clubAssignments = 'Assign each club only once.';
+    clubAssignments.forEach((assignment) => {
+      if (!db.clubs.some((club) => club.id === assignment.clubId))
+        fl.clubAssignments = 'Select a valid club.';
+      if (!db.designations.some((designation) => designation.id === assignment.designationId))
+        fl.clubAssignments = 'Choose a designation for each club.';
+    });
     if (b.linkedinUrl && !LINKEDIN_PROFILE_RE.test(String(b.linkedinUrl).trim())) fl.linkedinUrl = 'Enter a valid LinkedIn profile URL.';
     fail(fl); useToken(b.verificationToken, b.email, 'register');
     if (db.executives.some((x) => x.email === b.email.toLowerCase() && x.status !== 'rejected')) throw E(409, 'An application already exists for this email.');
-    const x = { id: uid('ex'), name: b.name.trim().toUpperCase(), email: b.email.toLowerCase(), photo: b.photo.thumb || null, linkedinUrl: String(b.linkedinUrl || '').trim().replace(/\/$/, ''), clubId: b.clubId, designationId: b.designationId, year: b.year, section: b.section, status: 'pending', visible: true, order: db.executives.length + 1, isMentor: false, createdAt: now() };
+    const x = { id: uid('ex'), name: b.name.trim().toUpperCase(), email: b.email.toLowerCase(), photo: b.photo.thumb || null, linkedinUrl: String(b.linkedinUrl || '').trim().replace(/\/$/, ''), clubId: clubAssignments[0].clubId, clubIds, clubAssignments, designationId: clubAssignments[0].designationId, year: b.year, section: b.section, status: 'pending', visible: true, order: db.executives.length + 1, isMentor: false, createdAt: now() };
     db.executives.push(x); save(); return { status: 'pending', name: x.name };
   });
 
@@ -333,7 +361,23 @@
   R('POST', '/auth/logout', (c) => { if (c.token) delete db.sessions[c.token]; save(); return {}; });
 
   /* ---- participant ---- */
-  const mentorOf = (t) => { const x = t.mentorExecId && db.executives.find((e) => e.id === t.mentorExecId); return x ? { name: x.name, email: x.email, photo: x.photo, club: (db.clubs.find((c) => c.id === x.clubId) || {}).name, designation: (db.designations.find((d) => d.id === x.designationId) || {}).name } : null; };
+  const mentorOf = (t) => {
+    const executive = t.mentorExecId && db.executives.find((item) => item.id === t.mentorExecId);
+    if (!executive) return null;
+    const clubAssignments = executiveAssignments(executive).map((assignment) => ({
+      ...assignment,
+      club: (db.clubs.find((club) => club.id === assignment.clubId) || {}).name || '',
+      designation: (db.designations.find((designation) => designation.id === assignment.designationId) || {}).name || ''
+    }));
+    return {
+      name: executive.name,
+      email: executive.email,
+      photo: executive.photo,
+      club: clubAssignments.map((assignment) => assignment.club).filter(Boolean).join(', '),
+      designation: (clubAssignments[0] || {}).designation || '',
+      clubAssignments
+    };
+  };
   R('GET', '/participant/me', (c) => {
     const m = needPart(c); const t = m.team; const ed = db.editions.find((e) => e.id === t.editionId);
     return { serverTime: now(), participant: { id: m.id, name: m.name, email: m.email, role: m.role }, team: publicTeam(t, ed), mentor: mentorOf(t), domain: db.domains.find((d) => d.id === t.domainId) || null,
@@ -533,7 +577,7 @@
   R('DELETE', '/admin/:res/:id', (c) => {
     needAdmin(c); const r = c.params.res; if (!(r in GEN)) throw E(404, 'Unknown resource');
     if (r === 'domains' && db.teams.some((t) => t.domainId === c.params.id)) throw E(409, 'Teams are registered in this domain; it cannot be deleted.');
-    if ((r === 'clubs' && db.executives.some((x) => x.clubId === c.params.id)) || (r === 'designations' && db.executives.some((x) => x.designationId === c.params.id))) throw E(409, 'In use by executive records; it cannot be deleted.');
+    if ((r === 'clubs' && db.executives.some((x) => executiveAssignments(x).some((assignment) => assignment.clubId === c.params.id))) || (r === 'designations' && db.executives.some((x) => executiveAssignments(x).some((assignment) => assignment.designationId === c.params.id)))) throw E(409, 'In use by executive records; it cannot be deleted.');
     if (r === 'executive-rows' && c.params.id === 'row_hod_faculty') throw E(409, 'The HOD & Faculty row is required.');
     if (r === 'executive-rows' && db.executives.some((x) => x.rowId === c.params.id)) throw E(409, 'Move all executives to another row before deleting this row.');
     db[r] = db[r].filter((x) => x.id !== c.params.id); audit(c, r + '.delete', c.params.id, ''); save(); return {};

@@ -266,6 +266,12 @@ const executiveSchema = new mongoose.Schema(
     },
     clubId: String,
     clubIds: { type: [String], default: undefined },
+    clubAssignments: [
+      {
+        clubId: { type: String, required: true },
+        designationId: { type: String, required: true },
+      },
+    ],
     designationId: String,
     year: String,
     section: String,
@@ -291,6 +297,22 @@ const executiveClubIds = (executive) => {
       ? executive.clubIds
       : [executive.clubId];
   return [...new Set(ids.filter(Boolean).map(String))];
+};
+const executiveClubAssignments = (executive) => {
+  const assignments = Array.isArray(executive.clubAssignments)
+    ? executive.clubAssignments
+    : [];
+  if (assignments.length)
+    return assignments.map((assignment) => ({
+      clubId: String(assignment.clubId),
+      designationId: String(
+        assignment.designationId || executive.designationId || "",
+      ),
+    }));
+  return executiveClubIds(executive).map((clubId) => ({
+    clubId,
+    designationId: String(executive.designationId || ""),
+  }));
 };
 const executiveYearOptions = new Set([
   "1st year",
@@ -1254,9 +1276,16 @@ api.get(
     const roles = new Map(designations.map((item) => [item._id, item]));
     const clubNames = new Map(clubs.map((item) => [item._id, item.name]));
     const executives = applications.map((item) => {
-      const designation = roles.get(item.designationId) || {};
-      const executiveClubs = executiveClubIds(item)
-        .map((id) => clubNames.get(id))
+      const clubAssignments = executiveClubAssignments(item).map(
+        ({ clubId, designationId }) => ({
+          clubId,
+          club: clubNames.get(clubId) || "",
+          designationId,
+          designation: (roles.get(designationId) || {}).name || "Executive",
+        }),
+      );
+      const executiveClubs = clubAssignments
+        .map((assignment) => assignment.club)
         .filter(Boolean);
       return {
         id: item.id,
@@ -1265,7 +1294,10 @@ api.get(
         linkedinUrl: item.linkedinUrl || "",
         clubs: executiveClubs,
         club: executiveClubs.join(", "),
-        designation: designation.name || "Executive",
+        clubAssignments,
+        designation:
+          (clubAssignments[0] && clubAssignments[0].designation) ||
+          "Executive",
         rowId: item.rowId,
         order: item.order,
       };
@@ -1692,39 +1724,85 @@ api.post(
     required(body, [
       "name",
       "email",
-      "designationId",
       "year",
       "section",
       "password",
     ]);
-    const submittedClubIds =
-      body.clubIds === undefined ? [body.clubId] : body.clubIds;
-    if (
-      !Array.isArray(submittedClubIds) ||
-      !submittedClubIds.length ||
-      submittedClubIds.some(
-        (id) => typeof id !== "string" || !id.trim(),
+    const usesAssignments = body.clubAssignments !== undefined;
+    let clubAssignments;
+    if (usesAssignments) {
+      if (
+        !Array.isArray(body.clubAssignments) ||
+        !body.clubAssignments.length ||
+        body.clubAssignments.some(
+          (assignment) =>
+            !assignment ||
+            typeof assignment.clubId !== "string" ||
+            !assignment.clubId.trim() ||
+            typeof assignment.designationId !== "string" ||
+            !assignment.designationId.trim(),
+        )
       )
-    )
-      throw fail(422, "Select at least one valid club.", {
-        clubIds: "Choose one or more clubs.",
-      });
-    const clubIds = [
-      ...new Set(submittedClubIds.map((id) => id.trim())),
+        throw fail(422, "Choose a designation for each selected club.", {
+          clubAssignments: "Select a club and its designation.",
+        });
+      clubAssignments = body.clubAssignments.map((assignment) => ({
+        clubId: assignment.clubId.trim(),
+        designationId: assignment.designationId.trim(),
+      }));
+      if (
+        new Set(clubAssignments.map((assignment) => assignment.clubId)).size !==
+        clubAssignments.length
+      )
+        throw fail(422, "Assign each club only once.", {
+          clubAssignments: "Remove duplicate club assignments.",
+        });
+    } else {
+      const submittedClubIds =
+        body.clubIds === undefined ? [body.clubId] : body.clubIds;
+      if (
+        !Array.isArray(submittedClubIds) ||
+        !submittedClubIds.length ||
+        submittedClubIds.some(
+          (id) => typeof id !== "string" || !id.trim(),
+        )
+      )
+        throw fail(422, "Select at least one valid club.", {
+          clubIds: "Choose one or more clubs.",
+        });
+      const designationId = String(body.designationId || "").trim();
+      if (!designationId)
+        throw fail(422, "Select a designation.", {
+          designationId: "Select a valid designation.",
+        });
+      clubAssignments = [
+        ...new Set(submittedClubIds.map((id) => id.trim())),
+      ].map((clubId) => ({ clubId, designationId }));
+    }
+    const clubIds = clubAssignments.map((assignment) => assignment.clubId);
+    const designationIds = [
+      ...new Set(
+        clubAssignments.map((assignment) => assignment.designationId),
+      ),
     ];
     validatePassword(body.password);
     const email = String(body.email).trim().toLowerCase();
     validateEmail(email);
-    const [clubs, designation] = await Promise.all([
+    const [clubs, designations] = await Promise.all([
       Promise.all(clubIds.map((id) => Club.findById(id).lean())),
-      Designation.findById(body.designationId).lean(),
+      Promise.all(
+        designationIds.map((id) => Designation.findById(id).lean()),
+      ),
     ]);
-    if (clubs.some((club) => !club) || !designation) {
+    if (clubs.some((club) => !club) || designations.some((item) => !item)) {
       const fields = {};
       if (clubs.some((club) => !club))
-        fields.clubIds = "Choose only valid clubs.";
-      if (!designation) fields.designationId = "Select a valid designation";
-      throw fail(422, "Select valid clubs and a designation.", fields);
+        fields[usesAssignments ? "clubAssignments" : "clubIds"] =
+          "Choose only valid clubs.";
+      if (designations.some((item) => !item))
+        fields[usesAssignments ? "clubAssignments" : "designationId"] =
+          "Select a valid designation for each club.";
+      throw fail(422, "Select valid clubs and designations.", fields);
     }
     const photo = body.photo && body.photo.dataUrl;
     if (!photo || !/^data:image\/(?:jpeg|png|webp);base64,/.test(photo))
@@ -1739,7 +1817,8 @@ api.post(
         email,
         clubId: clubIds[0],
         clubIds,
-        designationId: body.designationId,
+        clubAssignments,
+        designationId: clubAssignments[0].designationId,
         year: body.year,
         section: body.section,
         photo,
@@ -2063,23 +2142,47 @@ api.get(
           }).lean()
         : Promise.resolve(null),
     ]);
-    const [mentorClubs, mentorDesignation] = mentorExecutive
+    const mentorAssignments = mentorExecutive
+      ? executiveClubAssignments(mentorExecutive)
+      : [];
+    const mentorDesignationIds = [
+      ...new Set(
+        mentorAssignments
+          .map((assignment) => assignment.designationId)
+          .filter(Boolean),
+      ),
+    ];
+    const [mentorClubs, mentorDesignations] = mentorExecutive
       ? await Promise.all([
           Club.find({
             _id: { $in: executiveClubIds(mentorExecutive) },
           }).lean(),
-          Designation.findById(mentorExecutive.designationId).lean(),
+          Promise.all(
+            mentorDesignationIds.map((id) =>
+              Designation.findById(id).lean(),
+            ),
+          ),
         ])
-      : [null, null];
+      : [null, []];
     const mentorClubNames = Array.isArray(mentorClubs)
       ? new Map(mentorClubs.map((club) => [club._id, club.name]))
       : new Map();
-    const mentorClub = mentorExecutive
-      ? executiveClubIds(mentorExecutive)
-          .map((id) => mentorClubNames.get(id))
-          .filter(Boolean)
-          .join(", ")
-      : "";
+    const mentorDesignationNames = new Map(
+      mentorDesignations.filter(Boolean).map((designation) => [
+        designation._id,
+        designation.name,
+      ]),
+    );
+    const mentorClubAssignments = mentorAssignments.map((assignment) => ({
+      ...assignment,
+      club: mentorClubNames.get(assignment.clubId) || "",
+      designation:
+        mentorDesignationNames.get(assignment.designationId) || "",
+    }));
+    const mentorClub = mentorClubAssignments
+      .map((assignment) => assignment.club)
+      .filter(Boolean)
+      .join(", ");
     const currentTime = Date.now();
     res.json({
       serverTime: Date.now(),
@@ -2101,7 +2204,10 @@ api.get(
             photo: mentorExecutive.photo,
             club: mentorClub,
             designation:
-              (mentorDesignation && mentorDesignation.name) || "",
+              (mentorClubAssignments[0] &&
+                mentorClubAssignments[0].designation) ||
+              "",
+            clubAssignments: mentorClubAssignments,
           }
         : null,
       domain,
@@ -2237,9 +2343,19 @@ api.get(
   "/executive/me",
   asyncRoute(async (req, res) => {
     const executive = await requireExecutive(req);
-    const [clubs, designation, committees, teams] = await Promise.all([
+    const storedAssignments = executiveClubAssignments(executive);
+    const designationIds = [
+      ...new Set(
+        storedAssignments
+          .map((assignment) => assignment.designationId)
+          .filter(Boolean),
+      ),
+    ];
+    const [clubs, designations, committees, teams] = await Promise.all([
       Club.find({ _id: { $in: executiveClubIds(executive) } }).lean(),
-      Designation.findById(executive.designationId).lean(),
+      Promise.all(
+        designationIds.map((id) => Designation.findById(id).lean()),
+      ),
       Resource.find({
         bucket: "committees",
         "data.members.execId": executive.id,
@@ -2270,9 +2386,21 @@ api.get(
       problems.map((problem) => [problem.id, problem.data.title]),
     );
     const clubNames = new Map(clubs.map((club) => [club._id, club.name]));
-    const executiveClubs = executiveClubIds(executive)
-      .map((id) => clubNames.get(id))
+    const designationNames = new Map(
+      designations.filter(Boolean).map((designation) => [
+        designation._id,
+        designation.name,
+      ]),
+    );
+    const clubAssignments = storedAssignments.map((assignment) => ({
+      ...assignment,
+      club: clubNames.get(assignment.clubId) || "",
+      designation: designationNames.get(assignment.designationId) || "",
+    }));
+    const executiveClubs = clubAssignments
+      .map((assignment) => assignment.club)
       .filter(Boolean);
+    const firstAssignment = clubAssignments[0];
     res.json({
       executive: {
         id: executive.id,
@@ -2282,10 +2410,15 @@ api.get(
         year: executive.year,
         section: executive.section,
         clubIds: executiveClubIds(executive),
-        designationId: executive.designationId || "",
+        clubAssignments,
+        designationId:
+          (firstAssignment && firstAssignment.designationId) ||
+          executive.designationId ||
+          "",
         clubs: executiveClubs,
         club: executiveClubs.join(", "),
-        designation: (designation && designation.name) || "",
+        designation:
+          (firstAssignment && firstAssignment.designation) || "",
         linkedinUrl: executive.linkedinUrl || "",
       },
       committees: committees.map((row) => {
@@ -2348,7 +2481,56 @@ api.put(
         });
       update.year = year;
     }
-    if (req.body.clubIds !== undefined) {
+    if (req.body.clubAssignments !== undefined) {
+      const submittedAssignments = req.body.clubAssignments;
+      if (
+        !Array.isArray(submittedAssignments) ||
+        !submittedAssignments.length ||
+        submittedAssignments.some(
+          (assignment) =>
+            !assignment ||
+            typeof assignment.clubId !== "string" ||
+            !mongoose.Types.ObjectId.isValid(assignment.clubId.trim()) ||
+            typeof assignment.designationId !== "string" ||
+            !mongoose.Types.ObjectId.isValid(assignment.designationId.trim()),
+        )
+      )
+        throw fail(422, "Choose a designation for each selected club.", {
+          clubAssignments: "Select a club and its designation.",
+        });
+      const clubAssignments = submittedAssignments.map((assignment) => ({
+        clubId: assignment.clubId.trim(),
+        designationId: assignment.designationId.trim(),
+      }));
+      const clubIds = clubAssignments.map((assignment) => assignment.clubId);
+      if (new Set(clubIds).size !== clubIds.length)
+        throw fail(422, "Assign each club only once.", {
+          clubAssignments: "Remove duplicate club assignments.",
+        });
+      const designationIds = [
+        ...new Set(
+          clubAssignments.map((assignment) => assignment.designationId),
+        ),
+      ];
+      const [clubs, designations] = await Promise.all([
+        Club.find({ _id: { $in: clubIds } }).lean(),
+        Promise.all(
+          designationIds.map((id) => Designation.findById(id).lean()),
+        ),
+      ]);
+      if (clubs.length !== clubIds.length)
+        throw fail(422, "Choose only valid clubs.", {
+          clubAssignments: "One or more selected clubs no longer exist.",
+        });
+      if (designations.some((designation) => !designation))
+        throw fail(422, "Choose a designation for each selected club.", {
+          clubAssignments: "Select an available designation for each club.",
+        });
+      update.clubAssignments = clubAssignments;
+      update.clubIds = clubIds;
+      update.clubId = clubIds[0];
+      update.designationId = clubAssignments[0].designationId;
+    } else if (req.body.clubIds !== undefined) {
       if (
         !Array.isArray(req.body.clubIds) ||
         req.body.clubIds.length < 1 ||
@@ -2372,7 +2554,10 @@ api.put(
       update.clubIds = clubIds;
       update.clubId = clubIds[0];
     }
-    if (req.body.designationId !== undefined) {
+    if (
+      req.body.clubAssignments === undefined &&
+      req.body.designationId !== undefined
+    ) {
       const designationId = String(req.body.designationId || "").trim();
       if (!mongoose.Types.ObjectId.isValid(designationId))
         throw fail(422, "Choose a valid designation.", {
@@ -2384,6 +2569,18 @@ api.put(
           designationId: "Select an available designation.",
         });
       update.designationId = designationId;
+    }
+    if (
+      req.body.clubAssignments === undefined &&
+      (req.body.clubIds !== undefined || req.body.designationId !== undefined)
+    ) {
+      const clubIds = update.clubIds || executiveClubIds(executive);
+      const designationId =
+        update.designationId || executive.designationId || "";
+      update.clubAssignments = clubIds.map((clubId) => ({
+        clubId,
+        designationId,
+      }));
     }
     if (!Object.keys(update).length)
       throw fail(422, "Choose a profile update to save.");
@@ -2397,7 +2594,11 @@ api.put(
       photo: updated.photo,
       year: updated.year,
       clubIds: executiveClubIds(updated),
-      designationId: updated.designationId || "",
+      clubAssignments: executiveClubAssignments(updated),
+      designationId:
+        (executiveClubAssignments(updated)[0] || {}).designationId ||
+        updated.designationId ||
+        "",
     });
   }),
 );
