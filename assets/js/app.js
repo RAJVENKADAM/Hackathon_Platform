@@ -198,7 +198,9 @@
     return { key: "closed", label: "Registration closed", tone: "warn" };
   };
   HX.setTitle = (t) => {
-    document.title = (t ? t + " · " : "") + HX.brand.name();
+    document.title = [t, HX.brand.name(), "KIOT Hackathon"]
+      .filter(Boolean)
+      .join(" | ");
   };
 
   /* ------------------------------ UI snippets ------------------------------ */
@@ -1021,6 +1023,8 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
     HX.splash();
     const main = $("#main");
     const authScope = b.dataset.auth;
+    const loginPath = (scope) =>
+      HX.root + (scope === "admin" ? "admin/login.html" : "participant/login.html");
     if (authScope) {
       window.addEventListener("pageshow", async (event) => {
         if (!event.persisted) return;
@@ -1031,9 +1035,8 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
         } catch (error) {
           if (error.status === 401) {
             HX.session.clear(authScope);
-            location.replace(
-              HX.root + authScope + "/login.html",
-            );
+            HX.session.clear("role");
+            location.replace(loginPath(authScope));
             return;
           }
           HX.mount(main, HX.errorState(error));
@@ -1044,9 +1047,8 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
     try {
       if (authScope && !HX.session.get(authScope)) {
         location.replace(
-          HX.root +
-            authScope +
-            "/login.html?next=" +
+          loginPath(authScope) +
+            "?next=" +
             encodeURIComponent(
               location.pathname.split("/").slice(-2).join("/"),
             ),
@@ -1072,7 +1074,8 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
         } catch (e) {
           if (e.status === 401 && authScope) {
             HX.session.clear(authScope);
-            location.replace(HX.root + authScope + "/login.html");
+            HX.session.clear("role");
+            location.replace(loginPath(authScope));
             return;
           }
           HX.mount(main, HX.errorState(e));

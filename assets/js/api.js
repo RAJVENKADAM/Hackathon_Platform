@@ -8,7 +8,7 @@
   const key = (s) => 'hx.session.' + s;
   HX.session = {
     get(scope) { try { return localStorage.getItem(key(scope)); } catch (e) { return null; } },
-    set(scope) { try { localStorage.setItem(key(scope), '1'); } catch (e) { /* ignore */ } },
+    set(scope, value) { try { localStorage.setItem(key(scope), value == null ? '1' : String(value)); } catch (e) { /* ignore */ } },
     clear(scope) { try { localStorage.removeItem(key(scope)); } catch (e) { /* ignore */ } }
   };
 
@@ -45,9 +45,12 @@
       path === '/public/timeline' || path === '/public/faqs' || path === '/public/options' || path === '/public/team' ||
       path === '/notifications' ||
       path.startsWith('/auth/participant/') || path === '/auth/admin/login' ||
+      path === '/auth/login' ||
       path === '/auth/logout' || path === '/participant/me' ||
       path === '/auth/session' ||
       path === '/participant/problem' ||
+      path === '/executive/me' || path === '/executive/profile' ||
+      path.startsWith('/executive/github/') ||
       path === '/admin/stats' || path === '/admin/audit' || path === '/admin/editions' ||
       path.startsWith('/admin/editions/') || path === '/admin/content' ||
       path === '/admin/teams' ||

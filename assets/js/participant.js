@@ -11,15 +11,38 @@
   const approved = () => ME.team.approvalStatus === 'approved';
   const alert = (tone, title, text) => html`<div class="alert alert-${tone}">${icon(tone === 'ok' ? 'check-circle' : 'alert-triangle', { size: 18 })}<div><b>${title}</b>${text}</div></div>`;
   const stateAlert = () => { const t = ME.team; return t.approvalStatus === 'rejected' ? alert('err', 'Application rejected', t.rejectionReason || '') : t.approvalStatus === 'correction' ? alert('warn', 'Correction requested', t.correction || '') : t.paymentStatus === 'rejected' ? alert('err', 'Payment rejected', t.paymentNote || '') : !approved() ? alert('info', 'Awaiting approval', 'Organisers verify payment and review your team separately. Your Team ID appears here once approved.') : ''; };
+  const imageData = (file) => new Promise((resolve, reject) => {
+    if (!file || !/^image\/(?:jpeg|png|webp)$/.test(file.type) || file.size > 5 * 1024 * 1024) return reject(new Error('Choose a JPEG, PNG or WebP image smaller than 5 MB.'));
+    const image = new Image(), url = URL.createObjectURL(file);
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      const ratio = Math.min(1, 360 / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.width * ratio));
+      canvas.height = Math.max(1, Math.round(image.height * ratio));
+      const context = canvas.getContext('2d');
+      if (!context) return reject(new Error('Could not process the uploaded image.'));
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const photo = canvas.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.82);
+      if (photo.length > 700000) return reject(new Error('Choose a smaller or simpler photograph.'));
+      resolve(photo);
+    };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read the uploaded image.')); };
+    image.src = url;
+  });
 
   /* -------------------- login -------------------- */
   P['p-login'] = async ({ el }) => {
-    HX.setTitle('Sign in'); if (HX.session.get('participant')) { location.replace('dashboard.html'); return; }
+    HX.setTitle('Sign in');
+    const storedRole = HX.session.get('role');
+    if (storedRole === 'admin') { location.replace(HX.url('admin/dashboard.html')); return; }
+    if (storedRole === 'executive') { location.replace(HX.url('participant/members-dashboard.html')); return; }
+    if (storedRole === 'participant') { location.replace(HX.url('participant/dashboard.html')); return; }
     const defs = [
       { name: 'email', label: 'Email address', type: 'email', required: true, autocomplete: 'email' },
       { name: 'password', label: 'Password', type: 'password', required: true, autocomplete: 'current-password' }
     ];
-    HX.mount(el, html`<div class="auth-card"><div><span class="eyebrow"><i class="brand-k">K</i>Quest ${HX.brand.year()} · Team leader</span><h1 style="margin-top:14px">Sign in</h1><p class="muted" style="margin-top:8px">Use the team leader email and password created during registration. Team members do not sign in.</p></div><form novalidate>${HX.fields.render(defs, {})}<p class="form-err" hidden role="alert"></p><button class="btn btn-primary btn-lg" style="margin-top:6px">Sign in</button></form><p class="muted" style="font-size:.88rem">New team or executive application? <a class="link" href="${HX.url('register/index.html')}">Register</a></p></div>`);
+    HX.mount(el, html`<div class="auth-card"><div><span class="eyebrow"><i class="brand-k">K</i>Quest ${HX.brand.year()} · Common login</span><h1 style="margin-top:14px">Sign in</h1><p class="muted" style="margin-top:8px">Use your participant or executive account credentials, or the administrator credentials configured on the server. Your role determines which dashboard opens.</p></div><form novalidate>${HX.fields.render(defs, {})}<p class="form-err" hidden role="alert"></p><button class="btn btn-primary btn-lg" style="margin-top:6px">Sign in</button></form><p class="muted" style="font-size:.88rem">New team or executive application? <a class="link" href="${HX.url('register/index.html')}">Register</a></p></div>`);
     const f = $('form', el); HX.fields.bind(f);
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -27,10 +50,19 @@
       if (Object.keys(errors).length) return;
       const button = $('button', f); button.classList.add('is-loading');
       try {
-        await HX.api.post('/auth/participant/login', values);
-        HX.session.set('participant');
+        const result = await HX.api.post('/auth/login', values);
+        HX.session.set('role', result.role);
+        HX.session.set(result.role);
+        if (result.role === 'admin') {
+          location.href = HX.url('admin/dashboard.html');
+          return;
+        }
+        if (result.role === 'executive') {
+          location.href = HX.url('participant/members-dashboard.html');
+          return;
+        }
         const next = HX.params().get('next');
-        location.href = next && /^participant\//.test(next) ? HX.url(next) : 'dashboard.html';
+        location.href = next && /^participant\//.test(next) ? HX.url(next) : HX.url('participant/dashboard.html');
       } catch (error) {
         button.classList.remove('is-loading');
         const message = $('.form-err', f); message.textContent = error.message; message.hidden = false;
@@ -47,6 +79,59 @@
         <section class="panel"><div class="panel-h"><h3>Announcements</h3></div>${ME.announcements.length ? html`<ul class="list-rows">${ME.announcements.map((a) => html`<li><span><b>${a.title}</b><span class="sub">${a.body}</span></span><time class="sub mono">${HX.fmt.rel(a.at)}</time></li>`)}</ul>` : html`<p class="muted panel-pad">No announcements yet.</p>`}</section>
 </div>
         <section class="panel"><div class="panel-h"><h3>Important deadlines</h3></div>${ME.deadlines.length ? html`<ul class="list-rows">${ME.deadlines.map((d) => html`<li><span>${d.activity}<span class="sub">${HX.fmt.dateTime(HX.fmt.wall(d.date, d.startTime))}</span></span></li>`)}</ul>` : html`<p class="muted panel-pad">The organisers have not published deadlines.</p>`}        ${t.challenge ? html`<div class="panel-pad" style="border-top:1px solid var(--line)"><span class="eyebrow">Challenge ends</span><p class="mono" style="margin-top:8px;font-weight:600">${HX.fmt.dateTime(t.challenge.endsAt)}</p></div>` : ''}</section></div>`);
+  };
+
+  /* -------------------- executive members dashboard -------------------- */
+  P['members-dashboard'] = async ({ el }) => {
+    HX.setTitle('Members Dashboard');
+    const data = await HX.api.get('/executive/me');
+    const executive = data.executive;
+    const initial = (executive.name || '?').charAt(0);
+    const photoMarkup = () => executive.photo
+      ? html`<img src="${executive.photo}" alt="${executive.name} profile photo">`
+      : html`<span>${initial}</span>`;
+    const githubMarkup = (activity) => {
+      if (!activity.connected) return HX.empty({ icon: 'github', title: 'No repository connected', text: 'This team has not connected a public GitHub repository.' });
+      return html`<p class="muted" style="margin-bottom:10px"><a class="link" href="${activity.repo.url}" target="_blank" rel="noopener">${activity.repo.fullName}</a></p>${activity.commits.length ? activity.commits.slice(0, 6).map((commit) => html`<div class="commit"><div><a href="${commit.url}" target="_blank" rel="noopener"><b>${commit.message}</b></a><br><code>${commit.sha.slice(0, 7)}</code> · ${commit.author}</div><small>${HX.fmt.dateTime(commit.date)}</small></div>`) : html`<p class="muted">No commits yet.</p>`}`;
+    };
+    HX.mount(el, html`<div class="pg-head"><span class="eyebrow">Executive workspace</span><h1>Members Dashboard</h1><p>Your committee assignments, responsibilities, and teams you mentor.</p></div>
+      <div class="tiles">${tile('Committees', data.committees.length)}${tile('Mentored teams', data.teams.length)}${tile('Role', 'Executive Member')}</div>
+      <section class="panel exec-profile"><div class="exec-avatar" data-exec-avatar>${photoMarkup()}</div><div class="exec-profile-info"><span class="eyebrow">Your profile</span><h2>${executive.name}</h2><p class="muted">${executive.designation}${executive.club ? ' · ' + executive.club : ''} · ${executive.year || ''}${executive.section ? ' / ' + executive.section : ''}</p><p class="muted">${executive.email}</p></div><div class="exec-photo-actions"><label class="field"><span>Update profile photo</span><input class="input" type="file" accept=".jpg,.jpeg,.png,.webp" data-profile-photo></label><button class="btn btn-primary btn-sm" data-profile-save disabled>Save photo</button></div></section>
+      <section class="exec-section"><div class="a-head"><div><h2>My committees</h2><p>Committee details and the work assigned to each team.</p></div></div>${data.committees.length ? html`<div class="exec-committee-grid">${data.committees.map((committee) => html`<article class="panel exec-committee"><div class="panel-h"><h3>${committee.name}</h3>${HX.badge(committee.role, 'info')}</div><div class="panel-pad"><p>${committee.description || 'No description has been added yet.'}</p>${committee.responsibilities ? html`<h4 class="exec-subhead">Committee work</h4><p class="exec-work">${committee.responsibilities}</p>` : html`<p class="muted exec-work">Committee work has not been described yet.</p>`}</div></article>`)}</div>` : HX.empty({ icon: 'briefcase', title: 'No committee assignments yet', text: 'Your assigned committees will appear here once an administrator adds you.' })}</section>
+      <section class="exec-section"><div class="a-head"><div><h2>Teams I mentor</h2><p>View team information and read-only public GitHub activity. AI analysis is not available in this workspace.</p></div></div>${data.teams.length ? html`<div class="exec-team-grid">${data.teams.map((team) => html`<article class="panel exec-team"><div class="panel-h"><div><h3>${team.name}</h3><span class="cell-sub">${team.teamId || 'Approved team'}${team.domain ? ' · ' + team.domain : ''}</span></div></div><dl class="kv panel-pad"><dt>Problem</dt><dd>${team.problem || 'Not selected'}</dd><dt>Repository</dt><dd>${team.repoUrl ? html`<a class="link" href="${team.repoUrl}" target="_blank" rel="noopener">${team.repoUrl}</a>` : 'Not connected'}</dd></dl><div class="exec-team-members"><h4>Team members (${team.members.length})</h4><div class="table-wrap"><table class="table"><thead><tr><th>Name / email</th><th>Role</th><th>Phone</th><th>College / department</th><th>Year</th></tr></thead><tbody>${team.members.map((member) => html`<tr><td><span class="cell-main">${member.name}</span><br><span class="cell-sub">${member.email}</span></td><td>${member.role === 'leader' ? 'Team leader' : 'Member'}</td><td>${member.phone}</td><td>${member.college}${member.department ? html`<br><span class="cell-sub">${member.department}</span>` : ''}</td><td>${member.year}</td></tr>`)}</tbody></table></div></div><div class="panel-pad exec-github"><button class="btn btn-ghost btn-sm" data-team-github="${team.id}">${icon('github', { size: 15 })} Load GitHub activity</button><div class="exec-github-data" data-github-host="${team.id}" aria-live="polite"></div></div></article>`)}</div>` : HX.empty({ icon: 'users', title: 'No mentored teams', text: 'Teams assigned to you as a mentor will appear here.' })}</section>`);
+
+    const photoInput = $('[data-profile-photo]', el), savePhoto = $('[data-profile-save]', el);
+    photoInput.addEventListener('change', () => { savePhoto.disabled = !photoInput.files.length; });
+    HX.on(el, 'click', '[data-profile-save]', async () => {
+      if (!photoInput.files.length) return;
+      savePhoto.disabled = true; savePhoto.classList.add('is-loading');
+      try {
+        const result = await HX.api.put('/executive/profile', { photo: await imageData(photoInput.files[0]) });
+        executive.photo = result.photo;
+        HX.mount($('[data-exec-avatar]', el), photoMarkup());
+        photoInput.value = '';
+        HX.toast('Profile photo updated', 'ok');
+      } catch (error) {
+        HX.toast(error.message || 'Could not update your profile photo.', 'err');
+      } finally {
+        savePhoto.classList.remove('is-loading');
+        savePhoto.disabled = !photoInput.files.length;
+      }
+    });
+    HX.on(el, 'click', '[data-team-github]', async (_event, button) => {
+      const host = $$('[data-github-host]', el).find((item) => item.dataset.githubHost === button.dataset.teamGithub);
+      if (!host) return;
+      button.disabled = true;
+      HX.mount(host, HX.skeleton(2));
+      try {
+        const activity = await HX.api.get('/executive/github/' + encodeURIComponent(button.dataset.teamGithub));
+        HX.mount(host, githubMarkup(activity));
+      } catch (error) {
+        HX.mount(host, HX.errorState(error));
+      } finally {
+        button.disabled = false;
+      }
+    });
   };
 
   /* -------------------- team workspace -------------------- */

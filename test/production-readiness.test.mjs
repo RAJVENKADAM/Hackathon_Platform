@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +8,7 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const express = require("express");
 const config = require("../production-config");
+const seo = require("../seo-config");
 const buildFrontend = require("../tools/build-frontend");
 const projectRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -102,26 +104,119 @@ describe("production static frontend package", () => {
     const temporaryRoot = fs.mkdtempSync(
       path.join(projectRoot, ".build-frontend-test-"),
     );
+    const previousPublicSiteUrl = process.env.PUBLIC_SITE_URL;
+    process.env.PUBLIC_SITE_URL = "https://kquest.example";
     try {
       const output = buildFrontend(path.join(temporaryRoot, "dist"));
       expect(fs.existsSync(path.join(output, "index.html"))).toBe(true);
       expect(fs.existsSync(path.join(output, "admin", "reviews.html"))).toBe(
         true,
       );
+      expect(
+        fs.existsSync(
+          path.join(output, "participant", "members-dashboard.html"),
+        ),
+      ).toBe(true);
+      const executiveDashboard = fs.readFileSync(
+        path.join(output, "participant", "members-dashboard.html"),
+        "utf8",
+      );
+      expect(executiveDashboard).toContain('data-auth="executive"');
+      const sharedAdminLogin = fs.readFileSync(
+        path.join(output, "admin", "login.html"),
+        "utf8",
+      );
+      expect(sharedAdminLogin).toContain('data-page="p-login"');
+      expect(sharedAdminLogin).toContain("assets/js/participant.js");
+      expect(sharedAdminLogin).not.toContain("assets/js/admin.js");
+      const homePage = fs.readFileSync(path.join(output, "index.html"), "utf8");
+      expect(homePage).toContain(
+        "<title>KQuest KIOT Hackathon | 24-Hour Student Innovation Challenge</title>",
+      );
+      expect(homePage).toContain(
+        '<link rel="canonical" href="https://kquest.example/">',
+      );
+      expect(homePage).toContain(
+        '<meta property="og:url" content="https://kquest.example/">',
+      );
+      expect(homePage).toContain("KQuest: KIOT Student Hackathon");
+      expect(homePage).toContain('name="description"');
+      const publicPages = [
+        "index.html",
+        "about.html",
+        "timeline.html",
+        "problem-statements.html",
+        "organisers.html",
+        "our-team.html",
+        "faq.html",
+        "contact.html",
+        path.join("register", "index.html"),
+      ];
+      const canonicalUrls = [];
+      for (const relativePath of publicPages) {
+        const html = fs.readFileSync(path.join(output, relativePath), "utf8");
+        expect(html).toMatch(/<title>[^<]+<\/title>/);
+        expect(html).toContain('<meta name="description"');
+        expect(html).toContain('<meta property="og:title"');
+        expect(html).toContain('<meta name="twitter:card" content="summary">');
+        expect(html).toMatch(/<main[^>]*>[\s\S]*<h1>[^<]+<\/h1>/);
+        canonicalUrls.push(
+          html.match(/<link rel="canonical" href="([^"]+)">/)[1],
+        );
+      }
+      expect(new Set(canonicalUrls).size).toBe(publicPages.length);
+      expect(executiveDashboard).toContain(
+        '<meta name="robots" content="noindex,nofollow">',
+      );
+      const registrationForm = fs.readFileSync(
+        path.join(output, "register", "leader.html"),
+        "utf8",
+      );
+      expect(registrationForm).toContain(
+        '<meta name="robots" content="noindex,follow">',
+      );
+      const policy = config.contentSecurityPolicy({ NODE_ENV: "production" });
+      const collectHtmlFiles = (directory) =>
+        fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+          const file = path.join(directory, entry.name);
+          if (entry.isDirectory()) return collectHtmlFiles(file);
+          return entry.name.endsWith(".html") ? [file] : [];
+        });
+      for (const htmlFile of collectHtmlFiles(output)) {
+        const html = fs.readFileSync(htmlFile, "utf8");
+        for (const [, inlineScript] of html.matchAll(
+          /<script>([\s\S]*?)<\/script>/g,
+        )) {
+          const hash = crypto
+            .createHash("sha256")
+            .update(inlineScript)
+            .digest("base64");
+          expect(policy).toContain(`'sha256-${hash}'`);
+        }
+      }
       expect(fs.existsSync(path.join(output, "assets", "js", "config.js"))).toBe(
         true,
       );
+      for (const deadModule of ["mock.js", "mock-data.js", "ui.js"]) {
+        expect(
+          fs.existsSync(path.join(output, "assets", "js", deadModule)),
+        ).toBe(false);
+      }
+      expect(fs.existsSync(path.join(output, "assets", "fonts"))).toBe(false);
       expect(fs.existsSync(path.join(output, "server.js"))).toBe(false);
       expect(fs.existsSync(path.join(output, ".env.example"))).toBe(false);
       expect(fs.existsSync(path.join(output, "package.json"))).toBe(false);
     } finally {
+      if (previousPublicSiteUrl === undefined)
+        delete process.env.PUBLIC_SITE_URL;
+      else process.env.PUBLIC_SITE_URL = previousPublicSiteUrl;
       fs.rmSync(temporaryRoot, { recursive: true, force: true });
     }
   });
 });
 
 describe("security response headers", () => {
-  it("adds baseline headers and HSTS only in production", () => {
+  it("adds a strict script policy and baseline security headers", () => {
     const calls = [];
     const response = {
       set(name, value) {
@@ -130,13 +225,83 @@ describe("security response headers", () => {
     };
     const next = vi.fn();
     config.securityHeaders({ NODE_ENV: "production" })({}, response, next);
+    const policy = calls.find(([name]) => name === "Content-Security-Policy")[1];
     expect(calls).toContainEqual(["X-Content-Type-Options", "nosniff"]);
     expect(calls).toContainEqual(["X-Frame-Options", "DENY"]);
+    expect(calls).toContainEqual(["Cross-Origin-Opener-Policy", "same-origin"]);
+    expect(calls).toContainEqual([
+      "Cross-Origin-Resource-Policy",
+      "same-origin",
+    ]);
+    expect(policy).toContain("object-src 'none'");
+    expect(policy).toContain("'sha256-WQmBgEiXhafA9hKVpFpbyXrgXH7Q8+ySVaCGhNOA4Jg='");
+    expect(policy.match(/script-src ([^;]+)/)[1]).not.toContain("unsafe-inline");
+    expect(() =>
+      config.securityHeaders({
+        NODE_ENV: "production",
+        CSP_CONNECT_ORIGINS: "http://api.example",
+      }),
+    ).toThrow(/exact origins/);
     expect(calls).toContainEqual([
       "Strict-Transport-Security",
       "max-age=31536000",
     ]);
     expect(next).toHaveBeenCalledOnce();
+  });
+});
+
+describe("production startup configuration", () => {
+  it("rejects example credentials and accepts explicit production secrets", () => {
+    expect(() =>
+      config.assertProductionConfig({
+        NODE_ENV: "production",
+        MONGO_URI: "mongodb://database:27017/kquest",
+        ADMIN_EMAIL: "admin@example.com",
+        ADMIN_PASSWORD: "change-this-before-startup",
+      }),
+    ).toThrow(/ADMIN_EMAIL, ADMIN_PASSWORD/);
+
+    expect(() =>
+      config.assertProductionConfig({
+        NODE_ENV: "production",
+        MONGO_URI: "mongodb+srv://database.example/kquest",
+        ADMIN_EMAIL: "security@hackathon.test",
+        ADMIN_PASSWORD: "test-only-long-password",
+      }),
+    ).not.toThrow();
+    expect(() =>
+      config.assertProductionConfig({
+        NODE_ENV: "production",
+        ADMIN_EMAIL: "security@hackathon.test",
+        ADMIN_PASSWORD: "test-only-long-password",
+      }),
+    ).toThrow(/MONGO_URI/);
+    expect(() =>
+      config.assertProductionConfig({ NODE_ENV: "development" }),
+    ).not.toThrow();
+  });
+});
+
+describe("public SEO origin configuration", () => {
+  it("accepts a trusted origin and rejects paths or insecure production URLs", () => {
+    expect(
+      seo.publicSiteOrigin({
+        NODE_ENV: "production",
+        PUBLIC_SITE_URL: "https://www.kquest.example/",
+      }),
+    ).toBe("https://www.kquest.example");
+    expect(() =>
+      seo.publicSiteOrigin({
+        NODE_ENV: "production",
+        PUBLIC_SITE_URL: "https://www.kquest.example/path",
+      }),
+    ).toThrow(/absolute HTTPS origin/);
+    expect(() =>
+      seo.publicSiteOrigin({
+        NODE_ENV: "production",
+        PUBLIC_SITE_URL: "http://www.kquest.example",
+      }),
+    ).toThrow(/absolute HTTPS origin/);
   });
 });
 
@@ -152,6 +317,32 @@ describe("API request rate limiting", () => {
       const first = await fetch(`http://127.0.0.1:${port}/`);
       const second = await fetch(`http://127.0.0.1:${port}/`);
       expect(first.status).toBe(200);
+      expect(second.status).toBe(429);
+    } finally {
+      await new Promise((resolve) => listener.close(resolve));
+    }
+  });
+});
+
+describe("authentication rate limiting", () => {
+  it("limits failed sign-in attempts independently of the general API budget", async () => {
+    const app = express();
+    app.post(
+      "/login",
+      server.createAuthRateLimiter({ AUTH_LOGIN_ATTEMPTS: "1" }),
+      (_req, res) => res.status(401).json({ message: "Invalid credentials." }),
+    );
+    const listener = app.listen(0);
+    await new Promise((resolve) => listener.once("listening", resolve));
+    const { port } = listener.address();
+    try {
+      const first = await fetch(`http://127.0.0.1:${port}/login`, {
+        method: "POST",
+      });
+      const second = await fetch(`http://127.0.0.1:${port}/login`, {
+        method: "POST",
+      });
+      expect(first.status).toBe(401);
       expect(second.status).toBe(429);
     } finally {
       await new Promise((resolve) => listener.close(resolve));
@@ -253,5 +444,39 @@ describe("HTTP readiness and CORS runtime", () => {
     expect(response.status).toBe(403);
     if (oldOrigins === undefined) delete process.env.CORS_ALLOWED_ORIGINS;
     else process.env.CORS_ALLOWED_ORIGINS = oldOrigins;
+  });
+
+  it("serves a canonical-host sitemap without listing private pages", async () => {
+    const oldPublicSiteUrl = process.env.PUBLIC_SITE_URL;
+    process.env.PUBLIC_SITE_URL = "https://www.kquest.example";
+    httpServer = server.app.listen(0);
+    await new Promise((resolve) => httpServer.once("listening", resolve));
+    const address = httpServer.address();
+    const base = `http://127.0.0.1:${address.port}`;
+    try {
+      const robots = await fetch(`${base}/robots.txt`, {
+        headers: { Host: "attacker.example" },
+      });
+      const sitemap = await fetch(`${base}/sitemap.xml`, {
+        headers: { Host: "attacker.example" },
+      });
+      const sitemapText = await sitemap.text();
+      expect(robots.status).toBe(200);
+      expect(await robots.text()).toContain(
+        "Sitemap: https://www.kquest.example/sitemap.xml",
+      );
+      expect(sitemap.status).toBe(200);
+      expect(sitemapText).toContain("https://www.kquest.example/");
+      expect(sitemapText).toContain(
+        "https://www.kquest.example/problem-statements.html",
+      );
+      expect(sitemapText).not.toContain("attacker.example");
+      expect(sitemapText).not.toContain("/admin/");
+      expect(sitemapText).not.toContain("/participant/");
+      expect(sitemapText).not.toContain("/register/leader");
+    } finally {
+      if (oldPublicSiteUrl === undefined) delete process.env.PUBLIC_SITE_URL;
+      else process.env.PUBLIC_SITE_URL = oldPublicSiteUrl;
+    }
   });
 });

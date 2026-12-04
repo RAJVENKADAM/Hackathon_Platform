@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import crypto from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const require = createRequire(import.meta.url);
@@ -15,6 +16,7 @@ const models = {
   Designation: mongoose.model("Designation"),
   Executive: mongoose.model("Executive"),
   Session: mongoose.model("Session"),
+  Team: mongoose.model("Team"),
 };
 
 let listener;
@@ -80,7 +82,160 @@ describe("session and executive registration", () => {
     expect(response.headers.get("cache-control")).toContain("no-store");
   });
 
-  it("accepts executive applications without creating password accounts", async () => {
+  it("restores executive sessions from the shared participant cookie", async () => {
+    vi.spyOn(models.Session, "findOne").mockReturnValue(
+      query({ email: "alex@example.com", role: "executive" }),
+    );
+
+    const response = await request(
+      "GET",
+      "/auth/session?role=executive",
+      undefined,
+      "kquest_participant=valid-executive-session",
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      authenticated: true,
+      role: "executive",
+    });
+  });
+
+  it("detects administrator credentials through the common login", async () => {
+    const previousEmail = process.env.ADMIN_EMAIL;
+    const previousPassword = process.env.ADMIN_PASSWORD;
+    process.env.ADMIN_EMAIL = "admin@example.com";
+    process.env.ADMIN_PASSWORD = "admin-password";
+    const createSession = vi
+      .spyOn(models.Session, "create")
+      .mockImplementation(async (session) => session);
+
+    try {
+      const response = await request("POST", "/auth/login", {
+        email: "ADMIN@example.com",
+        password: "admin-password",
+      });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        authenticated: true,
+        role: "admin",
+      });
+      expect(createSession).toHaveBeenCalledWith(
+        expect.objectContaining({ email: "admin@example.com", role: "admin" }),
+      );
+    } finally {
+      if (previousEmail === undefined) delete process.env.ADMIN_EMAIL;
+      else process.env.ADMIN_EMAIL = previousEmail;
+      if (previousPassword === undefined)
+        delete process.env.ADMIN_PASSWORD;
+      else process.env.ADMIN_PASSWORD = previousPassword;
+    }
+  });
+
+  it("detects an approved executive through the common login", async () => {
+    const password = "executive-password-123";
+    const account = {
+      email: "alex@example.com",
+      role: "executive",
+      ownerId: "exec-1",
+      passwordSalt: "test-salt",
+      passwordHash: crypto
+        .scryptSync(password, "test-salt", 64)
+        .toString("hex"),
+      save: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.spyOn(models.Account, "findOne").mockResolvedValue(account);
+    vi.spyOn(models.Executive, "findOne").mockReturnValue(
+      query({
+        id: "exec-1",
+        email: "alex@example.com",
+        status: "approved",
+      }),
+    );
+    const createSession = vi
+      .spyOn(models.Session, "create")
+      .mockImplementation(async (session) => session);
+
+    const response = await request("POST", "/auth/login", {
+      email: "Alex@example.com",
+      password,
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      authenticated: true,
+      role: "executive",
+    });
+    expect(response.headers.get("set-cookie")).toContain(
+      "kquest_participant=",
+    );
+    expect(createSession).toHaveBeenCalledWith(
+      expect.objectContaining({ email: "alex@example.com", role: "executive" }),
+    );
+  });
+
+  it("does not grant executive access before admin approval", async () => {
+    const password = "executive-password-123";
+    vi.spyOn(models.Account, "findOne").mockResolvedValue({
+      email: "alex@example.com",
+      role: "executive",
+      ownerId: "exec-1",
+      passwordSalt: "test-salt",
+      passwordHash: crypto
+        .scryptSync(password, "test-salt", 64)
+        .toString("hex"),
+      save: vi.fn().mockResolvedValue(undefined),
+    });
+    vi.spyOn(models.Executive, "findOne").mockReturnValue(
+      query({ id: "exec-1", status: "pending" }),
+    );
+    const createSession = vi.spyOn(models.Session, "create");
+
+    const response = await request("POST", "/auth/login", {
+      email: "alex@example.com",
+      password,
+    });
+    const body = await response.json();
+
+    expect(response.status).toBe(403);
+    expect(body.message).toContain("pending");
+    expect(createSession).not.toHaveBeenCalled();
+  });
+
+  it("limits executive GitHub access to teams assigned to that executive", async () => {
+    vi.spyOn(models.Session, "findOne").mockReturnValue(
+      query({ email: "alex@example.com", role: "executive" }),
+    );
+    vi.spyOn(models.Account, "findOne").mockReturnValue(
+      query({ ownerId: "exec-1", role: "executive" }),
+    );
+    vi.spyOn(models.Executive, "findOne").mockReturnValue(
+      query({
+        id: "exec-1",
+        email: "alex@example.com",
+        status: "approved",
+        isMentor: true,
+      }),
+    );
+    const findTeam = vi.spyOn(models.Team, "findOne").mockReturnValue(query(null));
+
+    const response = await request(
+      "GET",
+      "/executive/github/team-2",
+      undefined,
+      "kquest_participant=valid-executive-session",
+    );
+
+    expect(response.status).toBe(404);
+    expect(findTeam).toHaveBeenCalledWith({
+      id: "team-2",
+      mentorExecId: "exec-1",
+      approvalStatus: "approved",
+    });
+  });
+
+  it("creates password-protected accounts for executive applications", async () => {
     vi.spyOn(models.Club, "findById").mockReturnValue(query({ _id: "club-1" }));
     vi.spyOn(models.Designation, "findById").mockReturnValue(
       query({ _id: "designation-1" }),
@@ -91,7 +246,9 @@ describe("session and executive registration", () => {
         ...data,
         status: "pending",
       }));
-    const createAccount = vi.spyOn(models.Account, "create");
+    const createAccount = vi
+      .spyOn(models.Account, "create")
+      .mockResolvedValue({});
 
     const response = await request("POST", "/register/executive", {
       name: "Alex Example",
@@ -100,6 +257,7 @@ describe("session and executive registration", () => {
       designationId: "designation-1",
       year: "III",
       section: "A",
+      password: "executive-password-123",
       linkedinUrl: "https://www.linkedin.com/in/alex-example/",
       photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
     });
@@ -114,7 +272,15 @@ describe("session and executive registration", () => {
         linkedinUrl: "https://www.linkedin.com/in/alex-example",
       }),
     );
-    expect(createAccount).not.toHaveBeenCalled();
+    expect(createAccount).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: "alex@example.com",
+        role: "executive",
+        ownerId: expect.any(String),
+        passwordSalt: expect.any(String),
+        passwordHash: expect.not.stringContaining("executive-password-123"),
+      }),
+    );
   });
 
   it("allows an executive application to omit the LinkedIn URL", async () => {
@@ -125,6 +291,7 @@ describe("session and executive registration", () => {
     const createExecutive = vi
       .spyOn(models.Executive, "create")
       .mockImplementation(async (data) => data);
+    vi.spyOn(models.Account, "create").mockResolvedValue({});
 
     const response = await request("POST", "/register/executive", {
       name: "Alex Example",
@@ -133,6 +300,7 @@ describe("session and executive registration", () => {
       designationId: "designation-1",
       year: "III",
       section: "A",
+      password: "executive-password-123",
       photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
     });
 
@@ -156,6 +324,7 @@ describe("session and executive registration", () => {
       designationId: "designation-1",
       year: "III",
       section: "A",
+      password: "executive-password-123",
       linkedinUrl: "https://example.com/alex",
       photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
     });

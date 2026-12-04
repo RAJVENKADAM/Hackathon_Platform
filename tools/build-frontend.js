@@ -2,6 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { publicSiteOrigin } = require("../seo-config");
 
 const root = path.resolve(__dirname, "..");
 const frontendEntries = [
@@ -39,7 +40,38 @@ function buildFrontend(outputDir = path.join(root, "dist")) {
       throw new Error("Required frontend entry is missing: " + entry);
     fs.cpSync(source, path.join(output, entry), { recursive: true });
   }
+  finalizeSeoUrls(output, publicSiteOrigin(process.env));
   return output;
+}
+
+function finalizeSeoUrls(directory, origin) {
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const file = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      finalizeSeoUrls(file, origin);
+      continue;
+    }
+    if (!entry.name.endsWith(".html")) continue;
+
+    let html = fs.readFileSync(file, "utf8");
+    if (origin) {
+      html = html
+        .replace(
+          /(<link rel="canonical" href=")(\/[^"]*)(")/,
+          (_match, prefix, route, suffix) => prefix + origin + route + suffix,
+        )
+        .replace(
+          /(<meta property="og:url" content=")(\/[^"]*)(")/,
+          (_match, prefix, route, suffix) => prefix + origin + route + suffix,
+        );
+    } else {
+      html = html.replace(
+        /<meta property="og:url" content="\/[^"]*">\n?/g,
+        "",
+      );
+    }
+    fs.writeFileSync(file, html);
+  }
 }
 
 if (require.main === module) {

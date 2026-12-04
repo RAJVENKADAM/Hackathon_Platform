@@ -414,3 +414,33 @@ h4 {
     transform: none;
   }
 }
+
+@media (max-width: 760px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+  main,
+  .app-shell,
+  .app-main,
+  .container,
+  .container-sm {
+    min-width: 0;
+  }
+  .row > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .table-wrap {
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+  .table-wrap > .table {
+    min-width: 600px;
+  }
+  .modal {
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+  }
+}

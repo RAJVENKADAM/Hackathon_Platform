@@ -5,6 +5,7 @@
   const NAV = [['about.html', 'About', 'about'], ['problem-statements.html', 'Problems', 'problems'], ['timeline.html', 'Timeline', 'timeline']];
   const MORE = [['organisers.html', 'Organisers', 'organisers'], ['our-team.html', 'Our Team', 'our-team'], ['faq.html', 'FAQ', 'faq'], ['contact.html', 'Contact', 'contact']];
   const PNAV = [['dashboard.html', 'Dashboard', 'layout-dashboard', 'dashboard'], ['team.html', 'Team workspace', 'users', 'team'], ['challenge.html', 'Challenge', 'timer', 'challenge'], ['github-activity.html', 'GitHub activity', 'github', 'github-activity']];
+  const ENAV = [['members-dashboard.html', 'Members Dashboard', 'layout-dashboard', 'members-dashboard']];
   const ANAV = [
     ['Overview', [['dashboard.html', 'Dashboard', 'layout-dashboard', 'dashboard'], ['audit.html', 'Audit log', 'history', 'audit']]],
     ['Event', [['editions.html', 'Editions', 'layers', 'editions'], ['event-editor.html', 'Event editor', 'pencil', 'event-editor'], ['domains.html', 'Domains', 'target', 'domains'], ['problems.html', 'Problems', 'file-text', 'problems'], ['timeline.html', 'Timeline', 'calendar', 'timeline']]],
@@ -78,10 +79,11 @@
 
   /* -------- participant shell -------- */
   async function participantShell() {
-    const page = HX.page;
-    HX.mount($('#hx-side'), html`<div class="side-brand">${brandLink(HX.url('index.html'))}</div><nav aria-label="Workspace">${PNAV.map((n) => html`<a href="${n[0]}" ${page === n[3] ? raw('aria-current="page"') : ''}>${icon(n[2], { size: 18 })}<span>${n[1]}</span></a>`)}</nav><div class="side-foot"><a href="${HX.url('index.html')}">${icon('arrow-left', { size: 14 })} Public site</a></div>`);
-    HX.mount($('#hx-header'), html`<div class="app-top-in"><span class="eyebrow" id="top-team">Team workspace</span><div class="nav-tools">${bell()}${themeBtn()}<button class="btn btn-ghost btn-sm" data-logout>${icon('log-out', { size: 15 })}<span class="hide-sm">Sign out</span></button></div></div>`);
-    $('[data-logout]').addEventListener('click', async () => { try { await HX.api.post('/auth/logout'); } catch (e) { HX.toast(e.message, 'err'); return; } HX.session.clear('participant'); location.replace('login.html'); });
+    const page = HX.page, executive = HX.session.get('role') === 'executive';
+    const nav = executive ? ENAV : PNAV;
+    HX.mount($('#hx-side'), html`<div class="side-brand">${brandLink(HX.url('index.html'))}</div><nav aria-label="Workspace">${nav.map((n) => html`<a href="${n[0]}" ${page === n[3] ? raw('aria-current="page"') : ''}>${icon(n[2], { size: 18 })}<span>${n[1]}</span></a>`)}</nav><div class="side-foot"><a href="${HX.url('index.html')}">${icon('arrow-left', { size: 14 })} Public site</a></div>`);
+    HX.mount($('#hx-header'), html`<div class="app-top-in"><span class="eyebrow" id="top-team">${executive ? 'Executive workspace' : 'Team workspace'}</span><div class="nav-tools">${bell()}${themeBtn()}<button class="btn btn-ghost btn-sm" data-logout>${icon('log-out', { size: 15 })}<span class="hide-sm">Sign out</span></button></div></div>`);
+    $('[data-logout]').addEventListener('click', async () => { try { await HX.api.post('/auth/logout'); } catch (e) { HX.toast(e.message, 'err'); return; } HX.session.clear('participant'); HX.session.clear('executive'); HX.session.clear('role'); location.replace(HX.url('participant/login.html')); });
     initNotifs();
   }
 
@@ -101,7 +103,7 @@
     sideToggle.addEventListener('click', () => setSide(!document.body.classList.contains('side-open')));
     $('#main').addEventListener('click', () => setSide(false));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setSide(false); });
-    $('[data-logout]').addEventListener('click', async () => { try { await HX.api.post('/auth/logout'); } catch (e) { HX.toast(e.message, 'err'); return; } HX.session.clear('admin'); location.replace('login.html'); });
+    $('[data-logout]').addEventListener('click', async () => { try { await HX.api.post('/auth/logout'); } catch (e) { HX.toast(e.message, 'err'); return; } HX.session.clear('admin'); HX.session.clear('role'); location.replace(HX.url('admin/login.html')); });
     initNotifs();
   }
 

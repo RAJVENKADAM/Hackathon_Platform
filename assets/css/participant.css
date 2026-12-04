@@ -36,3 +36,47 @@
   body.scope-participant .app-side nav a { flex-direction: column; gap: 2px; font-size: .65rem; padding: 8px 2px; text-align: center; border-left: 0; border-top: 2px solid transparent; } body.scope-participant .app-side nav a[aria-current='page'] { border-top-color: var(--accent); box-shadow: none; }
   body.scope-participant .app-main main { padding-bottom: 96px; }
 }
+
+.exec-section { margin-top: 32px; }
+.exec-section > .a-head { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.exec-section > .a-head > div { min-width: 0; }
+.exec-section > .a-head h2 { font: 700 1.2rem/1.2 var(--font-display); }
+.exec-section > .a-head p { color: var(--muted); font-size: .88rem; margin-top: 4px; }
+.exec-profile { display: flex; align-items: center; gap: 18px; padding: 18px; }
+.exec-avatar { width: 76px; height: 76px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: var(--bg-3); color: var(--accent); font: 800 2rem var(--font-display); }
+.exec-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.exec-profile-info { min-width: 0; flex: 1; }
+.exec-profile-info h2 { font: 700 1.2rem/1.2 var(--font-display); margin-block: 4px; }
+.exec-photo-actions { display: flex; align-items: end; gap: 10px; }
+.exec-photo-actions .field { min-width: min(250px, 30vw); }
+.exec-committee-grid, .exec-team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.exec-committee .panel-pad { display: grid; gap: 12px; }
+.exec-subhead { font-size: .82rem; }
+.exec-work { white-space: pre-line; color: var(--ink-2); overflow-wrap: anywhere; }
+.exec-team { min-width: 0; overflow: hidden; }
+.exec-team .panel-h > div { min-width: 0; }
+.exec-team-members { padding: 0 16px 12px; }
+.exec-team-members h4 { margin-bottom: 10px; }
+.exec-github { border-top: 1px solid var(--line); }
+.exec-github-data { margin-top: 14px; }
+.exec-github-data .commit { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 0; }
+.exec-github-data .commit > div { min-width: 0; overflow-wrap: anywhere; }
+.exec-github-data .commit small { white-space: normal; text-align: right; }
+
+@media (max-width: 760px) {
+  .exec-profile { align-items: flex-start; flex-wrap: wrap; }
+  .exec-profile-info { flex-basis: calc(100% - 100px); }
+  .exec-photo-actions { flex: 1 1 100%; align-items: stretch; flex-wrap: wrap; }
+  .exec-photo-actions .field { min-width: min(100%, 280px); flex: 1 1 220px; }
+  .exec-committee-grid, .exec-team-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 520px) {
+  .exec-profile { padding: 14px; gap: 12px; }
+  .exec-avatar { width: 60px; height: 60px; }
+  .exec-profile-info { flex-basis: calc(100% - 72px); }
+  .exec-team-members { padding-inline: 10px; }
+  .exec-team .kv { grid-template-columns: minmax(72px, auto) minmax(0, 1fr); }
+  .exec-github-data .commit { grid-template-columns: minmax(0, 1fr); }
+  .exec-github-data .commit small { text-align: left; }
+}

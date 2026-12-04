@@ -2294,3 +2294,30 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@media (max-width: 760px) {
+  .site-header,
+  .site-footer,
+  main {
+    min-width: 0;
+  }
+  .section,
+  .section-alt {
+    scroll-margin-top: calc(var(--nav-h) + 12px);
+  }
+  .page-intro .container,
+  .section-head,
+  .hero-grid,
+  .contact-card,
+  .podium article {
+    min-width: 0;
+  }
+  .page-intro p,
+  .section-head p,
+  .lede {
+    overflow-wrap: anywhere;
+  }
+  .nav-tools {
+    min-width: 0;
+  }
+}

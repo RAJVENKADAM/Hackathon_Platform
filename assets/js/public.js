@@ -130,6 +130,10 @@
             <h1 class="hero-name">
               <span class="brand-k">K</span>Quest ${year}
             </h1>
+            <p class="lede">
+              A 24-hour student hackathon hosted by Knowledge Institute of
+              Technology (KIOT), where teams turn ideas into working solutions.
+            </p>
             <dl class="hero-dates" aria-label="Hackathon dates">
               ${dates.map(
                 (d) =>
