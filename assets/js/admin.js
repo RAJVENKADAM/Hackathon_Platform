@@ -96,13 +96,19 @@
   /* ======================= dashboard / audit ======================= */
   const auditTable = (rows) => table([{ label: 'When', render: (a) => HX.fmt.dateTime(a.at), cls: 'num' }, { label: 'Admin', key: 'actor' }, { label: 'Action', render: (a) => html`<span class="chip">${a.action}</span>` }, { label: 'Area', key: 'target' }, { label: 'Detail', key: 'detail' }], rows, { icon: 'history', emptyTitle: 'No activity recorded yet', emptyText: 'Successful administrator changes will appear here.' });
   P.dashboard = async ({ el }) => {
-    HX.setTitle('Dashboard'); const [s, au] = await Promise.all([api.get('/admin/stats'), api.get('/admin/audit')]);
-    const st = (l, v, href, hot) => href
-      ? html`<a class="stat ${hot && v ? 'hot' : ''}" href="${href}"><span class="l">${l}</span><span class="v">${v}</span></a>`
+    HX.setTitle('Dashboard'); const [s, au, notifications] = await Promise.all([api.get('/admin/stats'), api.get('/admin/audit'), api.get('/notifications')]);
+    const readNotifications = new Set(HX.store.get('hx.notif.read', []));
+    const newNotificationCount = notifications.filter((notification) => !readNotifications.has(notification.id)).length;
+    const st = (l, v, href, pending) => {
+      const hasPending = pending && Number(v) > 0;
+      const label = html`<span class="l">${l}${hasPending ? html`<span class="stat-indicator" role="img" aria-label="Pending items need attention"></span>` : ''}</span>`;
+      return href
+      ? html`<a class="stat ${hasPending ? 'has-pending' : ''}" href="${href}" ${hasPending ? 'title="Pending items need attention"' : ''}>${label}<span class="v">${v}</span></a>`
       : html`<div class="stat" title="Counts distinct browsers, not repeat page views."><span class="l">${l}</span><span class="v">${v}</span></div>`;
+    };
     HX.mount(el, html`${head('Dashboard', 'Live figures for the current edition. Nothing here is estimated.', html`<a class="btn btn-ghost" href="editions.html">${icon('layers', { size: 15 })} ${s.edition.name || 'Unnamed edition'} · ${s.edition.status}</a>`)}
       <div class="stat-grid">${st('Total applications', s.applications, 'registrations.html')}${st('Pending payment verification', s.pendingPayment, 'registrations.html?payment=pending', true)}${st('Pending team approval', s.pendingApproval, 'registrations.html?approval=pending', true)}${st('Approved teams', s.approved, 'teams.html')}${st('Registered participants', s.participants, 'teams.html')}${st('Unique visitors', s.visitors)}${st('Active challenges', s.activeChallenges, 'teams.html')}${st('Pending executive applications', s.pendingExecutives, 'executives.html?status=pending', true)}</div>
-      <section><div class="a-head" style="margin-bottom:10px"><h3>Recent audit history</h3><a class="link" href="audit.html">View all</a></div>${auditTable(au.slice(0, 8))}</section>`);
+      <section><div class="a-head" style="margin-bottom:10px"><h3>Recent audit history${newNotificationCount ? html` <span class="dashboard-updates"><span class="stat-indicator" role="img" aria-label="${newNotificationCount} unread notifications"></span>${newNotificationCount} new ${newNotificationCount === 1 ? 'update' : 'updates'}</span>` : ''}</h3><a class="link" href="audit.html">View all</a></div>${auditTable(au.slice(0, 8))}</section>`);
   };
   P.audit = async ({ el }) => { HX.setTitle('Audit log'); const rows = await api.get('/admin/audit'); HX.mount(el, html`${head('Audit log', 'Every state-changing admin action, newest first. Reasons for timer changes and rejections are recorded here.')}${auditTable(rows)}`); };
 

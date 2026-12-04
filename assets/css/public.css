@@ -1043,18 +1043,34 @@
   grid-column: 1;
   grid-row: 1;
 }
-@media (max-width: 800px) {
+@media (max-width: 900px) {
   .org-big article,
   .org-big article.zig-right {
-    grid-template-columns: minmax(110px, 30vw) minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
     gap: 16px;
     padding: 16px;
   }
-  .org-big article.zig-right .org-mark {
-    grid-column: 2;
-  }
+  .org-big article.zig-right .org-mark,
   .org-big article.zig-right .org-info {
-    grid-column: 1;
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .org-mark {
+    width: 84px;
+    height: 84px;
+    aspect-ratio: auto;
+  }
+  .org-info {
+    grid-template-rows: none;
+    align-content: start;
+  }
+  .org-big .role-l {
+    margin-bottom: 0;
+  }
+  .org-description {
+    text-align: left;
   }
 }
 
