@@ -86,7 +86,7 @@
         return await HX.mock.handle(method, path, { body, token: null, query: o.query });
       }
       const url = HX.cfg.apiBaseUrl + path + (o.query ? '?' + new URLSearchParams(o.query) : '');
-      const init = { method, credentials: 'include', headers: { Accept: 'application/json' } };
+      const init = { method, credentials: 'include', cache: 'no-store', headers: { Accept: 'application/json' } };
       if (o.body) {
         const files = []; const json = collectFiles(o.body, '', files);
         if (files.length) { const fd = new FormData(); fd.append('payload', JSON.stringify(json)); files.forEach(([p, f]) => fd.append(p, f, f.name)); init.body = fd; }

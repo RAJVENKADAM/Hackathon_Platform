@@ -1304,6 +1304,9 @@ api.get(
 api.get(
   "/notifications",
   asyncRoute(async (req, res) => {
+    const scope = String(req.query.scope || "public");
+    if (!["public", "participant", "executive", "admin"].includes(scope))
+      throw fail(400, "Choose a valid notification scope.");
     const items = [];
     const add = (id, type, title, body, at, level) =>
       items.push({ id, type, title, body, at, level: level || "info" });
@@ -1389,8 +1392,8 @@ api.get(
               r,
             );
         });
-      /* per-participant: approval / payment / team updates when signed in */
-      const token = sessionToken(req, "participant");
+      /* Participant approval and payment updates belong only to participant shells. */
+      const token = scope === "participant" ? sessionToken(req, "participant") : "";
       if (token) {
         const session = await Session.findOne({
           tokenHash: digest(token),
@@ -1440,7 +1443,7 @@ api.get(
     } catch (e) {
       /* notifications are best-effort; never break the shell */
     }
-    const adminToken = sessionToken(req, "admin");
+    const adminToken = scope === "admin" ? sessionToken(req, "admin") : "";
     if (adminToken) {
       const session = await Session.findOne({
         tokenHash: digest(adminToken),
@@ -1886,7 +1889,9 @@ api.post(
         registered: true,
         role: account.role,
         status: team.approvalStatus,
+        paymentStatus: team.paymentStatus,
         teamName: team.name,
+        teamId: team.teamId || "",
         message:
           team.approvalStatus === "approved"
             ? "This email is already approved. Sign in."

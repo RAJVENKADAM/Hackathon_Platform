@@ -5,6 +5,42 @@
   const P = HX.pages;
   const yr = () => HX.cfg.yearOptions;
   const nextSteps = (items) => html`<ol class="next-list">${items.map((s) => html`<li><div><b>${s[0]}</b><p>${s[1]}</p></div></li>`)}</ol>`;
+  const watchApprovalStatus = (host, email, initial, render, hasPending) => {
+    let checking = false, lastChecked = 0, pending = hasPending(initial);
+    let timer;
+    const check = async (button) => {
+      if (!pending || checking || Date.now() - lastChecked < 60000) return;
+      checking = true;
+      lastChecked = Date.now();
+      if (button) { button.disabled = true; button.classList.add('is-loading'); }
+      try {
+        const status = await HX.api.post('/auth/registration-status', { email });
+        if (!status.registered) throw new Error('No application was found for this email.');
+        render(status);
+        pending = hasPending(status);
+        const error = $('[data-status-error]', host);
+        if (error) { error.textContent = ''; error.hidden = true; }
+        const refreshButton = $('[data-refresh-status]', host);
+        if (refreshButton) refreshButton.hidden = !pending;
+        if (!pending && timer) clearInterval(timer);
+      } catch (error) {
+        const message = $('[data-status-error]', host);
+        if (message) { message.textContent = 'Could not refresh status: ' + error.message; message.hidden = false; }
+      } finally {
+        checking = false;
+        if (button) { button.disabled = false; button.classList.remove('is-loading'); }
+      }
+    };
+    HX.on(host, 'click', '[data-refresh-status]', (e, button) => check(button));
+    const refreshWhenActive = () => { if (!document.hidden) check(); };
+    const refreshButton = $('[data-refresh-status]', host);
+    if (refreshButton) refreshButton.hidden = !pending;
+    if (pending) {
+      timer = window.setInterval(refreshWhenActive, 60000);
+      document.addEventListener('visibilitychange', refreshWhenActive);
+      window.addEventListener('focus', refreshWhenActive);
+    }
+  };
 
   /* ----------------------------- generic wizard ----------------------------- */
   function wizard(el, cfg) {
@@ -29,6 +65,7 @@
     const showForm = (m) => { const e = $('.form-err', el); e.textContent = m; e.hidden = !m; };
     async function go() {
       const s = steps[i], form = $('form', el), btn = $('[data-next]', el); showForm('');
+      if (btn.disabled) return;
       const defs = defsOf(s).map((d) => (d.type === 'file' && st[d.name] ? Object.assign({}, d, { current: true }) : d));
       if (defs.length) {
         const vals = HX.fields.read(form, defs), errs = HX.fields.validate(defs, vals); HX.fields.showErrors(form, errs);
@@ -36,8 +73,10 @@
         defs.forEach((d) => { if (d.type === 'heading') return; if (d.type === 'file' && !vals[d.name]) return; st[d.name] = vals[d.name]; });
       }
       if (s.check) {
+        btn.disabled = true; btn.classList.add('is-loading');
         try { const m = await s.check(st, form); if (m) { showForm(m); return; } }
         catch (e) { showForm(e.message || 'Could not verify this information. Try again.'); return; }
+        finally { btn.disabled = false; btn.classList.remove('is-loading'); }
       }
       if (i === steps.length - 1) {
         btn.disabled = true; btn.classList.add('is-loading');
@@ -108,11 +147,22 @@
     ];
     wizard(el, { title: 'Team leader registration', steps, state: st, submitLabel: 'Submit application', needs: ['Name, email and phone of every member', fee ? 'Transaction reference for ' + HX.fmt.money(fee) + ' per person' : 'Nothing else — no fee configured'],
       submit: (s) => HX.api.post('/register/leader', { password: s.password, teamName: s.teamName, teamSize: s.teamSize, domainId: s.domainId, name: s.name, email: s.email, phone: s.phone, college: s.college, department: s.department, year: s.year, section: s.section, members: s.members, payment: total() ? { payerName: s.payerName, reference: s.payRef, amount: s.payAmount, date: s.payDate } : null }),
-      success: (host, r) => HX.mount(host, html`<section class="section"><div class="container success"><div class="success-mark">${icon('check', { size: 34, stroke: 2.5 })}</div><div><span class="eyebrow">Application submitted</span><h1 style="margin-top:14px">${r.teamName} is in the queue.</h1></div>
+      success: (host, r, state) => {
+        HX.mount(host, html`<section class="section"><div class="container success"><div class="success-mark">${icon('check', { size: 34, stroke: 2.5 })}</div><div><span class="eyebrow">Application submitted</span><h1 style="margin-top:14px">${r.teamName} is in the queue.</h1></div>
         <div class="ref-box"><div><small class="muted">Application reference</small><br><b>${r.ref}</b></div><button class="btn btn-ghost btn-sm" data-copy="${r.ref}">${icon('copy', { size: 14 })} Copy</button></div>
-        <div class="row">${HX.status('payment', r.paymentStatus)}${HX.status('approval', r.approvalStatus)}</div>
+        <div class="row" data-application-status aria-live="polite"></div><p class="muted" data-status-message aria-live="polite"></p><p class="form-err" data-status-error role="alert" hidden></p><button type="button" class="btn btn-ghost btn-sm" data-refresh-status>Check status</button>
         <div><h3 style="margin-bottom:12px">What happens next</h3>${nextSteps([['Application review', 'The organisers review the roster and any applicable payment.'], ['Team approval', 'Once approved, a Team ID is generated and shown in your workspace.'], ['Leader access', 'Only the team leader signs in with the email and password created during registration.']])}</div>
-        <div class="row"><a class="btn btn-primary" href="${HX.url('participant/login.html')}">Open workspace ${icon('arrow-right', { size: 16 })}</a><a class="btn btn-ghost" href="${HX.url('index.html')}">Back to home</a></div></div></section>`) });
+        <div class="row"><a class="btn btn-primary" href="${HX.url('participant/login.html')}">Open workspace ${icon('arrow-right', { size: 16 })}</a><a class="btn btn-ghost" href="${HX.url('index.html')}">Back to home</a></div></div></section>`);
+        const render = (status) => {
+          HX.mount($('[data-application-status]', host), html`${HX.status('payment', status.paymentStatus)}${HX.status('approval', status.status)}${status.teamId ? html`<span class="chip">${status.teamId}</span>` : ''}`);
+          $('[data-status-message]', host).textContent = status.status === 'approved'
+            ? 'Your team is approved. Sign in to open the workspace.'
+            : 'Your application status updates automatically when the organisers review it.';
+        };
+        const initialStatus = Object.assign({}, r, { status: r.approvalStatus });
+        render(initialStatus);
+        watchApprovalStatus(host, state.email, initialStatus, render, (status) => status.status === 'pending' || status.paymentStatus === 'pending');
+      } });
     HX.on(el, 'click', '[data-copy]', (e, b) => HX.copy(b.dataset.copy));
   };
 
@@ -191,6 +241,16 @@
     ];
     wizard(el, { title: 'Executive registration', steps, state: st, submitLabel: 'Submit application', needs: ['A clear photograph', 'Your club and designation'],
       submit: (s) => HX.api.post('/register/executive', { name: s.name, email: s.email, password: s.password, clubIds: s.clubIds, designationId: s.designationId, year: s.year, section: s.section, linkedinUrl: s.linkedinUrl || '', photo: { dataUrl: s.photoCrop } }),
-      success: (host, r) => HX.mount(host, html`<section class="section"><div class="container success"><div class="success-mark">${icon('check', { size: 34, stroke: 2.5 })}</div><div><span class="eyebrow">Application received</span><h1 style="margin-top:14px">Thanks, ${r.name}.</h1></div><div class="row">${HX.status('exec', 'pending')}</div>${nextSteps([['Admin review', 'Your password-protected account becomes active when an admin approves your application.'], ['Members Dashboard', 'After approval, sign in from the common login to open your committee and mentor workspace.']])}<div class="row"><a class="btn btn-primary" href="${HX.url('participant/login.html')}">Go to common login</a><a class="btn btn-ghost" href="${HX.url('index.html')}">Back to home</a></div></div></section>`) });
+      success: (host, r, state) => {
+        HX.mount(host, html`<section class="section"><div class="container success"><div class="success-mark">${icon('check', { size: 34, stroke: 2.5 })}</div><div><span class="eyebrow">Application received</span><h1 style="margin-top:14px">Thanks, ${r.name}.</h1></div><div class="row" data-application-status aria-live="polite"></div><p class="muted" data-status-message aria-live="polite"></p><p class="form-err" data-status-error role="alert" hidden></p><button type="button" class="btn btn-ghost btn-sm" data-refresh-status>Check status</button>${nextSteps([['Admin review', 'Your password-protected account becomes active when an admin approves your application.'], ['Members Dashboard', 'After approval, sign in from the common login to open your committee and mentor workspace.']])}<div class="row"><a class="btn btn-primary" href="${HX.url('participant/login.html')}">Go to common login</a><a class="btn btn-ghost" href="${HX.url('index.html')}">Back to home</a></div></div></section>`);
+        const render = (status) => {
+          HX.mount($('[data-application-status]', host), HX.status('exec', status.status));
+          $('[data-status-message]', host).textContent = status.status === 'approved'
+            ? 'Your application is approved. Sign in to open your workspace.'
+            : 'Your application status updates automatically when the admin reviews it.';
+        };
+        render(r);
+        watchApprovalStatus(host, state.email, r, render, (status) => status.status === 'pending');
+      } });
   };
 })(window.HX);

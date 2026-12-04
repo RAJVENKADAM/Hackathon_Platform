@@ -150,14 +150,16 @@
     const f = $("form", el);
     HX.fields.bind(f);
     HX.passwordToggle(f);
+    const submitButton = $("button", f);
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (submitButton.disabled) return;
       const values = HX.fields.read(f, defs),
         errors = HX.fields.validate(defs, values);
       HX.fields.showErrors(f, errors);
       if (Object.keys(errors).length) return;
-      const button = $("button", f);
-      button.classList.add("is-loading");
+      submitButton.disabled = true;
+      submitButton.classList.add("is-loading");
       try {
         const result = await HX.api.post("/auth/login", values);
         HX.session.set("role", result.role);
@@ -176,7 +178,8 @@
             ? HX.url(next)
             : HX.url("participant/dashboard.html");
       } catch (error) {
-        button.classList.remove("is-loading");
+        submitButton.disabled = false;
+        submitButton.classList.remove("is-loading");
         const message = $(".form-err", f);
         message.textContent = error.message;
         message.hidden = false;

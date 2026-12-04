@@ -22,25 +22,27 @@
   function bell() { return html`<div class="notif"><button class="btn btn-icon btn-ghost" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="notif-panel" aria-label="Notifications">${icon('bell')}<i class="notif-n" hidden></i></button><div class="notif-panel" id="notif-panel" hidden><header><b>Notifications</b><button class="link-btn" data-readall>Mark all read</button></header><div class="notif-list" aria-live="polite"></div></div></div>`; }
   async function initNotifs() {
     const btn = $('#bell'); if (!btn) return; const panel = $('#notif-panel'), list = $('.notif-list', panel), dot = $('.notif-n', btn);
+    const scope = HX.scope === 'admin' ? 'admin' : HX.scope === 'participant' ? (HX.session.get('role') === 'executive' ? 'executive' : 'participant') : 'public';
+    const readKey = RK + '.' + scope, dismissedKey = 'hx.announce.dismissed.' + scope;
     let items = [];
-    const read = () => new Set(HX.store.get(RK, []));
+    const read = () => new Set(HX.store.get(readKey, []));
     const paint = () => {
       const r = read(), n = items.filter((x) => !r.has(x.id)).length; dot.hidden = !n; dot.textContent = n > 9 ? '9+' : n;
       HX.mount(list, items.length ? items.map((x) => html`<article class="notif-item ${r.has(x.id) ? '' : 'unread'} lv-${x.level}"><span class="notif-ic">${icon(x.type === 'deadline' || x.level === 'warn' ? 'clock' : x.type === 'approval' || x.type === 'payment' ? 'shield-check' : x.type === 'challenge' ? 'timer' : 'megaphone', { size: 16 })}</span><div><b>${x.title}</b><p>${x.body}</p><time>${HX.fmt.rel(x.at)}</time></div></article>`) : html`<p class="notif-empty">You're all caught up. Notifications appear here when something needs your attention.</p>`);
     };
-    try { items = await HX.api.get('/notifications'); } catch (e) { if (HX.scope === 'admin') HX.toast(e.message || 'Could not load notifications.', 'err'); items = []; }
-    paint(); setBanner(items.find((x) => x.level === 'err' || x.level === 'warn'));
+    try { items = await HX.api.get('/notifications', { query: { scope } }); } catch (e) { if (HX.scope === 'admin') HX.toast(e.message || 'Could not load notifications.', 'err'); items = []; }
+    paint(); setBanner(items.find((x) => x.level === 'err' || x.level === 'warn'), dismissedKey);
     const toggle = (open) => { panel.hidden = !open; btn.setAttribute('aria-expanded', open); if (open) paint(); };
     btn.addEventListener('click', (e) => { e.stopPropagation(); toggle(panel.hidden); });
     document.addEventListener('click', (e) => { if (!panel.hidden && !e.target.closest('.notif')) toggle(false); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { toggle(false); btn.focus(); } });
-    $('[data-readall]', panel).addEventListener('click', () => { HX.store.set(RK, items.map((x) => x.id)); paint(); });
+    $('[data-readall]', panel).addEventListener('click', () => { HX.store.set(readKey, items.map((x) => x.id)); paint(); });
   }
   /* slim top-bar announcement for the most urgent notification */
-  function setBanner(n) {
-    const host = $('#hx-announce'); if (!host || !n || HX.store.get('hx.announce.dismissed') === n.id) { if (host) host.hidden = true; return; }
+  function setBanner(n, dismissedKey) {
+    const host = $('#hx-announce'); if (!host || !n || HX.store.get(dismissedKey) === n.id) { if (host) host.hidden = true; return; }
     host.hidden = false; HX.mount(host, html`<div class="container announce-in lv-${n.level}">${icon('megaphone', { size: 15 })}<span><b>${n.title}.</b> ${n.body}</span><button class="btn btn-icon btn-subtle" aria-label="Dismiss" data-dismiss>${icon('x', { size: 14 })}</button></div>`);
-    $('[data-dismiss]', host).addEventListener('click', () => { HX.store.set('hx.announce.dismissed', n.id); host.hidden = true; });
+    $('[data-dismiss]', host).addEventListener('click', () => { HX.store.set(dismissedKey, n.id); host.hidden = true; });
   }
 
 

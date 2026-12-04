@@ -14,6 +14,7 @@ const models = {
   Account: mongoose.model("Account"),
   AuditEntry: mongoose.model("AuditEntry"),
   Club: mongoose.model("Club"),
+  Config: mongoose.model("Config"),
   Designation: mongoose.model("Designation"),
   Domain: mongoose.model("Domain"),
   Executive: mongoose.model("Executive"),
@@ -34,6 +35,16 @@ afterEach(async () => {
 
 function query(value) {
   return { lean: () => Promise.resolve(value) };
+}
+
+function findQuery(value) {
+  const result = {
+    lean: () => Promise.resolve(value),
+    limit: () => result,
+    select: () => result,
+    sort: () => result,
+  };
+  return result;
 }
 
 function stubApprovedExecutive() {
@@ -410,6 +421,126 @@ describe("session and executive registration", () => {
     expect(response.status).toBe(403);
     expect(body.message).toContain("pending");
     expect(createSession).not.toHaveBeenCalled();
+  });
+
+  it("returns the latest executive approval status for status refreshes", async () => {
+    vi.spyOn(models.Account, "findOne").mockReturnValue(
+      query({ role: "executive" }),
+    );
+    vi.spyOn(models.Team, "findOne").mockReturnValue(query(null));
+    vi.spyOn(models.Executive, "findOne").mockReturnValue(
+      query({ status: "approved" }),
+    );
+
+    const response = await request("POST", "/auth/registration-status", {
+      email: "alex@example.com",
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      registered: true,
+      role: "executive",
+      status: "approved",
+    });
+  });
+
+  it("returns the latest approved team and payment status for status refreshes", async () => {
+    vi.spyOn(models.Account, "findOne").mockReturnValue(
+      query({ role: "participant" }),
+    );
+    vi.spyOn(models.Team, "findOne").mockReturnValue(
+      query({
+        approvalStatus: "approved",
+        paymentStatus: "verified",
+        name: "Example Team",
+        teamId: "T27-001",
+      }),
+    );
+    vi.spyOn(models.Executive, "findOne").mockReturnValue(query(null));
+
+    const response = await request("POST", "/auth/registration-status", {
+      email: "alex@example.com",
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      registered: true,
+      role: "participant",
+      status: "approved",
+      paymentStatus: "verified",
+      teamId: "T27-001",
+    });
+  });
+
+  it("keeps admin approval notifications out of participant sessions in shared browsers", async () => {
+    vi.spyOn(models.Config, "findOne").mockReturnValue(query(null));
+    vi.spyOn(models.Resource, "find").mockImplementation(() => findQuery([]));
+    vi.spyOn(models.Session, "findOne").mockImplementation(({ role }) =>
+      query(role === "participant" ? { email: "leader@example.com" } : null),
+    );
+    vi.spyOn(models.Account, "findOne").mockReturnValue(
+      query({ ownerId: "team-1" }),
+    );
+    vi.spyOn(models.Team, "findOne").mockReturnValue(
+      query({
+        id: "team-1",
+        approvalStatus: "pending",
+        paymentStatus: "pending",
+        createdAt: new Date(),
+      }),
+    );
+    const pendingTeams = vi
+      .spyOn(models.Team, "find")
+      .mockReturnValue(findQuery([{ createdAt: new Date() }]));
+    const pendingExecutives = vi
+      .spyOn(models.Executive, "find")
+      .mockReturnValue(findQuery([{ createdAt: new Date() }]));
+
+    const response = await request(
+      "GET",
+      "/notifications?scope=participant",
+      undefined,
+      "kquest_admin=valid-admin; kquest_participant=valid-participant",
+    );
+    const notifications = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(notifications.map((item) => item.title)).toContain(
+      "Application pending",
+    );
+    expect(notifications.map((item) => item.title)).not.toContain(
+      "Team applications need review",
+    );
+    expect(pendingTeams).not.toHaveBeenCalled();
+    expect(pendingExecutives).not.toHaveBeenCalled();
+  });
+
+  it("sends pending application notifications only to the admin scope", async () => {
+    vi.spyOn(models.Config, "findOne").mockReturnValue(query(null));
+    vi.spyOn(models.Resource, "find").mockImplementation(() => findQuery([]));
+    vi.spyOn(models.Session, "findOne").mockImplementation(({ role }) =>
+      query(role === "admin" ? { email: "admin@example.com" } : null),
+    );
+    vi.spyOn(models.Team, "find").mockReturnValue(
+      findQuery([{ createdAt: new Date() }]),
+    );
+    vi.spyOn(models.Executive, "find").mockReturnValue(
+      findQuery([{ createdAt: new Date() }]),
+    );
+
+    const response = await request(
+      "GET",
+      "/notifications?scope=admin",
+      undefined,
+      "kquest_admin=valid-admin; kquest_participant=valid-participant",
+    );
+    const notifications = await response.json();
+    const titles = notifications.map((item) => item.title);
+
+    expect(response.status).toBe(200);
+    expect(titles).toContain("Team applications need review");
+    expect(titles).toContain("Executive applications need review");
+    expect(titles).not.toContain("Application pending");
   });
 
   it("limits executive GitHub access to teams assigned to that executive", async () => {

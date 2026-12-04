@@ -6,6 +6,13 @@
   const head = (t, s, actions) => html`<div class="a-head"><div><h1>${t}</h1>${s ? html`<p>${s}</p>` : ''}</div><div class="row">${actions || ''}</div></div>`;
   const toast = (e) => HX.toast(e.message || String(e), 'err');
   const guard = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { toast(e); } };
+  const withButtonLoading = async (button, action) => {
+    if (button.disabled) return;
+    button.disabled = true;
+    button.classList.add('is-loading');
+    try { return await action(); }
+    finally { button.disabled = false; button.classList.remove('is-loading'); }
+  };
   const clean = (v) => { const o = {}; Object.keys(v).forEach((k) => { if (v[k] instanceof File) return; o[k] = v[k]; }); return o; };
   const imgData = (file, max) => new Promise((res, rej) => { const i = new Image(), u = URL.createObjectURL(file); i.onload = () => { URL.revokeObjectURL(u); const r = Math.min(1, max / Math.max(i.width, i.height)), cv = document.createElement('canvas'); cv.width = i.width * r; cv.height = i.height * r; const ctx = cv.getContext('2d'); if (!ctx) return rej(new Error('Could not process the uploaded image.')); ctx.drawImage(i, 0, 0, cv.width, cv.height); res(cv.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.82)); }; i.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Could not read the uploaded image.')); }; i.src = u; });
   const sw = (on) => (on ? HX.badge('Yes', 'ok') : HX.badge('No'));
@@ -90,14 +97,32 @@
     HX.mount(el, html`<div class="auth-card"><div><span class="lockup">${icon('lock', { size: 14 })} Restricted</span><h1 style="margin-top:14px">Admin sign in</h1><p class="muted" style="margin-top:8px">Sign in with the administrator credentials configured on the server.</p></div><form novalidate>${HX.fields.render([{ name: 'username', label: 'Administrator email', type: 'email', required: true, autocomplete: 'username' }, { name: 'password', label: 'Password', type: 'password', required: true, autocomplete: 'current-password' }], {})}<p class="form-err" role="alert" hidden></p><button class="btn btn-primary btn-lg">Sign in</button></form></div>`);
     const f = $('form', el); HX.fields.bind(f);
     HX.passwordToggle(f);
-    f.addEventListener('submit', async (e) => { e.preventDefault(); const v = HX.fields.read(f, [{ name: 'username' }, { name: 'password' }]); const b = $('button', f); b.classList.add('is-loading'); try { const r = await api.post('/auth/admin/login', v); HX.session.set('admin', r.token); location.href = 'dashboard.html'; } catch (x) { b.classList.remove('is-loading'); const fe = $('.form-err', f); fe.textContent = x.message; fe.hidden = false; } });
+    const submitButton = $('button', f);
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (submitButton.disabled) return;
+      const v = HX.fields.read(f, [{ name: 'username' }, { name: 'password' }]);
+      submitButton.disabled = true;
+      submitButton.classList.add('is-loading');
+      try {
+        const r = await api.post('/auth/admin/login', v);
+        HX.session.set('admin', r.token);
+        location.href = 'dashboard.html';
+      } catch (x) {
+        submitButton.disabled = false;
+        submitButton.classList.remove('is-loading');
+        const fe = $('.form-err', f);
+        fe.textContent = x.message;
+        fe.hidden = false;
+      }
+    });
   };
 
   /* ======================= dashboard / audit ======================= */
   const auditTable = (rows) => table([{ label: 'When', render: (a) => HX.fmt.dateTime(a.at), cls: 'num' }, { label: 'Admin', key: 'actor' }, { label: 'Action', render: (a) => html`<span class="chip">${a.action}</span>` }, { label: 'Area', key: 'target' }, { label: 'Detail', key: 'detail' }], rows, { icon: 'history', emptyTitle: 'No activity recorded yet', emptyText: 'Successful administrator changes will appear here.' });
   P.dashboard = async ({ el }) => {
-    HX.setTitle('Dashboard'); const [s, au, notifications] = await Promise.all([api.get('/admin/stats'), api.get('/admin/audit'), api.get('/notifications')]);
-    const readNotifications = new Set(HX.store.get('hx.notif.read', []));
+    HX.setTitle('Dashboard'); const [s, au, notifications] = await Promise.all([api.get('/admin/stats'), api.get('/admin/audit'), api.get('/notifications', { query: { scope: 'admin' } })]);
+    const readNotifications = new Set(HX.store.get('hx.notif.read.admin', []));
     const newNotificationCount = notifications.filter((notification) => !readNotifications.has(notification.id)).length;
     const st = (l, v, href, pending) => {
       const hasPending = pending && Number(v) > 0;
@@ -150,7 +175,17 @@
   function teamDrawer(t0, mode, reload) {
     let t = t0; const m = HX.modal({ title: t.name, drawer: true, body: '' });
     const lead = () => t.members.find((x) => x.role === 'leader') || {};
-    const doAct = (path, body, ok) => guard(async () => { t = await api.post('/admin/teams/' + t.id + path, body); t = (await api.get('/admin/teams', { query: { limit: 200 } })).find((x) => x.id === t.id); HX.toast(ok || 'Done', 'ok'); reload(); draw(); });
+    const doAct = (path, body, ok, button) => guard(async () => {
+      await withButtonLoading(button, async () => {
+        t = await api.post('/admin/teams/' + t.id + path, body);
+        const latest = (await api.get('/admin/teams', { query: { limit: 200 } })).find((x) => x.id === t.id);
+        if (!latest) throw new Error('The updated team could not be reloaded.');
+        t = latest;
+        HX.toast(ok || 'Done', 'ok');
+        await reload();
+        draw();
+      });
+    })();
     const ask = (title, label, req) => HX.formModal({ title, size: 'sm', fields: [{ name: 'reason', label, type: 'textarea', required: req !== false, full: true }], submitLabel: 'Confirm' });
     function draw() {
       const ch = t.challenge;
@@ -165,25 +200,27 @@
         <section class="drawer-sec"><h4>History</h4><div><ul class="hist">${(Array.isArray(t.history) ? t.history : []).slice().reverse().map((h) => html`<li><time>${HX.fmt.dateTime(h.at)}</time>${h.text}</li>`)}</ul></div></section>`);
     }
     (async () => { m.mentors = (await api.get('/admin/executives', { query: { limit: 200 } })).filter((x) => x.status === 'approved' && x.isMentor); draw(); })();
-    HX.on(m.body, 'click', '[data-delete-team]', guard(async () => {
+    HX.on(m.body, 'click', '[data-delete-team]', guard(async (e, button) => {
       if (!(await HX.confirm({
         title: 'Permanently delete team?',
         message: 'This permanently deletes ' + t.name + ', every participant account and credential, sessions, verification codes, reviews and repository analysis. This cannot be undone.',
         confirmLabel: 'Delete all data',
         tone: 'danger',
       }))) return;
-      await api.del('/admin/teams/' + t.id);
-      m.close();
-      HX.toast('Team and participant data permanently deleted', 'ok');
-      await reload();
+      await withButtonLoading(button, async () => {
+        await api.del('/admin/teams/' + t.id);
+        m.close();
+        HX.toast('Team and participant data permanently deleted', 'ok');
+        await reload();
+      });
     }));
-    HX.on(m.body, 'click', '[data-pay]', async (e, b) => { const s = b.dataset.pay; let note = ''; if (s === 'rejected') { const r = await ask('Reject payment', 'Reason (shared with the team)'); if (!r) return; note = r.reason; } await doAct('/payment', { status: s, note }, 'Payment ' + s)(); });
-    HX.on(m.body, 'click', '[data-ap]', async (e, b) => { const s = b.dataset.ap; let reason = ''; if (s === 'rejected' || s === 'correction') { const r = await ask(s === 'rejected' ? 'Reject team' : 'Request correction', s === 'rejected' ? 'Rejection reason' : 'What needs correcting?'); if (!r) return; reason = r.reason; } await doAct('/approval', { status: s, reason }, 'Team ' + s)(); });
-    HX.on(m.body, 'click', '[data-lead]', async (e, b) => { if (await HX.confirm({ title: 'Transfer leadership?', message: 'The new leader controls the challenge clock, problem and repository.', confirmLabel: 'Transfer' })) doAct('/leader', { memberId: b.dataset.lead }, 'Leadership transferred')(); });
-    HX.on(m.body, 'click', '[data-rmm]', async (e, b) => { if (await HX.confirm({ title: 'Remove member?', message: 'They lose access to the team workspace.', confirmLabel: 'Remove', tone: 'danger' })) doAct('/remove-member', { memberId: b.dataset.rmm }, 'Member removed')(); });
-    HX.on(m.body, 'click', '[data-lock]', (e, b) => doAct('/lock', { locked: b.dataset.lock === '1' }, 'Membership updated')());
-    HX.on(m.body, 'click', '[data-mentor]', () => doAct('/mentor', { execId: $('#mn', m.body).value || null }, 'Mentor updated')());
-    HX.on(m.body, 'click', '[data-ch]', async (e, b) => { const r = await HX.formModal({ title: b.dataset.ch === 'extend' ? 'Extend challenge time' : 'Reopen challenge window', size: 'sm', fields: [{ name: 'minutes', label: 'Minutes', type: 'number', required: true, min: 1, default: 30 }, { name: 'reason', label: 'Reason (recorded in audit log)', type: 'textarea', required: true, full: true }], submitLabel: 'Apply' }); if (r) doAct('/challenge', { action: b.dataset.ch, minutes: r.minutes, reason: r.reason }, 'Timer updated')(); });
+    HX.on(m.body, 'click', '[data-pay]', async (e, b) => { const s = b.dataset.pay; let note = ''; if (s === 'rejected') { const r = await ask('Reject payment', 'Reason (shared with the team)'); if (!r) return; note = r.reason; } await doAct('/payment', { status: s, note }, 'Payment ' + s, b); });
+    HX.on(m.body, 'click', '[data-ap]', async (e, b) => { const s = b.dataset.ap; let reason = ''; if (s === 'rejected' || s === 'correction') { const r = await ask(s === 'rejected' ? 'Reject team' : 'Request correction', s === 'rejected' ? 'Rejection reason' : 'What needs correcting?'); if (!r) return; reason = r.reason; } await doAct('/approval', { status: s, reason }, 'Team ' + s, b); });
+    HX.on(m.body, 'click', '[data-lead]', async (e, b) => { if (await HX.confirm({ title: 'Transfer leadership?', message: 'The new leader controls the challenge clock, problem and repository.', confirmLabel: 'Transfer' })) await doAct('/leader', { memberId: b.dataset.lead }, 'Leadership transferred', b); });
+    HX.on(m.body, 'click', '[data-rmm]', async (e, b) => { if (await HX.confirm({ title: 'Remove member?', message: 'They lose access to the team workspace.', confirmLabel: 'Remove', tone: 'danger' })) await doAct('/remove-member', { memberId: b.dataset.rmm }, 'Member removed', b); });
+    HX.on(m.body, 'click', '[data-lock]', (e, b) => doAct('/lock', { locked: b.dataset.lock === '1' }, 'Membership updated', b));
+    HX.on(m.body, 'click', '[data-mentor]', (e, b) => doAct('/mentor', { execId: $('#mn', m.body).value || null }, 'Mentor updated', b));
+    HX.on(m.body, 'click', '[data-ch]', async (e, b) => { const r = await HX.formModal({ title: b.dataset.ch === 'extend' ? 'Extend challenge time' : 'Reopen challenge window', size: 'sm', fields: [{ name: 'minutes', label: 'Minutes', type: 'number', required: true, min: 1, default: 30 }, { name: 'reason', label: 'Reason (recorded in audit log)', type: 'textarea', required: true, full: true }], submitLabel: 'Apply' }); if (r) await doAct('/challenge', { action: b.dataset.ch, minutes: r.minutes, reason: r.reason }, 'Timer updated', b); });
     m.body.addEventListener('click', (e) => { const z = e.target.closest('[data-zoom]'); if (z) HX.modal({ title: 'Document preview', size: 'lg', body: html`<img src="${z.src}" alt="" style="max-height:70vh;margin:auto">` }); });
   }
   function teamsPage(mode) {
@@ -227,7 +264,13 @@
     }
     el.addEventListener('input', HX.debounce((e) => { if (e.target.dataset.f && e.target.tagName === 'INPUT') { f[e.target.dataset.f] = e.target.value; const p = e.target.selectionStart, k = e.target.dataset.f; draw(); const n = $('[data-f=' + k + ']', el); n.focus(); n.setSelectionRange(p, p); } }, 200));
     el.addEventListener('change', (e) => { if (e.target.dataset.f && e.target.tagName === 'SELECT') { f[e.target.dataset.f] = e.target.value; draw(); } });
-    HX.on(el, 'click', '[data-st]', guard(async (e, b) => { await api.put('/admin/executives/' + b.dataset.id, { status: b.dataset.st }); HX.toast('Updated', 'ok'); load(); }));
+    HX.on(el, 'click', '[data-st]', guard(async (e, b) => {
+      await withButtonLoading(b, async () => {
+        await api.put('/admin/executives/' + b.dataset.id, { status: b.dataset.st });
+        HX.toast('Updated', 'ok');
+        await load();
+      });
+    }));
     HX.on(el, 'click', '[data-vis]', guard(async (e, b) => { const x = rows.find((r) => r.id === b.dataset.vis); await api.put('/admin/executives/' + x.id, { visible: x.visible === false }); load(); }));
     HX.on(el, 'click', '[data-place]', guard(async (e, b) => { const x = rows.find((r) => r.id === b.dataset.place); const result = await HX.formModal({ title: 'Set public row and place', size: 'sm', values: { rowId: x.rowId || (opts.rows[0] || {}).id, place: x.rowId ? x.order : 1 }, fields: [{ name: 'rowId', label: 'Public row', type: 'select', required: true, options: opts.rows.map((r) => ({ value: r.id, label: r.name })) }, { name: 'place', label: 'Place within row', type: 'number', required: true, min: 1, step: 1, hint: 'People at this place and below will move down.' }], submitLabel: 'Save placement', onSubmit: (v) => api.put('/admin/executives/' + x.id + '/placement', { rowId: v.rowId, place: v.place }) }); if (result) { HX.toast('Row and place saved; other people shifted down as needed', 'ok'); await load(); } }));
     HX.on(el, 'click', '[data-del]', guard(async (e, b) => { const x = rows.find((r) => r.id === b.dataset.del); if (await HX.confirm({ title: 'Permanently delete executive?', message: 'Deletes ' + x.name + ' and removes their committee and mentor assignments. This cannot be undone.', confirmLabel: 'Delete all data', tone: 'danger' })) { await api.del('/admin/executives/' + x.id); HX.toast('Executive application permanently deleted', 'ok'); load(); } }));

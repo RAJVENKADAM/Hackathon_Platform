@@ -536,6 +536,7 @@
         btn = $("[data-submit]", m.el);
       HX.fields.bind(form);
       const go = async () => {
+        if (btn.disabled) return;
         const vals = HX.fields.read(form, o.fields),
           errs = HX.fields.validate(o.fields, vals);
         HX.fields.showErrors(form, errs);
