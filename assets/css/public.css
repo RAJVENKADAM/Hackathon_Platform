@@ -926,7 +926,7 @@
   padding: clamp(18px, 3vw, 32px);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
-  align-items: center;
+  align-items: stretch;
   background: var(--bg-2);
   min-width: 0;
 }
@@ -971,7 +971,9 @@
 }
 .org-info {
   display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   justify-items: start;
+  align-content: stretch;
   gap: 10px;
   width: 100%;
   min-width: 0;
@@ -991,24 +993,47 @@
   margin: 0;
   color: var(--ink-2);
   line-height: 1.65;
+  text-align: justify;
+  text-justify: inter-word;
   overflow-wrap: anywhere;
 }
 .org-visit {
+  position: relative;
   display: inline-flex;
   width: fit-content;
+  min-height: 42px;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 9px 13px;
-  border: 1px solid var(--accent-line);
-  background: var(--accent-soft);
-  color: var(--accent-2);
+  padding: 10px 17px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r);
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
   font-size: 0.82rem;
   font-weight: 650;
-  transition: background-color 0.2s ease, transform 0.2s ease;
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--accent) 20%, transparent);
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
 }
 .org-visit:hover {
-  background: color-mix(in srgb, var(--accent) 16%, var(--bg));
-  transform: translateY(-1px);
+  border-color: var(--accent-2);
+  background: var(--accent-2);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 28%, transparent);
+  transform: translateY(-2px);
+}
+.org-visit:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.org-visit .icon {
+  transition: transform 0.2s ease;
+}
+.org-visit:hover .icon {
+  transform: translate(2px, -2px);
 }
 .org-big article.zig-right .org-mark {
   grid-column: 2;

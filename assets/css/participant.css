@@ -42,7 +42,7 @@
 .exec-section > .a-head > div { min-width: 0; }
 .exec-section > .a-head h2 { font: 700 1.2rem/1.2 var(--font-display); }
 .exec-section > .a-head p { color: var(--muted); font-size: .88rem; margin-top: 4px; }
-.exec-profile { display: grid; grid-template-columns: 132px minmax(0, 1fr) 36px; align-items: start; gap: 24px; padding: 24px; }
+.exec-profile { display: grid; grid-template-columns: 132px minmax(0, 1fr) 36px; align-items: center; gap: 24px; padding: 24px; border-color: var(--line-2); background: linear-gradient(125deg, color-mix(in srgb, var(--accent) 6%, var(--bg)) 0%, var(--bg) 56%, var(--bg-2) 100%); box-shadow: var(--shadow-1); }
 .exec-avatar-wrap { position: relative; flex: none; }
 .exec-avatar { width: 132px; height: 132px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: var(--bg-3); color: var(--accent); font: 800 3rem var(--font-display); }
 .exec-avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -50,16 +50,19 @@
 .exec-photo-edit { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 2px solid var(--bg); border-radius: 50%; background: var(--accent); color: var(--accent-ink, #fff); cursor: pointer; box-shadow: var(--shadow-1); }
 .exec-photo-edit:hover { background: var(--accent-2); }
 .exec-photo-edit:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.exec-profile-info { display: grid; align-content: center; gap: 18px; min-width: 0; min-height: 132px; }
-.exec-profile-primary { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) minmax(95px, .75fr) minmax(70px, .55fr); gap: 14px; align-items: start; }
-.exec-profile-primary > div { display: grid; gap: 5px; min-width: 0; }
-.exec-profile-primary > div > span, .exec-profile-label { color: var(--muted); font: 500 .68rem var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
-.exec-profile-primary strong { overflow-wrap: anywhere; font-size: .9rem; }
-.exec-profile-primary .exec-profile-name { font: 700 1.08rem/1.2 var(--font-display); }
-.exec-profile-affiliations { display: grid; gap: 8px; min-width: 0; }
-.exec-profile-club-list { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-.exec-profile-club { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-2); font-size: .84rem; overflow-wrap: anywhere; }
-.exec-profile-club b { color: var(--muted); font-size: .76rem; font-weight: 500; }
+.exec-profile-info { display: grid; align-content: center; gap: 20px; min-width: 0; }
+.exec-profile-main { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(90px, .65fr)); align-items: center; gap: 18px; }
+.exec-profile-identity { display: grid; gap: 4px; min-width: 0; }
+.exec-profile-overline { color: var(--accent-2); font: 600 .68rem var(--font-mono); letter-spacing: .13em; text-transform: uppercase; }
+.exec-profile-name { overflow-wrap: anywhere; font: 700 clamp(1.15rem, 2vw, 1.55rem)/1.15 var(--font-display); letter-spacing: -.02em; }
+.exec-profile-subtitle { min-width: 0; margin: 0; color: var(--muted); font-size: .88rem; overflow-wrap: anywhere; }
+.exec-profile-detail { display: grid; align-content: center; gap: 5px; min-width: 0; min-height: 42px; padding-left: 16px; border-left: 1px solid var(--line); }
+.exec-profile-detail > span, .exec-profile-label { color: var(--muted); font: 500 .68rem var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+.exec-profile-detail strong { overflow-wrap: anywhere; font-size: .95rem; }
+.exec-profile-affiliations { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 12px; min-width: 0; }
+.exec-profile-club-list { display: flex; flex-wrap: wrap; gap: 8px 18px; min-width: 0; }
+.exec-profile-club { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: .9rem; overflow-wrap: anywhere; }
+.exec-profile-club > span { color: var(--muted); font-size: .82rem; }
 .exec-profile-details-edit { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--bg-2); color: var(--ink-2); cursor: pointer; }
 .exec-profile-details-edit:hover { border-color: var(--accent-line); color: var(--accent); }
 .exec-profile-details-edit:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -80,18 +83,22 @@
 @media (max-width: 760px) {
   .exec-profile { grid-template-columns: 104px minmax(0, 1fr) 36px; gap: 16px; padding: 18px; }
   .exec-avatar { width: 104px; height: 104px; font-size: 2.5rem; }
-  .exec-profile-info { min-height: 104px; gap: 14px; }
-  .exec-profile-primary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+  .exec-profile-info { gap: 14px; }
+  .exec-profile-main { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .exec-profile-identity { grid-column: 1 / -1; }
+  .exec-profile-detail { padding: 10px 0 0; border-top: 1px solid var(--line); border-left: 0; }
   .exec-committee-grid, .exec-team-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 520px) {
   .exec-profile { grid-template-columns: 80px minmax(0, 1fr) 32px; gap: 10px; padding: 14px; }
   .exec-avatar { width: 80px; height: 80px; font-size: 2rem; }
-  .exec-profile-info { min-height: 80px; gap: 12px; }
-  .exec-profile-primary { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .exec-profile-info { gap: 12px; }
+  .exec-profile-main { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .exec-profile-identity { grid-column: auto; }
+  .exec-profile-detail { min-height: 0; padding-top: 8px; }
+  .exec-profile-affiliations { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .exec-profile-details-edit { width: 32px; height: 32px; }
-  .exec-profile-club { border-radius: var(--r); }
   .exec-team-members { padding-inline: 10px; }
   .exec-team .kv { grid-template-columns: minmax(72px, auto) minmax(0, 1fr); }
   .exec-github-data .commit { grid-template-columns: minmax(0, 1fr); }

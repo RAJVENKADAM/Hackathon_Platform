@@ -113,15 +113,18 @@
           <button class="exec-photo-edit" type="button" data-profile-edit aria-label="Change profile photo" title="Change profile photo">${icon('pencil', { size: 14 })}</button>
         </div>
         <div class="exec-profile-info">
-          <div class="exec-profile-primary">
-            <div><span>Name</span><strong class="exec-profile-name">${executive.name}</strong></div>
-            <div><span>Email</span><strong>${executive.email}</strong></div>
-            <div><span>Class year</span><strong>${executive.year || '—'}</strong></div>
-            <div><span>Section</span><strong>${executive.section || '—'}</strong></div>
+          <div class="exec-profile-main">
+            <div class="exec-profile-identity">
+              <span class="exec-profile-overline">Executive member</span>
+              <h2 class="exec-profile-name">${executive.name}</h2>
+              <p class="exec-profile-subtitle">${executive.email}</p>
+            </div>
+            <div class="exec-profile-detail"><span>Class year</span><strong>${executive.year || '—'}</strong></div>
+            <div class="exec-profile-detail"><span>Section</span><strong>${executive.section || '—'}</strong></div>
           </div>
           <div class="exec-profile-affiliations">
             <span class="exec-profile-label">Club and designation</span>
-            <div class="exec-profile-club-list">${executiveClubs.length ? executiveClubs.map((club) => html`<span class="exec-profile-club">${club}<b>${executive.designation || 'Executive Member'}</b></span>`) : '—'}</div>
+            <div class="exec-profile-club-list">${executiveClubs.length ? executiveClubs.map((club) => html`<span class="exec-profile-club"><strong>${club}</strong><span>${executive.designation || 'Executive Member'}</span></span>`) : html`<span class="exec-profile-subtitle">No club assigned</span>`}</div>
           </div>
         </div>
         <button class="exec-profile-details-edit" type="button" data-profile-edit-details aria-label="Edit academic year, clubs and designation" title="Edit academic year, clubs and designation">${icon('pencil', { size: 16 })}</button>
