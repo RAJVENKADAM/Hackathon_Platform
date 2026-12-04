@@ -3,6 +3,28 @@
   "use strict";
   const { html, raw, icon, $, $$ } = HX;
   const P = HX.pages;
+  if (document.body.dataset.scope === "public") {
+    let visitorId;
+    try {
+      visitorId = localStorage.getItem("hx.visitor.id");
+      if (!/^[a-f0-9]{64}$/.test(visitorId || "")) {
+        const bytes = new Uint8Array(32);
+        crypto.getRandomValues(bytes);
+        visitorId = Array.from(bytes, (byte) =>
+          byte.toString(16).padStart(2, "0"),
+        ).join("");
+        localStorage.setItem("hx.visitor.id", visitorId);
+      }
+    } catch (error) {
+      console.warn("[visitors] Could not persist a unique visitor ID.", error);
+    }
+    if (visitorId)
+      HX.api
+        .post("/public/visit", { visitorId })
+        .catch((error) =>
+          console.warn("[visitors] Could not record this visit.", error),
+        );
+  }
   const reg = () => HX.url("register/index.html");
   const dur = () => 24;
   const FAQS = [

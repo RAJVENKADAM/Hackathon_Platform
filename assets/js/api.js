@@ -42,7 +42,7 @@
       path === '/register/leader' || path === '/register/executive' ||
       path === '/auth/registration-status' ||
       path === '/public/site' || path === '/public/domains' || path === '/public/problems' ||
-      path === '/public/timeline' || path === '/public/faqs' || path === '/public/options' || path === '/public/team' ||
+      path === '/public/visit' || path === '/public/timeline' || path === '/public/faqs' || path === '/public/options' || path === '/public/team' ||
       path === '/notifications' ||
       path.startsWith('/auth/participant/') || path === '/auth/admin/login' ||
       path === '/auth/login' ||

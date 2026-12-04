@@ -359,6 +359,13 @@ const accountSchema = new mongoose.Schema(
   },
   { versionKey: false },
 );
+const siteVisitorSchema = new mongoose.Schema(
+  {
+    visitorKey: { type: String, unique: true, required: true },
+    firstVisitAt: { type: Date, default: now, required: true },
+  },
+  { versionKey: false },
+);
 
 const Config = mongoose.model("Config", configSchema);
 const Domain = mongoose.model("Domain", domainSchema);
@@ -376,6 +383,7 @@ const Otp = mongoose.model("Otp", otpSchema);
 const Verification = mongoose.model("Verification", verificationSchema);
 const Session = mongoose.model("Session", sessionSchema);
 const Account = mongoose.model("Account", accountSchema);
+const SiteVisitor = mongoose.model("SiteVisitor", siteVisitorSchema);
 const auditEntrySchema = new mongoose.Schema(
   {
     actor: { type: String, required: true },
@@ -1094,6 +1102,23 @@ api.get("/health", (req, res) => {
   const ready = mongoose.connection.readyState === 1;
   res.status(ready ? 200 : 503).json({ ok: ready, database: ready ? "ready" : "unavailable" });
 });
+api.post(
+  "/public/visit",
+  asyncRoute(async (req, res) => {
+    const visitorId = req.body && req.body.visitorId;
+    if (typeof visitorId !== "string" || !/^[a-f0-9]{64}$/.test(visitorId))
+      throw fail(422, "A valid visitor ID is required.");
+    const visitorKey = digest(visitorId);
+    let recorded = true;
+    try {
+      await SiteVisitor.create({ visitorKey });
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      recorded = false;
+    }
+    res.status(200).json({ recorded });
+  }),
+);
 api.get(
   "/public/site",
   asyncRoute(async (req, res) => {
@@ -2412,6 +2437,7 @@ api.get(
       approved,
       pendingPayment: await Team.countDocuments({ paymentStatus: "pending" }),
       pendingExecutives,
+      visitors: await SiteVisitor.countDocuments(),
       participants: (await Team.aggregate([
         { $unwind: "$members" },
         { $count: "count" },

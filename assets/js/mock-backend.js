@@ -70,6 +70,7 @@
         home: { prizeNote: '' }
       },
       teams: [], announcements: [], audit: [],
+      visitors: [],
       otps: {}, verified: {}, sessions: {}, seq: 0
     };
   }
@@ -193,6 +194,18 @@
       counts: ed ? { domains: scoped(db.domains, ed).length, problems: scoped(db.problems, ed).filter((p) => p.status === 'published').length } : {},
       mock: true
     };
+  });
+  R('POST', '/public/visit', (c) => {
+    const visitorId = c.body && c.body.visitorId;
+    if (typeof visitorId !== 'string' || !/^[a-f0-9]{64}$/.test(visitorId))
+      throw E(422, 'A valid visitor ID is required.');
+    if (!Array.isArray(db.visitors)) db.visitors = [];
+    const recorded = !db.visitors.includes(visitorId);
+    if (recorded) {
+      db.visitors.push(visitorId);
+      save();
+    }
+    return { recorded };
   });
   R('GET', '/public/domains', () => {
     const ed = publicEd(); if (!ed) return [];
@@ -355,7 +368,7 @@
   R('GET', '/admin/stats', (c) => {
     needAdmin(c); const ed = cur(); const T = teamsOf(ed);
     return { edition: { id: ed.id, name: ed.cfg.eventName, status: ed.status, edition: ed.cfg.edition }, applications: T.length, pendingPayment: T.filter((t) => t.paymentStatus === 'pending').length, pendingApproval: T.filter((t) => t.approvalStatus === 'pending').length, approved: T.filter((t) => t.approvalStatus === 'approved').length,
-      participants: T.reduce((n, t) => n + t.members.length, 0), activeChallenges: T.filter((t) => chState(t) === 'running').length, pendingExecutives: db.executives.filter((x) => x.status === 'pending').length };
+      participants: T.reduce((n, t) => n + t.members.length, 0), activeChallenges: T.filter((t) => chState(t) === 'running').length, pendingExecutives: db.executives.filter((x) => x.status === 'pending').length, visitors: (db.visitors || []).length };
   });
   R('GET', '/admin/audit', (c) => { needAdmin(c); return db.audit.slice(0, 200); });
 
