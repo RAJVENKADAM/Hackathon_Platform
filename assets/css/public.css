@@ -850,7 +850,9 @@
   gap: 14px;
   align-items: center;
   background: color-mix(in srgb, var(--bg-2) 72%, var(--bg));
-  transition: border-color 0.2s ease, transform 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease;
 }
 .org-list li::after {
   content: "";
@@ -1057,10 +1059,21 @@
     grid-column: auto;
     grid-row: auto;
   }
+  /* stacked card: square rounded logo on top, then tag, description, button */
   .org-mark {
-    width: 84px;
-    height: 84px;
-    aspect-ratio: auto;
+    width: 100%;
+    max-width: 220px;
+    aspect-ratio: 1;
+    border-radius: var(--r-lg, 14px);
+    overflow: hidden;
+    clip-path: none;
+    border: 1px solid var(--line);
+    background: var(--bg-2);
+    justify-self: center;
+  }
+  .org-big .org-logo {
+    clip-path: none;
+    border-radius: inherit;
   }
   .org-info {
     grid-template-rows: none;
@@ -2017,13 +2030,7 @@
   background: transparent;
   border: 1px solid var(--line-2);
   border-radius: 0;
-  clip-path: polygon(
-    0 0,
-    calc(100% - 25px) 0,
-    100% 25px,
-    100% 100%,
-    0 100%
-  );
+  clip-path: polygon(0 0, calc(100% - 25px) 0, 100% 25px, 100% 100%, 0 100%);
   user-select: none;
   -webkit-user-select: none;
   transform-origin: center;
@@ -2289,7 +2296,9 @@
   border-radius: var(--r);
   background: var(--bg);
   color: var(--accent-2);
-  transition: border-color 0.2s ease, transform 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease;
 }
 .contact-details > a:hover {
   border-color: var(--accent-line);

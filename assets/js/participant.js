@@ -400,7 +400,7 @@
               </div>
             </div>
             <div class="exec-profile-affiliations">
-              <span class="exec-profile-label">Club and designation</span>
+              <span class="exec-profile-label">Club and designation | </span>
               <div class="exec-profile-club-list">
                 ${executiveClubAssignments.length
                   ? executiveClubAssignments.map(

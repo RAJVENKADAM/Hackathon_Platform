@@ -220,7 +220,7 @@
                     (d, i) =>
                       html`<a
                         class="tile reveal"
-                        data-c="${i % 2 ? "blue" : "coral"}"
+                        data-c="coral"
                         href="${HX.url(
                           "problem-statements.html",
                         )}?domain=${d.id}"
