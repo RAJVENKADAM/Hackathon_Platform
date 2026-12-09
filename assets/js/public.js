@@ -32,13 +32,13 @@
     { q: "Can students from different colleges form a team?", a: "Yes. Students from different colleges may form a team, subject to the team size and eligibility requirements." },
     { q: "What is the permitted team size?", a: "Teams must contain the minimum and maximum number of members specified in the event guidelines." },
     { q: "Is individual participation allowed?", a: "Participation is team-based. Students must register as part of an eligible team." },
-    { q: "How do I register my team?", a: "The team leader must complete the online registration form, provide the required team details, upload payment proof, and submit the application for verification." },
+    { q: "How do I register my team?", a: "The team leader completes the online registration form, adds the full roster, provides the required payment details, and submits the application for verification." },
     { q: "Is there a registration fee?", a: "The registration fee is calculated per participant. The applicable fee and payment instructions are available on the registration page." },
     { q: "How is the registration fee paid?", a: "Payment is made through the official UPI or bank details provided during registration. No online payment gateway is used." },
-    { q: "When will our team receive its Team ID?", a: "The Team ID will be generated and shared with the team leader after the team's registration is approved." },
-    { q: "How can team members join their team?", a: "Team members can join using the valid Team ID provided by their team leader. Each member must complete the required details and email verification." },
+    { q: "How does our team get workspace access?", a: "The organisers review the application and notify the team leader when it is approved. The leader can then sign in with the account created during registration." },
+    { q: "Do team members need separate accounts?", a: "No. The team leader submits the complete roster. Only the leader signs in to the team workspace." },
     { q: "Can I change my team after registration?", a: "Team changes are subject to approval by the organising committee. Please contact the organisers if a correction or change is required." },
-    { q: "When will the problem statements be released?", a: "Problem statements will be published at the officially announced release time. The release schedule will be available on the event timeline." },
+    { q: "Where can approved teams view the schedule and problem statements?", a: "Sign in to the team workspace after your application is approved. The workspace shows the published schedule and available problem statements." },
     { q: "Can we choose our own problem statement?", a: "Teams in the Open Innovation track may propose their own problem, subject to the Open Innovation guidelines and event requirements." },
     { q: "When does our 24-hour hackathon begin?", a: "Your team's 24-hour challenge begins when the team leader clicks Start Hackathon on the official platform." },
     { q: "Will our timer continue if we close the website?", a: "Yes. The challenge timer is maintained by the server and continues even if you close your browser or lose your internet connection." },
@@ -75,8 +75,8 @@
         >`
       : html`<a
           class="btn btn-ghost ${cls || ""}"
-          href="${HX.url("timeline.html")}"
-          >${st.label} — view timeline</a
+          href="${HX.url("contact.html")}"
+          >${st.label} — contact organisers</a
         >`;
   };
   /* =============================== HOME =============================== */
@@ -87,10 +87,7 @@
       HX.mount(el, comingSoon());
       return;
     }
-    const [domains, timeline] = await Promise.all([
-      HX.api.get("/public/domains"),
-      HX.api.get("/public/timeline"),
-    ]);
+    const domains = await HX.api.get("/public/domains");
     const faqs = FAQS;
     const st = HX.eventState(),
       name = HX.brand.name(),
@@ -110,30 +107,6 @@
           : "To be announced",
       ],
     ];
-    const challengeStart = c.challengeOpensAt || c.eventDate;
-    const challengeStartAt = challengeStart ? Date.parse(challengeStart) : NaN;
-    const milestones = [
-      { label: "Registration ends", value: c.registrationDeadline },
-      { label: "Event begins", value: c.eventDate },
-      { label: "Hackathon starts", value: challengeStart },
-      {
-        label: "Hackathon ends",
-        at: Number.isFinite(challengeStartAt)
-          ? challengeStartAt + 24 * 60 * 60 * 1000
-          : NaN,
-      },
-    ]
-      .map((item) => ({
-        label: item.label,
-        at: Number.isFinite(item.at)
-          ? item.at
-          : item.value
-            ? Date.parse(item.value)
-            : NaN,
-      }))
-      .filter((item) => Number.isFinite(item.at))
-      .sort((a, b) => a.at - b.at);
-    const nextMilestone = milestones.find((item) => item.at > HX.now());
     const delay = (i) => raw('style="--i:' + i + '"');
     HX.mount(
       el,
@@ -169,89 +142,59 @@
             <div class="row hero-cta">
               ${regCta("btn-lg", "Register")}
             </div>
-            <aside
-              class="hero-countdown"
-              data-hero-countdown
-              aria-label="Event countdown"
-            >
-              <div class="hero-countdown-head">
-                <span class="eyebrow">Next milestone</span
-                ><strong data-countdown-label
-                  >${nextMilestone
-                    ? nextMilestone.label
-                    : milestones.length
-                      ? "Schedule complete"
-                      : "Coming soon"}</strong
-                >
-              </div>
-              ${nextMilestone
-                ? HX.countdownHtml(
-                    new Date(nextMilestone.at).toISOString(),
-                    "Countdown to " + nextMilestone.label,
-                    "hero-countdown-timer",
-                  )
-                : ""}
-              <p
-                class="hero-countdown-message"
-                data-countdown-message
-                ${nextMilestone ? raw("hidden") : ""}
-              >
-                ${milestones.length
-                  ? "The hackathon window has ended."
-                  : "Event dates will be announced."}
-              </p>
-            </aside>
           </div>
         </section>
 
         <section class="section section-alt">
           <div class="container">
             <div class="section-head reveal">
-              <span class="eyebrow">Challenge areas</span>
-              <h2>Choose your arena</h2>
+              <span class="eyebrow">Challenge domains</span>
+              <h2>Explore the domains</h2>
               <p class="lede">
-                Explore problem statements and the admin-configured domains for
-                this edition.
+                Find the space where your team's skills can make a practical
+                difference. Official briefs are available in the approved team
+                workspace.
               </p>
             </div>
             ${domains.length
-              ? html`<div class="arena-tiles">
+              ? html`<div class="domain-grid">
                   ${domains.map(
                     (d, i) =>
                       html`<a
-                        class="tile reveal"
-                        data-c="coral"
+                        class="domain-card reveal"
+                        data-c="${d.color || "blue"}"
                         href="${HX.url(
-                          "problem-statements.html",
-                        )}?domain=${d.id}"
+                            "participant/problems.html",
+                          )}?domain=${d.id}"
                         ${delay(i)}
                       >
-                        <span class="tile-num">0${i + 1}</span>
-                        <span class="tile-icon" aria-hidden="true"
-                          >${icon(d.icon || "target", { size: 26 })}</span
-                        >
-                        <span class="tile-body"
-                          ><h3>${d.name}</h3>
-                          <p>${d.description}</p></span
-                        >
-                        <span class="tile-foot"
+                        <div class="domain-card-top">
+                          <span class="domain-index">DOMAIN / ${String(i + 1).padStart(2, "0")}</span>
+                          <span class="domain-icon" aria-hidden="true"
+                            >${icon(d.icon || "target", { size: 22 })}</span
+                          >
+                        </div>
+                        <div class="domain-card-body">
+                          <h3>${d.name}</h3>
+                          <p>${d.description || "Explore the published challenges and build a solution with your team."}</p>
+                        </div>
+                        <span class="domain-card-foot"
                           >${d.openInnovation
                             ? "Open innovation"
                             : d.problemCount
                               ? d.problemCount +
-                                " problem statement" +
+                                " published brief" +
                                 (d.problemCount > 1 ? "s" : "")
-                              : "Statements not released yet"}
+                              : "Briefs released in workspace"}
                           ${icon("arrow-right", { size: 14 })}</span
                         >
-                        <span class="tile-wave" aria-hidden="true"></span
-                      ></a>`,
+                      </a>`,
                   )}
                 </div>`
               : HX.empty({
                   icon: "target",
-                  title: "Domains not published",
-                  text: "Competition domains will appear here once the organisers publish them.",
+                  title: "Domains will appear here",
+                  text: "The organisers will publish this edition's challenge domains soon.",
                 })}
           </div>
         </section>
@@ -260,29 +203,25 @@
           <div class="container">
             <div class="section-head reveal">
               <span class="eyebrow">How the challenge works</span>
-              <h2>From brief to build in ${dur(c)} hours</h2>
+              <h2>Your four steps from idea to impact</h2>
             </div>
-            <div class="track reveal">
+            <div class="track track-four reveal">
               ${[
                 [
-                  "Register",
-                  "The team leader submits the full roster and creates a password for the team account.",
+                  "Take your place",
+                  "Register your team through the team leader. Once approved, you'll get workspace access.",
                 ],
                 [
-                  "Get approved",
-                  "Organisers review the application. Only the approved leader can sign in.",
+                  "Claim your challenge",
+                  "Choose a released problem statement in your approved workspace and make it your team's focus.",
                 ],
                 [
-                  "Receive the brief",
-                  "Explore admin-published problem statements and open innovation challenges.",
+                  "Build the solution",
+                  "Collaborate during the 24-hour challenge and document your progress in your public repository.",
                 ],
                 [
-                  "Build together",
-                  "The event clock starts globally at the admin-published time and ends 24 hours later.",
-                ],
-                [
-                  "Ship it",
-                  "The leader connects a public GitHub repository at any time and submits the completed project.",
+                  "Showcase & win",
+                  "Present your working build, explain your decisions, and compete for the published prizes.",
                 ],
               ].map(
                 (s, i) =>
@@ -293,55 +232,6 @@
                   </div>`,
               )}
             </div>
-          </div>
-        </section>
-
-        <section class="section">
-          <div class="container">
-            <div
-              class="row"
-              style="justify-content:space-between;align-items:end;margin-bottom:40px"
-            >
-              <div class="section-head reveal" style="margin:0">
-                <span class="eyebrow">Timeline</span>
-                <h2>Mark the dates</h2>
-              </div>
-              <a class="btn btn-ghost" href="${HX.url("timeline.html")}"
-                >Full timeline ${icon("arrow-right", { size: 16 })}</a
-              >
-            </div>
-            ${timeline.length
-              ? html`<ul class="ledger">
-                  ${timeline.slice(0, 5).map(
-                    (e) =>
-                      html`<li class="reveal">
-                        <div class="ld">
-                          <b>${HX.fmt.day(HX.fmt.wall(e.date, e.startTime))}</b
-                          ><span
-                            >${HX.fmt.mon(
-                              HX.fmt.wall(e.date, e.startTime),
-                            )}</span
-                          >
-                        </div>
-                        <div>
-                          <h3>${e.activity}</h3>
-                          ${e.description ? html`<p>${e.description}</p>` : ""}
-                        </div>
-                        <div class="lt">
-                          ${e.startTime
-                            ? HX.fmt.clock12(e.startTime)
-                            : ""}${e.endTime
-                            ? " – " + HX.fmt.clock12(e.endTime)
-                            : ""}<br />${e.venue || ""}
-                        </div>
-                      </li>`,
-                  )}
-                </ul>`
-              : HX.empty({
-                  icon: "calendar",
-                  title: "Schedule to be announced",
-                  text: "Key dates will be published here by the organisers.",
-                })}
           </div>
         </section>
 
@@ -427,44 +317,14 @@
         </section>
       `,
     );
-    const countdown = $("[data-hero-countdown]", el);
-    const timer = $(".cd[data-target]", countdown);
-    const label = $("[data-countdown-label]", countdown);
-    const message = $("[data-countdown-message]", countdown);
-    const updateCountdown = () => {
-      const next = milestones.find((item) => item.at > HX.now());
-      if (!next) {
-        if (timer) timer.hidden = true;
-        label.textContent = milestones.length
-          ? "Schedule complete"
-          : "Coming soon";
-        message.textContent = milestones.length
-          ? "The hackathon window has ended."
-          : "Event dates will be announced.";
-        message.hidden = false;
-        return;
-      }
-      if (timer) {
-        timer.hidden = false;
-        const target = new Date(next.at).toISOString();
-        if (timer.dataset.target !== target) timer.dataset.target = target;
-        timer.setAttribute("aria-label", "Countdown to " + next.label);
-      }
-      label.textContent = next.label;
-      message.hidden = true;
-    };
-    updateCountdown();
-    if (nextMilestone) {
-      const interval = window.setInterval(() => {
-        updateCountdown();
-        if (!milestones.some((item) => item.at > HX.now()))
-          window.clearInterval(interval);
-      }, 1000);
-    }
   };
 
   /* =============================== TIMELINE =============================== */
   P.timeline = async ({ el }) => {
+    if (HX.scope !== "participant") {
+      location.replace(HX.url("participant/timeline.html"));
+      return;
+    }
     HX.setTitle("Timeline");
     const items = await HX.api.get("/public/timeline");
     const now = HX.now();
@@ -561,6 +421,12 @@
 
   /* =============================== PROBLEMS =============================== */
   P.problems = async ({ el }) => {
+    if (HX.scope !== "participant") {
+      location.replace(
+        HX.url("participant/problems.html") + location.search,
+      );
+      return;
+    }
     HX.setTitle("Problem statements");
     const [ds, ps] = await Promise.all([
       HX.api.get("/public/domains"),
@@ -713,25 +579,49 @@
         "Purpose",
         "Ideas made real",
         html`<p>
-          KQuest brings curious students together to turn bold ideas into useful
-          things. Explore real-world challenges, experiment with technology, and
-          build working solutions through collaboration, creativity, and hands-on
-          learning.
-        </p>`,
+            KQuest is a 24-hour student hackathon hosted by Knowledge Institute
+            of Technology (KIOT). It gives student teams a focused setting to
+            work on practical challenges, test ideas, and build a solution they
+            can demonstrate.
+          </p>
+          <p>
+            The event is designed around learning by doing. Teams move beyond
+            discussion to make technical decisions, divide responsibilities,
+            manage time, and turn a problem brief into a working prototype.
+          </p>
+          <p>
+            Collaboration is central to the experience: participants combine
+            different skills, receive guidance from the organising community,
+            and explain the choices behind their final build to a review panel.
+          </p>
+          <div class="purpose-pillars" aria-label="KQuest principles">
+            <div><span>01</span><b>Think critically</b><small>Understand the need before choosing a solution.</small></div>
+            <div><span>02</span><b>Build together</b><small>Use each teammate's strengths and keep work visible.</small></div>
+            <div><span>03</span><b>Make it useful</b><small>Show how your idea can help people in practice.</small></div>
+          </div>`,
       ],
       [
         "format",
         "Format",
         "One shared 24-hour challenge",
         html`<p>
-            Teams have 24 hours from the event start to develop and submit a
-            solution. Every team follows the same global clock and deadline;
-            there are no separate team timers.
+            Teams work within one event window of 24 hours. The challenge opens
+            at the published start time and closes at the published deadline;
+            every approved team follows the same clock.
+          </p>
+          <p>
+            Use the workspace schedule to plan around check-in, brief release,
+            build time, final submission, and the project review. Teams should
+            leave time to test their work and confirm that their repository and
+            demo links can be opened by the panel.
           </p>
           <div class="facts">
             <div><b>24h</b><span>challenge duration</span></div>
             <div><b>1</b><span>shared event clock</span></div>
-            <div><b>1</b><span>public project repo</span></div>
+            <div><b>4</b><span>clear steps to showcase</span></div>
+          </div>
+          <div class="format-flow" aria-label="Challenge format">
+            <span>Register</span><i aria-hidden="true"></i><span>Choose</span><i aria-hidden="true"></i><span>Build</span><i aria-hidden="true"></i><span>Present</span>
           </div>`,
       ],
       [
@@ -739,47 +629,63 @@
         "Eligibility",
         "Who can take part",
         list([
-          "The hackathon is open to students from recognised colleges and institutions.",
-          "Participants must register through the official hackathon website.",
-          "Each team must consist of the number of members specified in the event guidelines.",
-          "All team members must provide accurate academic and personal details during registration.",
-          "Participants must be currently enrolled students of their respective institutions.",
-          "Each participant may register as a member of only one team.",
-          "Team registration is subject to verification and approval by the organising committee.",
+          "Participants must be currently enrolled students of a recognised college or university.",
+          "Students from different colleges may form a team, provided the team meets this edition's published requirements.",
+          "Every team must meet the minimum and maximum size shown on the registration form.",
+          "The team leader must submit the complete roster and accurate academic and contact details for every member.",
+          "Each participant may appear on one team roster only; duplicate or misleading registrations may be rejected.",
+          "The team leader is responsible for confirming that every listed teammate agrees to participate.",
+          "All applications are subject to verification and approval by the organisers.",
+          "Only approved teams can sign in to the team workspace and access participant materials.",
         ]),
       ],
       [
         "teams",
         "Team structure",
-        "A clear path from registration to Team ID",
+        "Approval opens your team workspace",
         html`<ol class="team-steps">
           <li><div><b>Team leader applies</b><p>The leader submits the team application and complete roster.</p></div></li>
           <li><div><b>One account per team</b><p>The team leader is the only person who registers and signs in. Teammates are listed on the roster and do not create or join separate accounts.</p></div></li>
-          <li><div><b>Organisers verify</b><p>After approval, the committee issues the Team ID to the leader, who manages the team through that account.</p></div></li>
+          <li><div><b>Organisers review</b><p>The committee checks the application and notifies the team leader when the team is approved.</p></div></li>
+          <li><div><b>Workspace access opens</b><p>The approved leader signs in with the email and password created during registration to manage the team's activity.</p></div></li>
         </ol>`,
       ],
       [
         "github",
         "GitHub requirement",
-        "Show your work",
-        html`<p>
-          GitHub connection will be enabled after the event begins. Each team
-          must connect a <b>public</b> repository for its project; private
-          repositories are not supported.
-        </p>`,
+        "Your repository, made visible",
+        html`<div class="github-showcase">
+          <span class="github-watermark" aria-hidden="true">${icon("github", { size: 132 })}</span>
+          <div class="github-copy">
+            <span class="github-label">PUBLIC REPOSITORY</span>
+            <p>
+              The team leader connects a <b>public GitHub repository</b> from
+              the team workspace. Organisers monitor repository activity to
+              follow project progress and analyse the team's work during review.
+            </p>
+            <ul>
+              <li>Commit work regularly so progress is clear.</li>
+              <li>Keep the project build and demo links accessible.</li>
+              <li>Never commit passwords, API keys, or private personal data.</li>
+            </ul>
+          </div>
+        </div>`,
       ],
       [
         "review",
         "Project review",
         "What the evaluation panel looks for",
         list([
-          "Innovation and originality of the proposed solution.",
-          "Relevance to the selected problem statement.",
-          "Technical implementation and quality of execution.",
-          "Functionality, usability, and completeness of the solution.",
-          "Feasibility and potential for real-world application.",
-          "Creativity in problem-solving and approach.",
-          "Quality of project demonstration and presentation.",
+          "Problem understanding: does the team identify the real need and its constraints?",
+          "Relevance: does the solution address the published brief?",
+          "Originality: is the approach thoughtful and meaningfully differentiated?",
+          "Technical design: are the architecture and technology choices suitable?",
+          "Implementation quality: is the code organised, maintainable, and documented?",
+          "Functionality: does the working build demonstrate its core use cases?",
+          "User experience: is the solution clear, usable, and accessible?",
+          "Feasibility and impact: could the idea work in a real setting and help its intended users?",
+          "Validation: has the team tested the solution and considered edge cases?",
+          "Presentation: can the team clearly demonstrate the result and explain its decisions?",
         ]),
       ],
       [
@@ -787,16 +693,18 @@
         "Rules",
         "Build responsibly and submit on time",
         list([
-          "The 24-hour challenge period begins when the team leader starts the hackathon through the official platform.",
-          "Each team must complete and submit its project within its assigned challenge duration.",
-          "Teams must maintain a public GitHub repository for their project throughout the hackathon.",
-          "All project work must comply with applicable academic integrity and ethical standards.",
-          "Teams must ensure that their submissions are original and appropriately acknowledge any external resources used.",
-          "Participants must not engage in plagiarism, unauthorised collaboration, or any activity that compromises the fairness of the competition.",
-          "The final submission must include the project title, description, hosted project link, and GitHub repository link.",
-          "Teams are responsible for ensuring that their submitted links are accessible to the evaluation panel.",
-          "Organisers reserve the right to verify submissions and disqualify teams found violating the event rules.",
-          "Decisions made by the organising committee regarding the conduct of the hackathon shall be final.",
+          "Only registered and approved team members may take part in the competition or enter designated event areas.",
+          "Follow KIOT campus check-in, attendance, access, safety, and venue instructions from faculty, security, and event organisers.",
+          "Do not enter restricted rooms or laboratories or use college equipment without explicit permission.",
+          "Treat students, staff, judges, and fellow teams respectfully. Harassment, threats, discrimination, or disruptive conduct are not acceptable.",
+          "Protect campus facilities and equipment, keep the work area clean, and report damage or safety concerns immediately.",
+          "Follow campus policies on prohibited items and conduct. Unsafe actions, tampering with electrical equipment, or creating a fire hazard are not allowed.",
+          "Submit original work. Credit open-source libraries, datasets, and other external material, and do not copy another team's work.",
+          "Do not share accounts, misrepresent contributors, or receive unauthorised assistance during the challenge.",
+          "Do not scan, access, or interfere with KIOT or third-party networks and systems without written authorisation.",
+          "Keep the team's GitHub repository public and never publish passwords, API keys, or sensitive personal information.",
+          "Submit the required project details, working demo, and repository link before the published deadline; verify that the panel can access them.",
+          "The organisers may review reported violations, restrict participation, or disqualify a team for serious or repeated breaches. Organiser decisions on event conduct are final.",
         ]),
       ],
       [
@@ -963,9 +871,8 @@
       el,
       html`${pageHead(
           "Organisers",
-          "The institutions behind the arena",
-          HX.brand.name() +
-            " is an independent competition platform. These organisers provide the venue, mentorship and credibility.",
+          "The people behind KQuest",
+          "Meet the faculty, departments, and student organisations helping deliver KQuest at Knowledge Institute of Technology.",
         )}
         <section class="section" style="padding-top:28px">
           <div class="container">
@@ -973,37 +880,45 @@
               ? html`<div class="org-big">
                   ${o.map(
                   (x, i) =>
-                    html`<article class="reveal ${i % 2 ? "zig-right" : ""}">
-                      <div class="org-mark">
-                        ${x.logo
-                          ? html`<img
-                              class="org-logo"
-                              src="${x.logo}"
-                              alt="${x.name} logo"
-                              loading="lazy"
-                            />`
-                          : html`<span class="org-mono"
-                              >${x.short ||
-                              x.name.slice(0, 3).toUpperCase()}</span
-                            >`}
+                    html`<article class="org-card reveal">
+                      <div class="org-card-panel">
+                        <span class="org-card-index">KQUEST / ${String(i + 1).padStart(2, "0")}</span>
+                        <div class="org-mark">
+                          <span class="org-mark-watermark" aria-hidden="true">${icon("building", { size: 112 })}</span>
+                          ${x.logo
+                            ? html`<img
+                                class="org-logo"
+                                src="${x.logo}"
+                                alt="${x.name} logo"
+                                loading="lazy"
+                              />`
+                            : html`<span class="org-mono"
+                                >${x.short ||
+                                x.name.slice(0, 3).toUpperCase()}</span
+                              >`}
+                        </div>
+                        <span class="org-panel-label">Knowledge Institute of Technology</span>
                       </div>
                       <div class="org-info">
-                        <span class="role-l">${x.role}</span>
+                        <span class="role-l">${x.role || "KQuest Organiser"}</span>
                         <h3>${x.name}</h3>
                         <p class="org-description">
                           ${x.description ||
-                          "The organisers have not added a description yet."}
+                          "Supporting the planning and delivery of KQuest and its student innovation challenge."}
                         </p>
-                        ${x.url
-                          ? html`<a
-                              class="org-visit"
-                              href="${x.url}"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              >${icon("external-link", { size: 15 })} View
-                              website</a
-                            >`
-                          : ""}
+                        <div class="org-card-footer">
+                          <span>${icon("check-circle", { size: 15 })} Event organising team</span>
+                          ${x.url
+                            ? html`<a
+                                class="org-visit"
+                                href="${x.url}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                >${icon("external-link", { size: 15 })} Visit
+                                website</a
+                              >`
+                            : ""}
+                        </div>
                       </div>
                     </article>`,
                   )}

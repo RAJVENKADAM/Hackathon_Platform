@@ -10,9 +10,7 @@
       HX.setClock(ME.serverTime);
       HX.ed = ME.edition.cfg;
       const t = $("#top-team");
-      if (t)
-        t.textContent =
-          ME.team.name + (ME.team.teamId ? " · " + ME.team.teamId : "");
+      if (t) t.textContent = ME.team.name;
     }
     return ME;
   }
@@ -46,7 +44,7 @@
             ? alert(
                 "info",
                 "Awaiting approval",
-                "Organisers verify payment and review your team separately. Your Team ID appears here once approved.",
+                "Organisers verify payment and review your team separately. The team leader will be notified when workspace access is approved.",
               )
             : "";
   };
@@ -225,8 +223,7 @@
           "Everything about your team in one place.",
         )}${stateAlert()}
         <div class="tiles">
-          ${tile("Team ID", t.teamId || "Pending approval", true)}${tile(
-            "Registration",
+          ${tile("Registration",
             HX.status("approval", t.approvalStatus),
           )}${tile("Payment", HX.status("payment", t.paymentStatus))}${tile(
             "Domain",
@@ -281,7 +278,7 @@
           </div>
           <section class="panel">
             <div class="panel-h"><h3>Important deadlines</h3></div>
-            ${ME.deadlines.length
+            ${approved() && ME.deadlines.length
               ? html`<ul class="list-rows">
                   ${ME.deadlines.map(
                     (d) =>
@@ -297,7 +294,9 @@
                   )}
                 </ul>`
               : html`<p class="muted panel-pad">
-                  The organisers have not published deadlines.
+                  ${approved()
+                    ? "The organisers have not published deadlines."
+                    : "The published schedule is available after your team is approved."}
                 </p>`}
             ${t.challenge
               ? html`<div
@@ -511,11 +510,7 @@
                       <div class="panel-h">
                         <div>
                           <h3>${team.name}</h3>
-                          <span class="cell-sub"
-                            >${team.teamId || "Approved team"}${team.domain
-                              ? " · " + team.domain
-                              : ""}</span
-                          >
+                          <span class="cell-sub">${team.domain || "Approved team"}</span>
                         </div>
                       </div>
                       <dl class="kv panel-pad">
@@ -717,8 +712,6 @@
               <dl class="kv panel-pad" style="padding-block:6px">
                 <dt>Name</dt>
                 <dd>${t.name}</dd>
-                <dt>Team ID</dt>
-                <dd class="mono">${t.teamId || "Pending approval"}</dd>
                 <dt>Domain</dt>
                 <dd>${ME.domain ? ME.domain.name : "—"}</dd>
                 <dt>Leader</dt>

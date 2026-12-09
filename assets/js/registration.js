@@ -45,6 +45,69 @@
   /* ----------------------------- generic wizard ----------------------------- */
   function wizard(el, cfg) {
     const st = cfg.state || {}; let i = 0, back = false; const steps = cfg.steps;
+    const privateDraftFields = new Set([
+      "password",
+      "confirmPassword",
+      "confirm",
+      "photo",
+      "photoCrop",
+      "photoCropSource",
+    ]);
+    let restoredDraft = false, draftErrorShown = false, saveCurrentForm = () => {};
+    const saveDraft = () => {
+      if (!cfg.draftKey) return;
+      const state = {};
+      Object.keys(st).forEach((key) => {
+        const value = st[key];
+        if (
+          privateDraftFields.has(key) ||
+          /password|photo|confirm/i.test(key) ||
+          typeof File !== "undefined" && value instanceof File ||
+          typeof value === "string" && value.startsWith("data:")
+        ) return;
+        state[key] = value;
+      });
+      try {
+        sessionStorage.setItem(cfg.draftKey, JSON.stringify({ step: i, state }));
+      } catch (error) {
+        if (!draftErrorShown) {
+          draftErrorShown = true;
+          HX.toast("Your registration draft could not be saved in this browser.", "err");
+        }
+      }
+    };
+    const clearDraft = () => {
+      if (!cfg.draftKey) return;
+      saveCurrentForm = () => {};
+      try {
+        sessionStorage.removeItem(cfg.draftKey);
+      } catch (error) {
+        HX.toast("Your submitted registration draft could not be cleared from this browser.", "err");
+      }
+    };
+    if (cfg.draftKey) {
+      window.addEventListener("pagehide", () => saveCurrentForm());
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(cfg.draftKey) || "null");
+        if (saved && saved.state && typeof saved.state === "object") {
+          Object.keys(saved.state).forEach((key) => {
+            if (
+              /^[a-zA-Z][a-zA-Z0-9_]*$/.test(key) &&
+              !privateDraftFields.has(key) &&
+              !/password|photo|confirm/i.test(key)
+            ) st[key] = saved.state[key];
+          });
+          if (Number.isInteger(saved.step)) {
+            i = Math.max(0, Math.min(saved.step, steps.length - 1));
+            if (Number.isInteger(cfg.sensitiveStep) && i > cfg.sensitiveStep)
+              i = cfg.sensitiveStep;
+          }
+          restoredDraft = true;
+        }
+      } catch (error) {
+        HX.toast("The saved registration draft could not be restored.", "err");
+      }
+    }
     const defsOf = (s) => (s.fields ? s.fields(st) : []).concat(s.confirm ? [{ name: 'confirm', type: 'checkbox', label: s.confirm, required: true }] : []);
     function draw() {
       const s = steps[i], last = i === steps.length - 1;
@@ -52,10 +115,27 @@
         <div class="wiz-mob"><span>Step ${i + 1} of ${steps.length}</span><span>${s.title}</span></div>
         <ol class="wiz-steps">${steps.map((x, k) => html`<li class="${k === i ? 'on' : k < i ? 'done' : ''}" ${k === i ? raw('aria-current="step"') : ''}>${x.title}</li>`)}</ol>
         ${cfg.needs ? html`<div class="wiz-need"><h4>Keep ready</h4><ul>${cfg.needs.map((n) => html`<li>${n}</li>`)}</ul></div>` : ''}</aside>
-        <div class="wiz-main panel"><header class="wiz-head"><span class="eyebrow">Step ${i + 1} of ${steps.length}</span><h2>${s.title}</h2>${s.desc ? html`<p>${s.desc}</p>` : ''}</header>
+        <div class="wiz-main panel"><header class="wiz-head"><span class="eyebrow">Step ${i + 1} of ${steps.length}</span><h2>${s.title}</h2>${s.desc ? html`<p>${s.desc}</p>` : ''}${cfg.draftKey ? html`<p class="field-hint" role="status">${restoredDraft ? 'Saved draft restored. ' : ''}Your progress saves in this tab automatically; passwords, photos, and confirmation are not saved.</p>` : ''}</header>
         <form class="wiz-body ${back ? 'back' : ''} form-grid" novalidate>${s.render ? s.render(st) : HX.fields.render(defsOf(s), st)}${s.render && s.confirm ? HX.fields.render(defsOf(s).slice(-1), st) : ''}<p class="form-err" role="alert" hidden></p></form>
         <footer class="wiz-foot"><button class="btn btn-ghost" type="button" data-back ${i === 0 ? 'disabled' : ''}>${icon('arrow-left', { size: 16 })} Back</button><button class="btn btn-primary" type="button" data-next>${last ? cfg.submitLabel || 'Submit' : 'Continue'} ${last ? '' : icon('arrow-right', { size: 16 })}</button></footer></div></div></section>`);
       const form = $('form', el); HX.fields.bind(form);
+      if (cfg.draftKey) {
+        const persistFormDraft = () => {
+          const values = HX.fields.read(form, defsOf(s));
+          Object.keys(values).forEach((key) => {
+            if (
+              !privateDraftFields.has(key) &&
+              !/password|photo|confirm/i.test(key) &&
+              !(typeof File !== "undefined" && values[key] instanceof File)
+            ) st[key] = values[key];
+          });
+          saveDraft();
+        };
+        saveCurrentForm = persistFormDraft;
+        const saveFormDraft = HX.debounce(persistFormDraft, 250);
+        form.addEventListener("input", saveFormDraft);
+        form.addEventListener("change", saveFormDraft);
+      }
       HX.passwordToggle(form);
       defsOf(s).forEach((d) => { if (d.type === 'file' && st[d.name]) { const lab = form.querySelector('label.file-drop[for="f-' + d.name + '"] .file-name'); if (lab) lab.textContent = st[d.name].name + ' (kept)'; } });
       if (s.bind) s.bind(form, st, { next: go, form });
@@ -80,7 +160,7 @@
       }
       if (i === steps.length - 1) {
         btn.disabled = true; btn.classList.add('is-loading');
-        try { const r = await cfg.submit(st); cfg.success(el, r, st); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+        try { const r = await cfg.submit(st); clearDraft(); cfg.success(el, r, st); window.scrollTo({ top: 0, behavior: 'smooth' }); }
         catch (e) {
           btn.disabled = false; btn.classList.remove('is-loading');
           const f = e.fields || {}; const k = Object.keys(f)[0];
@@ -89,14 +169,14 @@
         }
         return;
       }
-      i++; back = false; draw();
+      i++; back = false; saveDraft(); draw();
     }
     HX.on(el, 'click', '[data-next]', go); HX.on(el, 'click', '[data-back]', () => { if (i > 0) { i--; back = true; draw(); } });
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input:not([type=file]):not([type=checkbox])') && !e.target.closest('[data-noenter]')) { e.preventDefault(); go(); } });
     draw();
   }
 
-  const closedView = (el, st) => HX.mount(el, html`<section class="section"><div class="container closed">${HX.empty({ icon: 'lock', title: st.label, text: 'Team registration is not accepting new applications right now. Check the timeline for dates, or contact the organisers.', action: '<a class="btn btn-primary" href="' + HX.url('timeline.html') + '">View timeline</a>' })}</div></section>`);
+  const closedView = (el, st) => HX.mount(el, html`<section class="section"><div class="container closed">${HX.empty({ icon: 'lock', title: st.label, text: 'Team registration is not accepting new applications right now. Check back for updates or contact the organisers.', action: '<a class="btn btn-primary" href="' + HX.url('contact.html') + '">Contact organisers</a>' })}</div></section>`);
   const review = (groups) => html`<div class="review" style="grid-column:1/-1">${groups.map((g) => html`<section><h3>${g[0]}</h3><dl class="kv">${g[1].map((r) => html`<dt>${r[0]}</dt><dd>${r[1] == null || r[1] === '' ? '—' : r[1]}</dd>`)}</dl></section>`)}</div>`;
   const person = (st) => [['Name', st.name], ['Email', st.email], ['Phone', st.phone], ['College', st.college], ['Department', st.department], ['Year', st.year], ['Section', st.section]];
   const personDefs = () => [
@@ -117,7 +197,7 @@
     const total = () => (Number(st.teamSize) || 0) * fee;
     const pay = c.payment || {};
     const steps = [
-      { title: 'Team', desc: 'Name your team and choose the domain you will compete in.', fields: () => [{ name: 'teamName', label: 'Team name', required: true, maxlength: 40, full: true }, { name: 'teamSize', label: 'Team size', type: 'select', required: true, options: sizes, hint: 'Including you. Fee is calculated per registered member.' }, { name: 'domainId', label: 'Domain', type: 'select', required: true, options: opts.domains.map((d) => ({ value: d.id, label: d.name })) }] },
+      { title: 'Team', desc: 'Name your team and choose the domain you will compete in.', fields: () => [{ name: 'teamName', label: 'Team name', required: true, maxlength: 40, full: true }, { name: 'teamSize', label: 'Team size', type: 'select', required: true, options: sizes, hint: 'Including you.' }, { name: 'domainId', label: 'Domain', type: 'select', required: true, options: opts.domains.map((d) => ({ value: d.id, label: d.name })) }] },
       { title: 'Team leader', desc: 'Your details and password. This is the only account for your team.', fields: () => personDefs().concat([{ name: 'password', label: 'Password', type: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password', hint: 'Use at least 12 characters.' }, { name: 'confirmPassword', label: 'Confirm password', type: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password' }]),
         check: async (s) => {
           if (s.password !== s.confirmPassword) return 'Passwords do not match.';
@@ -135,18 +215,18 @@
         bind: (form) => form.addEventListener('click', (e) => { const b = e.target.closest('[data-copy]'); if (b) HX.copy(b.dataset.copy); }),
         check: (s) => (total() && Number(s.payAmount) !== total() ? 'Amount paid must equal the total payable (' + HX.fmt.money(total()) + ').' : null) },
       { title: 'Review', confirm: 'I confirm the information is accurate and every team member listed is aware of this registration.', desc: 'Check everything. Your application goes to the organisers for review and approval.',
-        render: (s) => html`${review([['Team', [['Team name', s.teamName], ['Size', s.teamSize], ['Domain', (opts.domains.find((d) => d.id === s.domainId) || {}).name]]], ['Team leader', person(s)], ['Members', s.members.length ? s.members.map((m, k) => ['Member ' + (k + 2), m.name + ' · ' + m.email + ' · ' + m.phone]) : [['—', 'No other members']]], ['Payment', [['Total', HX.fmt.money(total())], ['Reference', s.payRef], ['Date', s.payDate]]]])}` }
+        render: (s) => html`${review([['Team', [['Team name', s.teamName], ['Size', s.teamSize], ['Domain', (opts.domains.find((d) => d.id === s.domainId) || {}).name]]], ['Team leader', person(s)], ['Members', s.members.length ? s.members.map((m, k) => ['Member ' + (k + 2), m.name + ' · ' + m.email + ' · ' + m.phone]) : [['—', 'No other members']]], ['Payment', [['Reference', s.payRef], ['Date', s.payDate]]]])}` }
     ];
-    wizard(el, { title: 'Team leader registration', steps, state: st, submitLabel: 'Submit application', needs: ['Name, email and phone of every member', fee ? 'Transaction reference for ' + HX.fmt.money(fee) + ' per person' : 'Nothing else — no fee configured'],
+    wizard(el, { title: 'Team leader registration', steps, state: st, draftKey: 'kquest.registration.team-draft', sensitiveStep: 1, submitLabel: 'Submit application', needs: ['Name, email and phone of every member', 'Payment instructions are shown in the Payment step.'],
       submit: (s) => HX.api.post('/register/leader', { password: s.password, teamName: s.teamName, teamSize: s.teamSize, domainId: s.domainId, name: s.name, email: s.email, phone: s.phone, college: s.college, department: s.department, year: s.year, section: s.section, members: s.members, payment: total() ? { payerName: s.payerName, reference: s.payRef, amount: s.payAmount, date: s.payDate } : null }),
       success: (host, r, state) => {
         HX.mount(host, html`<section class="section"><div class="container success"><div class="success-mark">${icon('check', { size: 34, stroke: 2.5 })}</div><div><span class="eyebrow">Application submitted</span><h1 style="margin-top:14px">${r.teamName} is in the queue.</h1></div>
         <div class="ref-box"><div><small class="muted">Application reference</small><br><b>${r.ref}</b></div><button class="btn btn-ghost btn-sm" data-copy="${r.ref}">${icon('copy', { size: 14 })} Copy</button></div>
         <div class="row" data-application-status aria-live="polite"></div><p class="muted" data-status-message aria-live="polite"></p><p class="form-err" data-status-error role="alert" hidden></p><button type="button" class="btn btn-ghost btn-sm" data-refresh-status>Check status</button>
-        <div><h3 style="margin-bottom:12px">What happens next</h3>${nextSteps([['Application review', 'The organisers review the roster and any applicable payment.'], ['Team approval', 'Once approved, a Team ID is generated and shown in your workspace.'], ['Leader access', 'Only the team leader signs in with the email and password created during registration.']])}</div>
+        <div><h3 style="margin-bottom:12px">What happens next</h3>${nextSteps([['Application review', 'The organisers review the roster and any applicable payment.'], ['Approval notification', 'The team leader is notified when the application is approved.'], ['Workspace access', 'After approval, the leader signs in with the email and password created during registration.']])}</div>
         <div class="row"><a class="btn btn-primary" href="${HX.url('participant/login.html')}">Open workspace ${icon('arrow-right', { size: 16 })}</a><a class="btn btn-ghost" href="${HX.url('index.html')}">Back to home</a></div></div></section>`);
         const render = (status) => {
-          HX.mount($('[data-application-status]', host), html`${HX.status('payment', status.paymentStatus)}${HX.status('approval', status.status)}${status.teamId ? html`<span class="chip">${status.teamId}</span>` : ''}`);
+          HX.mount($('[data-application-status]', host), html`${HX.status('payment', status.paymentStatus)}${HX.status('approval', status.status)}`);
           $('[data-status-message]', host).textContent = status.status === 'approved'
             ? 'Your team is approved. Sign in to open the workspace.'
             : 'Your application status updates automatically when the organisers review it.';
@@ -236,7 +316,7 @@
         } },
       { title: 'Review', confirm: 'I confirm the information is accurate.', desc: 'Your application stays pending until an admin approves it. Only approved executives appear on the public Our Team page.', render: (s) => html`${review([['Application', [['Name', (s.name || '').toUpperCase()], ['Email', s.email], ['Club and designation', assignmentSummary(s.clubAssignments)], ['Year', s.year], ['Section', s.section], ['Photograph', s.photo && s.photo.name]]]])}` }
     ];
-    wizard(el, { title: 'Executive registration', steps, state: st, submitLabel: 'Submit application', needs: ['A clear photograph', 'Your club and designation'],
+    wizard(el, { title: 'Executive registration', steps, state: st, draftKey: 'kquest.registration.executive-draft', sensitiveStep: 0, submitLabel: 'Submit application', needs: ['A clear photograph', 'Your club and designation'],
       submit: (s) => HX.api.post('/register/executive', { name: s.name, email: s.email, password: s.password, clubAssignments: s.clubAssignments, year: s.year, section: s.section, linkedinUrl: s.linkedinUrl || '', photo: { dataUrl: s.photoCrop } }),
       success: (host, r, state) => {
         HX.mount(host, html`<section class="section"><div class="container success"><div class="success-mark">${icon('check', { size: 34, stroke: 2.5 })}</div><div><span class="eyebrow">Application received</span><h1 style="margin-top:14px">Thanks, ${r.name}.</h1></div><div class="row" data-application-status aria-live="polite"></div><p class="muted" data-status-message aria-live="polite"></p><p class="form-err" data-status-error role="alert" hidden></p><button type="button" class="btn btn-ghost btn-sm" data-refresh-status>Check status</button>${nextSteps([['Admin review', 'Your password-protected account becomes active when an admin approves your application.'], ['Members Dashboard', 'After approval, sign in from the executive login page to open your committee and mentor workspace.']])}<div class="row"><a class="btn btn-primary" href="${HX.url('executive/login.html')}">Executive sign in</a><a class="btn btn-ghost" href="${HX.url('index.html')}">Back to home</a></div></div></section>`);

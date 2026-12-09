@@ -460,7 +460,7 @@
     if (s === 'approved') {
       if (db.content.registration.requirePaymentBeforeApproval && !['verified', 'not_required'].includes(t.paymentStatus)) throw E(409, 'Verify the payment before approving this team (policy: requirePaymentBeforeApproval).');
       if (!t.teamId) { db.seq++; t.teamId = 'T' + String(new Date().getFullYear()).slice(2) + '-' + String(db.seq).padStart(3, '0'); }
-      push(t, 'approval', 'Team approved', 'Your Team ID is ' + t.teamId + '. Share it with your teammates so they can join.');
+      push(t, 'approval', 'Team approved', 'Your team is approved. Sign in to open the workspace.');
     } else if (s === 'rejected') { t.rejectionReason = c.body.reason; push(t, 'approval', 'Application rejected', c.body.reason, 'err'); }
     else if (s === 'correction') { t.correction = c.body.reason; push(t, 'correction', 'Correction requested', c.body.reason, 'warn'); }
     t.approvalStatus = s; t.history.push({ at: now(), text: 'Approval: ' + s + (c.body.reason ? ' — ' + c.body.reason : '') }); audit(c, 'approval.' + s, t.ref, t.name + (c.body.reason ? ': ' + c.body.reason : '')); save(); return publicTeam(t, ed);

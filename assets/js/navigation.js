@@ -2,9 +2,9 @@
 (function (HX) {
   'use strict';
   const { html, raw, icon, $, $$ } = HX;
-  const NAV = [['about.html', 'About', 'about'], ['problem-statements.html', 'Problems', 'problems'], ['timeline.html', 'Timeline', 'timeline']];
+  const NAV = [['about.html', 'About', 'about']];
   const MORE = [['organisers.html', 'Organisers', 'organisers'], ['our-team.html', 'Our Team', 'our-team'], ['faq.html', 'FAQ', 'faq'], ['contact.html', 'Contact', 'contact']];
-  const PNAV = [['dashboard.html', 'Dashboard', 'layout-dashboard', 'dashboard'], ['team.html', 'Team workspace', 'users', 'team'], ['challenge.html', 'Challenge', 'timer', 'challenge'], ['github-activity.html', 'GitHub activity', 'github', 'github-activity']];
+  const PNAV = [['dashboard.html', 'Dashboard', 'layout-dashboard', 'dashboard'], ['team.html', 'Team workspace', 'users', 'team'], ['problems.html', 'Problem statements', 'file-text', 'problems'], ['timeline.html', 'Timeline', 'calendar', 'timeline'], ['challenge.html', 'Challenge', 'timer', 'challenge'], ['github-activity.html', 'GitHub activity', 'github', 'github-activity']];
   const ENAV = [['members-dashboard.html', 'Members Dashboard', 'layout-dashboard', 'members-dashboard']];
   const ANAV = [
     ['Overview', [['dashboard.html', 'Dashboard', 'layout-dashboard', 'dashboard'], ['audit.html', 'Audit log', 'history', 'audit']]],

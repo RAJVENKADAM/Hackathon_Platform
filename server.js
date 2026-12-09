@@ -881,6 +881,42 @@ async function requireExecutive(req) {
   if (!executive) throw fail(403, "Approved executive access is required.");
   return executive;
 }
+async function requireApprovedWorkspace(req) {
+  const session = await Session.findOne({
+    tokenHash: digest(sessionToken(req, "participant")),
+    role: { $in: ["participant", "executive"] },
+    expiresAt: { $gt: now() },
+  }).lean();
+  if (!session) throw fail(401, "Sign in to continue.");
+  req.auth = session;
+  if (session.role === "executive") {
+    const account = await Account.findOne({
+      email: session.email,
+      role: "executive",
+    }).lean();
+    const executive =
+      account &&
+      (await Executive.findOne({
+        id: account.ownerId,
+        email: session.email,
+        status: "approved",
+      }).lean());
+    if (!executive) throw fail(403, "Approved executive access is required.");
+    return session;
+  }
+  const account = await Account.findOne({
+    email: session.email,
+    role: "participant",
+  }).lean();
+  const team =
+    account &&
+    (await Team.findOne({
+      id: account.ownerId,
+      approvalStatus: "approved",
+    }).lean());
+  if (!team) throw fail(403, "Approved team access is required.");
+  return session;
+}
 function committeeData(body, existing) {
   const data = Object.assign({}, existing || {}, body);
   if (body.name !== undefined || body.description !== undefined || !existing) {
@@ -1192,6 +1228,7 @@ api.get(
 api.get(
   "/public/problems",
   asyncRoute(async (req, res) => {
+    await requireApprovedWorkspace(req);
     const currentTime = Date.now();
     const [problems, site] = await Promise.all([
       resourceRows("problems"),
@@ -1217,6 +1254,7 @@ api.get(
 api.get(
   "/public/timeline",
   asyncRoute(async (req, res) => {
+    await requireApprovedWorkspace(req);
     const rows = await resourceRows("timeline");
     res.json(
       rows
@@ -1458,9 +1496,7 @@ api.get(
                 "approval",
                 "Application " + team.approvalStatus,
                 team.approvalStatus === "approved"
-                  ? "Your Team ID is " +
-                      (team.teamId || "issued") +
-                      ". Sign in to open the workspace."
+                  ? "Your team is approved. Sign in to open the workspace."
                   : "Your team application is " + team.approvalStatus + ".",
                 team.createdAt,
                 team.approvalStatus === "rejected"

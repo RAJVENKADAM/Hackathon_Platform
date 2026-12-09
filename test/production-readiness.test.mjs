@@ -20,8 +20,11 @@ const previousSessionSameSite = process.env.SESSION_SAMESITE;
 process.env.SESSION_SAMESITE = "lax";
 const server = require("../server");
 const AuditEntry = mongoose.model("AuditEntry");
+const Account = mongoose.model("Account");
 const Domain = mongoose.model("Domain");
+const Resource = mongoose.model("Resource");
 const Session = mongoose.model("Session");
+const Team = mongoose.model("Team");
 if (previousSessionSameSite === undefined)
   delete process.env.SESSION_SAMESITE;
 else process.env.SESSION_SAMESITE = previousSessionSameSite;
@@ -123,6 +126,15 @@ describe("production static frontend package", () => {
           path.join(output, "participant", "members-dashboard.html"),
         ),
       ).toBe(true);
+      for (const workspacePage of ["timeline.html", "problems.html"]) {
+        const html = fs.readFileSync(
+          path.join(output, "participant", workspacePage),
+          "utf8",
+        );
+        expect(html).toContain('data-auth="participant"');
+        expect(html).toContain("assets/js/public.js");
+        expect(html).toContain("assets/css/public.css");
+      }
       expect(fs.existsSync(path.join(output, "executive", "login.html"))).toBe(
         true,
       );
@@ -161,6 +173,8 @@ describe("production static frontend package", () => {
       expect(favicon).toContain('fill="#fa1528"');
       const homePage = fs.readFileSync(path.join(output, "index.html"), "utf8");
       expect(homePage).toContain('href="register/leader.html"');
+      expect(homePage).not.toContain('href="timeline.html"');
+      expect(homePage).not.toContain('href="problem-statements.html"');
       expect(homePage).toContain(
         '<meta name="kquest-api-base" content="https://api.kquest.example/api/v1">',
       );
@@ -436,6 +450,89 @@ describe("GitHub upstream timeout", () => {
   });
 });
 
+describe("approved workspace content APIs", () => {
+  let httpServer;
+
+  afterEach(async () => {
+    if (httpServer) {
+      await new Promise((resolve) => httpServer.close(resolve));
+      httpServer = null;
+    }
+    vi.restoreAllMocks();
+  });
+
+  it("rejects guest requests for the schedule and problem statements", async () => {
+    vi.spyOn(Session, "findOne").mockReturnValue({
+      lean: () => Promise.resolve(null),
+    });
+    httpServer = server.app.listen(0);
+    await new Promise((resolve) => httpServer.once("listening", resolve));
+    const { port } = httpServer.address();
+
+    for (const resource of ["timeline", "problems"]) {
+      const response = await fetch(
+        `http://127.0.0.1:${port}/api/v1/public/${resource}`,
+      );
+      expect(response.status).toBe(401);
+      expect(await response.json()).toMatchObject({
+        message: "Sign in to continue.",
+      });
+    }
+  });
+
+  it("allows published schedule content only for an approved team", async () => {
+    vi.spyOn(Session, "findOne").mockReturnValue({
+      lean: () =>
+        Promise.resolve({
+          email: "leader@example.com",
+          role: "participant",
+        }),
+    });
+    vi.spyOn(Account, "findOne").mockReturnValue({
+      lean: () => Promise.resolve({ ownerId: "team-1" }),
+    });
+    vi.spyOn(Team, "findOne").mockReturnValue({
+      lean: () => Promise.resolve(null),
+    });
+    httpServer = server.app.listen(0);
+    await new Promise((resolve) => httpServer.once("listening", resolve));
+    const { port } = httpServer.address();
+    const pending = await fetch(
+      `http://127.0.0.1:${port}/api/v1/public/timeline`,
+      { headers: { Cookie: "kquest_participant=pending-session" } },
+    );
+    expect(pending.status).toBe(403);
+
+    Team.findOne.mockReturnValue({
+      lean: () =>
+        Promise.resolve({ id: "team-1", approvalStatus: "approved" }),
+    });
+    vi.spyOn(Resource, "find").mockReturnValue({
+      sort: () => ({
+        lean: () =>
+          Promise.resolve([
+            {
+              id: "check-in",
+              data: {
+                activity: "Team check-in",
+                date: "2027-01-01",
+                published: true,
+              },
+            },
+          ]),
+      }),
+    });
+    const approved = await fetch(
+      `http://127.0.0.1:${port}/api/v1/public/timeline`,
+      { headers: { Cookie: "kquest_participant=approved-session" } },
+    );
+    expect(approved.status).toBe(200);
+    expect(await approved.json()).toMatchObject([
+      { id: "check-in", activity: "Team check-in" },
+    ]);
+  });
+});
+
 describe("idempotent shutdown", () => {
   it("returns the same shutdown completion for repeated requests", async () => {
     const first = server.shutdown("SIGTERM");
@@ -622,8 +719,11 @@ describe("HTTP readiness and CORS runtime", () => {
       );
       expect(sitemap.status).toBe(200);
       expect(sitemapText).toContain("https://www.kquest.example/");
-      expect(sitemapText).toContain(
+      expect(sitemapText).not.toContain(
         "https://www.kquest.example/problem-statements.html",
+      );
+      expect(sitemapText).not.toContain(
+        "https://www.kquest.example/timeline.html",
       );
       expect(sitemapText).not.toContain("attacker.example");
       expect(sitemapText).not.toContain("/admin/");

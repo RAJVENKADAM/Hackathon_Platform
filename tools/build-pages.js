@@ -23,6 +23,8 @@ const par = [
   ["login", "p-login", "Sign in", "auth"],
   ["dashboard", "dashboard", "Dashboard"],
   ["team", "team", "Team workspace"],
+  ["problems", "problems", "Problem statements"],
+  ["timeline", "timeline", "Timeline"],
   ["github-activity", "github-activity", "GitHub activity"],
   ["challenge", "challenge", "Challenge"],
   ["members-dashboard", "members-dashboard", "Members Dashboard", "", "executive"],
@@ -53,26 +55,26 @@ const SEO = {
   home: {
     title: "KQuest KIOT Hackathon | 24-Hour Student Innovation Challenge",
     description:
-      "Join KQuest, the 24-hour student hackathon hosted by Knowledge Institute of Technology (KIOT). Explore challenge domains, schedule, rules and team registration.",
+      "Join KQuest, the 24-hour student hackathon hosted by Knowledge Institute of Technology (KIOT). Explore challenge domains and register your team; approved teams receive workspace access.",
     canonical: "/",
     heading: "KQuest: KIOT Student Hackathon",
     intro:
-      "KQuest is a 24-hour student hackathon hosted by Knowledge Institute of Technology (KIOT). Explore challenge areas, event dates and team registration.",
+      "KQuest is a 24-hour student hackathon hosted by Knowledge Institute of Technology (KIOT). Explore challenge areas and team registration; approved teams receive workspace access.",
   },
   timeline: {
-    title: "KIOT Hackathon Schedule and Timeline | KQuest",
+    title: "KQuest Team Workspace Schedule | KIOT Hackathon",
     description:
-      "View the KQuest hackathon schedule, registration deadlines, problem release and event milestones published by the Knowledge Institute of Technology organisers.",
-    canonical: "/timeline.html",
+      "Approved KQuest teams can view the event schedule and published milestones in their private workspace.",
+    canonical: "/participant/timeline.html",
     heading: "KQuest Hackathon Schedule",
     intro:
       "Check the latest published dates and milestones for KQuest, the Knowledge Institute of Technology student hackathon.",
   },
   problems: {
-    title: "Hackathon Problem Statements and Tracks | KQuest KIOT",
+    title: "KQuest Team Workspace Problem Statements | KIOT Hackathon",
     description:
-      "Explore KQuest hackathon challenge domains and published problem statements. Find a student innovation track for your team's project.",
-    canonical: "/problem-statements.html",
+      "Approved KQuest teams can explore released problem statements in their private workspace.",
+    canonical: "/participant/problems.html",
     heading: "KQuest Hackathon Problem Statements",
     intro:
       "Browse the challenge areas and problem statements published for KQuest. New statements appear here when organisers release them.",
@@ -161,8 +163,7 @@ function fallbackMarkup(seo, root) {
   const links =
     seo.canonical === "/"
       ? `<nav class="row" aria-label="Explore KQuest">
-  <a class="btn btn-primary" href="${root}problem-statements.html">Explore problem statements</a>
-  <a class="btn btn-ghost" href="${root}timeline.html">View the event timeline</a>
+  <a class="btn btn-primary" href="${root}about.html">About the event</a>
   <a class="btn btn-ghost" href="${root}register/leader.html">Register</a>
 </nav>`
       : "";
@@ -178,10 +179,14 @@ ${links ? `<div class="section">${links}</div>` : ""}
 
 function page(dir, key, title, kind, area, authRole) {
   const root = dir ? "../" : "";
-  const seo = SEO[key];
+  const seo = area === "admin" ? null : SEO[key];
   const pageTitle = seo ? seo.title : title;
   const cssKey = kind === "auth" ? "auth-" + area : area;
   const scope = kind === "auth" ? "auth" : area;
+  const protectedContentPage =
+    scope === "participant" && (key === "timeline" || key === "problems");
+  const pageCss = css[cssKey].concat(protectedContentPage ? ["public"] : []);
+  const pageJs = [...CORE, js[cssKey], ...(protectedContentPage ? ["public"] : [])];
   const fallback = fallbackMarkup(seo, root);
   const shell =
     scope === "participant" || scope === "admin"
@@ -194,7 +199,7 @@ function page(dir, key, title, kind, area, authRole) {
       ? ` data-auth="${authRole || area}"`
       : "";
   const noindex =
-    area === "admin" || area === "participant"
+    area === "admin" || area === "participant" || key === "timeline" || key === "problems"
       ? "noindex,nofollow"
       : area === "register" && key !== "reg-index"
         ? "noindex,follow"
@@ -227,14 +232,14 @@ ${robots}<link rel="icon" type="image/svg+xml" href="${root}assets/favicon.svg">
 <script>try{var t=localStorage.getItem('hx.theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
-${css[cssKey].map((c) => `<link rel="stylesheet" href="${root}assets/css/${c}.css">`).join("\n")}
+${pageCss.map((c) => `<link rel="stylesheet" href="${root}assets/css/${c}.css">`).join("\n")}
 </head>
 <body data-scope="${scope}" data-page="${key}" data-root="${root}"${authAttr}>
 <a class="skip" href="#main">Skip to content</a>
 ${shell}
 <div id="hx-layer"></div>
 <noscript><p style="padding:2rem">This site requires JavaScript.</p></noscript>
-${[...CORE, js[cssKey]].map((s) => `<script src="${root}assets/js/${s}.js"></script>`).join("\n")}
+${pageJs.map((s) => `<script src="${root}assets/js/${s}.js"></script>`).join("\n")}
 <script>HX.boot()</script>
 </body>
 </html>
