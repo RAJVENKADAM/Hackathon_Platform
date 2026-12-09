@@ -697,9 +697,9 @@
   /* =============================== ABOUT =============================== */
   P.about = async ({ el }) => {
     HX.setTitle("About");
-    const organisers = (HX.site.organisers || [])
-      .map((o) => o.name)
-      .filter(Boolean);
+    const organisers = (
+      Array.isArray(HX.site.organisers) ? HX.site.organisers : []
+    ).filter((organiser) => organiser && organiser.name);
     const list = (items) =>
       html`<ul class="checks">
         ${items.map(
@@ -763,9 +763,9 @@
         "GitHub requirement",
         "Show your work",
         html`<p>
-          Each team must maintain a <b>public</b> GitHub repository for its
-          project throughout the hackathon. Private repositories are not
-          supported.
+          GitHub connection will be enabled after the event begins. Each team
+          must connect a <b>public</b> repository for its project; private
+          repositories are not supported.
         </p>`,
       ],
       [
@@ -803,16 +803,32 @@
         "organisers",
         "Organisers",
         "Who runs this",
-        html`<p>
-            ${organisers.length
-              ? organisers.join(", ")
-              : "Organisers will be announced for this edition."}
-          </p>
-          <p class="about-organiser-link">
-            <a class="link" href="${HX.url("organisers.html")}"
-              >Meet the organisers →</a
-            >
-          </p>`,
+        organisers.length
+          ? html`<div class="about-organiser-grid">
+              ${organisers.map(
+                (organiser) =>
+                  html`<article class="about-organiser-card">
+                    ${organiser.logo
+                      ? html`<img
+                          class="about-organiser-logo"
+                          src="${organiser.logo}"
+                          alt="${organiser.name} logo"
+                          loading="lazy"
+                        />`
+                      : html`<span
+                          class="about-organiser-logo about-organiser-logo-fallback"
+                          aria-hidden="true"
+                          >${organiser.short ||
+                          organiser.name.slice(0, 3).toUpperCase()}</span
+                        >`}
+                    <span class="about-organiser-tag"
+                      >${organiser.role || "Organiser"}</span
+                    >
+                    <h3 class="about-organiser-name">${organiser.name}</h3>
+                  </article>`,
+              )}
+            </div>`
+          : html`<p>Organisers will be announced for this edition.</p>`,
       ],
     ];
     HX.mount(
