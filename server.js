@@ -154,6 +154,9 @@ const domainSchema = new mongoose.Schema(
     icon: String,
     order: Number,
     openInnovation: Boolean,
+    maxTeams: { type: Number, min: 1, default: null },
+    reservedTeams: { type: Number, min: 0, default: 0 },
+    reservationsInitialized: { type: Boolean, default: false },
   },
   { versionKey: false },
 );
@@ -777,7 +780,100 @@ const resourceCollections = new Set([
 ]);
 const catalogCollections = new Set(["clubs", "designations"]);
 function mapDomain(row) {
-  return Object.assign({ id: row._id }, row);
+  const data = Object.assign({}, row);
+  delete data.reservationsInitialized;
+  const reservedTeams = Math.max(0, Number(data.reservedTeams) || 0);
+  const maxTeams =
+    Number.isInteger(data.maxTeams) && data.maxTeams > 0
+      ? data.maxTeams
+      : null;
+  return Object.assign({ id: row._id }, data, {
+    maxTeams,
+    reservedTeams,
+    availableTeams:
+      maxTeams === null ? null : Math.max(0, maxTeams - reservedTeams),
+    isFull: maxTeams !== null && reservedTeams >= maxTeams,
+  });
+}
+function domainData(body) {
+  const data = {};
+  for (const key of [
+    "name",
+    "slug",
+    "description",
+    "color",
+    "icon",
+    "order",
+    "openInnovation",
+  ]) {
+    if (Object.prototype.hasOwnProperty.call(body, key)) data[key] = body[key];
+  }
+  if (Object.prototype.hasOwnProperty.call(body, "maxTeams")) {
+    const value = body.maxTeams;
+    if (value == null || value === "") data.maxTeams = null;
+    else {
+      const maxTeams = Number(value);
+      if (!Number.isSafeInteger(maxTeams) || maxTeams < 1)
+        throw fail(422, "Maximum teams must be a positive whole number.", {
+          maxTeams: "Enter a positive whole number or leave the limit blank.",
+        });
+      data.maxTeams = maxTeams;
+    }
+  }
+  return data;
+}
+async function ensureDomainReservationsInitialized(domain) {
+  if (!domain || domain.reservationsInitialized === true) return domain;
+  // Backfill once. The guarded update prevents concurrent initializers from
+  // overwriting reservations.
+  const reservedTeams = await Team.countDocuments({
+    domainId: domain._id,
+    approvalStatus: { $ne: "rejected" },
+  });
+  const initialized = await Domain.findOneAndUpdate(
+    { _id: domain._id, reservationsInitialized: { $ne: true } },
+    { $set: { reservedTeams, reservationsInitialized: true } },
+    { new: true },
+  ).lean();
+  return initialized || Domain.findById(domain._id).lean();
+}
+async function reserveDomainTeam(domainId) {
+  const domain = await ensureDomainReservationsInitialized(
+    await Domain.findById(domainId).lean(),
+  );
+  if (!domain) throw fail(422, "Select a valid domain.", { domainId: "Select a valid domain" });
+  // Check and increment atomically so concurrent submissions cannot claim the
+  // same final spot.
+  const reserved = await Domain.findOneAndUpdate(
+    {
+      _id: domainId,
+      reservationsInitialized: true,
+      $expr: {
+        $or: [
+          { $eq: [{ $ifNull: ["$maxTeams", null] }, null] },
+          { $lt: ["$reservedTeams", "$maxTeams"] },
+        ],
+      },
+    },
+    { $inc: { reservedTeams: 1 } },
+    { new: true },
+  ).lean();
+  if (reserved) return reserved;
+  const current = await Domain.findById(domainId).lean();
+  if (!current) throw fail(422, "Select a valid domain.", { domainId: "Select a valid domain" });
+  throw fail(409, "This domain has reached its team capacity. Choose another domain.", {
+    domainId: "This domain is full. Choose another domain.",
+  });
+}
+async function releaseDomainTeam(domainId) {
+  await Domain.updateOne(
+    {
+      _id: domainId,
+      reservationsInitialized: true,
+      reservedTeams: { $gt: 0 },
+    },
+    { $inc: { reservedTeams: -1 } },
+  );
 }
 async function useVerification(token, email, purpose) {
   const doc = await Verification.findOneAndDelete({
@@ -1254,10 +1350,13 @@ api.get(
 api.get(
   "/public/domains",
   asyncRoute(async (req, res) => {
-    const [domains, problems] = await Promise.all([
+    const [domainRows, problems] = await Promise.all([
       Domain.find().sort({ order: 1 }).lean(),
       resourceRows("problems"),
     ]);
+    const domains = await Promise.all(
+      domainRows.map(ensureDomainReservationsInitialized),
+    );
     const currentTime = Date.now();
     res.json(
       domains.map((domain) =>
@@ -1330,11 +1429,14 @@ api.get(
 api.get(
   "/public/options",
   asyncRoute(async (req, res) => {
-    const [clubs, designations, domains] = await Promise.all([
+    const [clubs, designations, domainRows] = await Promise.all([
       Club.find().sort({ name: 1 }).lean(),
       Designation.find().sort({ priority: 1 }).lean(),
       Domain.find().sort({ order: 1 }).lean(),
     ]);
+    const domains = await Promise.all(
+      domainRows.map(ensureDomainReservationsInitialized),
+    );
     res.json({
       clubs: clubs.map((item) => ({ id: item._id, name: item.name })),
       designations: designations.map((item) => ({
@@ -1342,7 +1444,7 @@ api.get(
         name: item.name,
         priority: item.priority,
       })),
-      domains: domains.map((item) => Object.assign({ id: item._id }, item)),
+      domains: domains.map(mapDomain),
     });
   }),
 );
@@ -1776,7 +1878,10 @@ api.post(
     }
     const salt = crypto.randomBytes(16).toString("hex");
     let team;
+    let reservationHeld = false;
     try {
+      await reserveDomainTeam(domain._id);
+      reservationHeld = true;
       team = await Team.create({
         id: randomId("tm"),
         ref: "APP-" + crypto.randomBytes(3).toString("hex").toUpperCase(),
@@ -1818,6 +1923,7 @@ api.post(
           Account.deleteMany({ ownerId: team.id }),
         ]);
       }
+      if (reservationHeld) await releaseDomainTeam(domain._id);
       if (error.code === 11000) {
         if (error.keyPattern && error.keyPattern.paymentReferenceCanonical)
           throw fail(
@@ -2858,6 +2964,8 @@ api.post(
       !String(req.body.reason || "").trim()
     )
       throw fail(422, "A reason is required.");
+    const previousStatus = team.approvalStatus;
+    const wasRejected = previousStatus === "rejected";
     const cfgDoc = await Config.findOne({ key: "site" }).lean();
     const settings = (cfgDoc && cfgDoc.value) || {};
     const cfg = (settings.edition && settings.edition.cfg) || {};
@@ -2891,17 +2999,55 @@ api.post(
           String(sequence).padStart(3, "0");
       }
     }
-    team.approvalStatus = status;
-    if (status === "rejected") team.rejectionReason = req.body.reason;
-    await team.save();
-    res.json(publicTeam(team, cfg));
+    let reservationHeld = false;
+    if (wasRejected && status !== "rejected") {
+      await reserveDomainTeam(team.domainId);
+      reservationHeld = true;
+    } else if (!wasRejected && status === "rejected") {
+      await ensureDomainReservationsInitialized(
+        await Domain.findById(team.domainId).lean(),
+      );
+    }
+    const update = { approvalStatus: status };
+    if (status === "rejected") update.rejectionReason = req.body.reason;
+    if (team.teamId) update.teamId = team.teamId;
+    const filter = Object.assign(
+      { id: team.id },
+      previousStatus == null || previousStatus === "pending"
+        ? {
+            $or: [
+              { approvalStatus: "pending" },
+              { approvalStatus: { $exists: false } },
+              { approvalStatus: null },
+            ],
+          }
+        : { approvalStatus: previousStatus },
+    );
+    const updatedTeam = await Team.findOneAndUpdate(
+      filter,
+      { $set: update },
+      { new: true, runValidators: true },
+    ).lean();
+    if (!updatedTeam) {
+      if (reservationHeld) await releaseDomainTeam(team.domainId);
+      throw fail(409, "The team status changed. Refresh and try again.");
+    }
+    if (!wasRejected && status === "rejected")
+      await releaseDomainTeam(team.domainId);
+    res.json(publicTeam(updatedTeam, cfg));
   }),
 );
 api.delete(
   "/admin/teams/:id",
   asyncRoute(async (req, res) => {
     await requireRole(req, "admin");
-    const team = await Team.findOne({ id: req.params.id }).lean();
+    const existing = await Team.findOne({ id: req.params.id }).lean();
+    if (!existing) throw fail(404, "Team not found.");
+    if (existing.domainId && existing.approvalStatus !== "rejected")
+      await ensureDomainReservationsInitialized(
+        await Domain.findById(existing.domainId).lean(),
+      );
+    const team = await Team.findOneAndDelete({ id: req.params.id }).lean();
     if (!team) throw fail(404, "Team not found.");
     const emails = [
       ...new Set(
@@ -2920,7 +3066,8 @@ api.delete(
       TeamReview.deleteMany({ teamId: team.id }),
       RepositoryAnalysis.deleteMany({ teamId: team.id }),
     ]);
-    await Team.deleteOne({ id: team.id });
+    if (team.domainId && team.approvalStatus !== "rejected")
+      await releaseDomainTeam(team.domainId);
     res.json({ deleted: true });
   }),
 );
@@ -3605,10 +3752,13 @@ api.get(
     await requireRole(req, "admin");
     const collection = req.params.res;
     if (collection === "domains") {
-      const [domains, problems] = await Promise.all([
+      const [domainRows, problems] = await Promise.all([
         Domain.find().sort({ order: 1 }).lean(),
         resourceRows("problems"),
       ]);
+      const domains = await Promise.all(
+        domainRows.map(ensureDomainReservationsInitialized),
+      );
       return res.json(
         domains.map((domain) =>
           Object.assign(mapDomain(domain), {
@@ -3643,13 +3793,25 @@ api.post(
     if (collection === "faculty" && req.body.photo !== undefined)
       throw fail(422, "Faculty profile photos are no longer supported.");
     const data =
-      collection === "executive-rows"
+      collection === "domains"
+        ? domainData(req.body)
+        : collection === "executive-rows"
         ? executiveRowData(req.body)
         : collection === "committees"
           ? committeeData(req.body)
           : req.body;
     if (collection === "domains") {
-      const doc = await Domain.create(Object.assign({ _id: id }, req.body));
+      const doc = await Domain.create(
+        Object.assign(
+          {
+            _id: id,
+            maxTeams: null,
+            reservedTeams: 0,
+            reservationsInitialized: true,
+          },
+          data,
+        ),
+      );
       return res.status(201).json(mapDomain(doc.toObject()));
     }
     if (catalogCollections.has(collection)) {
@@ -3678,12 +3840,30 @@ api.put(
     if (collection === "faculty" && req.body.photo !== undefined)
       throw fail(422, "Faculty profile photos are no longer supported.");
     if (collection === "domains") {
-      const doc = await Domain.findByIdAndUpdate(
-        id,
-        { $set: req.body },
+      const existing = await Domain.findById(id).lean();
+      if (!existing) throw fail(404, "Domain not found.");
+      await ensureDomainReservationsInitialized(existing);
+      const data = domainData(req.body);
+      const filter = { _id: id };
+      if (data.maxTeams !== undefined && data.maxTeams !== null) {
+        filter.$expr = { $lte: ["$reservedTeams", data.maxTeams] };
+      }
+      const doc = await Domain.findOneAndUpdate(
+        filter,
+        { $set: data },
         { new: true, runValidators: true },
       ).lean();
-      if (!doc) throw fail(404, "Domain not found.");
+      if (!doc) {
+        if (!(await Domain.exists({ _id: id })))
+          throw fail(404, "Domain not found.");
+        if (data.maxTeams !== undefined && data.maxTeams !== null)
+          throw fail(
+            409,
+            "The maximum cannot be lower than the number of registered teams.",
+            { maxTeams: "Increase the limit or wait until more teams are rejected." },
+          );
+        throw fail(409, "Domain update conflicted. Please retry.");
+      }
       return res.json(mapDomain(doc));
     }
     if (catalogCollections.has(collection)) {
@@ -3728,7 +3908,21 @@ api.delete(
     await requireRole(req, "admin");
     const collection = req.params.res,
       id = req.params.id;
-    if (collection === "domains") await Domain.deleteOne({ _id: id });
+    if (collection === "domains") {
+      const existing = await Domain.findById(id).lean();
+      if (!existing) throw fail(404, "Domain not found.");
+      await ensureDomainReservationsInitialized(existing);
+      const result = await Domain.deleteOne({
+        _id: id,
+        reservationsInitialized: true,
+        reservedTeams: 0,
+      });
+      if (!result.deletedCount) {
+        if (!(await Domain.exists({ _id: id })))
+          throw fail(404, "Domain not found.");
+        throw fail(409, "Teams are registered in this domain; it cannot be deleted.");
+      }
+    }
     else if (catalogCollections.has(collection))
       await (collection === "clubs" ? Club : Designation).deleteOne({
         _id: id,

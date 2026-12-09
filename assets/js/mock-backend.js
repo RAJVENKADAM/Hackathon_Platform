@@ -94,6 +94,37 @@
   const isOpen = (cfg) => cfg.registrationStatus === 'open' && (!cfg.registrationDeadline || now() < Date.parse(cfg.registrationDeadline));
   const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const teamsOf = (ed) => db.teams.filter((t) => t.editionId === ed.id);
+  const domainCapacity = (domain, ed) => {
+    const rawLimit = domain.maxTeams;
+    const maxTeams =
+      rawLimit == null || rawLimit === "" ? null : Number(rawLimit);
+    const reservedTeams = teamsOf(ed).filter(
+      (team) =>
+        team.domainId === domain.id && team.approvalStatus !== "rejected",
+    ).length;
+    return {
+      maxTeams:
+        Number.isSafeInteger(maxTeams) && maxTeams > 0 ? maxTeams : null,
+      reservedTeams,
+      availableTeams:
+        Number.isSafeInteger(maxTeams) && maxTeams > 0
+          ? Math.max(0, maxTeams - reservedTeams)
+          : null,
+      isFull:
+        Number.isSafeInteger(maxTeams) &&
+        maxTeams > 0 &&
+        reservedTeams >= maxTeams,
+    };
+  };
+  const checkedMaxTeams = (value) => {
+    if (value == null || value === "") return null;
+    const maxTeams = Number(value);
+    if (!Number.isSafeInteger(maxTeams) || maxTeams < 1)
+      throw E(422, "Maximum teams must be a positive whole number.", {
+        maxTeams: "Enter a positive whole number or leave the limit blank."
+      });
+    return maxTeams;
+  };
   const allMembers = (ed) => teamsOf(ed).flatMap((t) => t.members.map((m) => Object.assign({ team: t }, m)));
   const fee = (t, ed) => (Number(t.size) || 0) * (Number(ed.cfg.registrationFee) || 0);
   function audit(ctx, action, target, detail) {
@@ -213,7 +244,7 @@
   R('GET', '/public/domains', () => {
     const ed = publicEd(); if (!ed) return [];
     const released = (p) => p.status === 'published' && (!p.releaseAt || Date.parse(p.releaseAt) <= now());
-    return scoped(db.domains, ed).sort((a, b) => a.order - b.order).map((d) => Object.assign({}, d, { problemCount: scoped(db.problems, ed).filter((p) => p.domainId === d.id && released(p)).length }));
+    return scoped(db.domains, ed).sort((a, b) => a.order - b.order).map((d) => Object.assign({}, d, domainCapacity(d, ed), { problemCount: scoped(db.problems, ed).filter((p) => p.domainId === d.id && released(p)).length }));
   });
   R('GET', '/public/problems', () => {
     const ed = publicEd(); if (!ed) return [];
@@ -247,7 +278,14 @@
     }).filter((row) => row.members.length);
     return { executives, faculty, rows };
   });
-  R('GET', '/public/options', () => ({ clubs: db.clubs, designations: db.designations.slice().sort((a, b) => (a.priority || 99) - (b.priority || 99)), domains: (publicEd() ? scoped(db.domains, publicEd()) : []) }));
+  R('GET', '/public/options', () => {
+    const ed = publicEd();
+    return {
+      clubs: db.clubs,
+      designations: db.designations.slice().sort((a, b) => (a.priority || 99) - (b.priority || 99)),
+      domains: ed ? scoped(db.domains, ed).map((domain) => Object.assign({}, domain, domainCapacity(domain, ed))) : []
+    };
+  });
   R('GET', '/public/teams/lookup', (c) => {
     const ed = publicEd(); const id = String(c.q.teamId || '').trim().toUpperCase();
     const t = id && teamsOf(ed).find((x) => x.teamId && x.teamId.toUpperCase() === id);
@@ -288,12 +326,18 @@
     req(b, ['teamName', 'teamSize', 'domainId', 'name', 'email', 'phone', 'college', 'department', 'year', 'section']);
     const fl = {}; chkEmail(b, fl); chkPhone(b, fl);
     const size = Number(b.teamSize); if (size < ed.cfg.teamSizeMin || size > ed.cfg.teamSizeMax) fl.teamSize = 'Team size must be ' + ed.cfg.teamSizeMin + '–' + ed.cfg.teamSizeMax;
-    if (!scoped(db.domains, ed).some((d) => d.id === b.domainId)) fl.domainId = 'Select a valid domain';
+    const domain = scoped(db.domains, ed).find((d) => d.id === b.domainId);
+    if (!domain) fl.domainId = 'Select a valid domain';
     const roster = (b.members || []);
     if (roster.length !== size - 1) fl.members = 'Provide details for ' + (size - 1) + ' member(s)';
     const total = size * (Number(ed.cfg.registrationFee) || 0);
     if (total > 0) { req(b.payment || {}, ['payerName', 'reference', 'amount', 'date']); if (Number((b.payment || {}).amount) !== total) fl.amount = 'Amount must equal the calculated fee'; }
-    fail(fl); useToken(b.verificationToken, b.email, 'register');
+    fail(fl);
+    if (domainCapacity(domain, ed).isFull)
+      throw E(409, 'This domain has reached its team capacity. Choose another domain.', {
+        domainId: 'This domain is full. Choose another domain.'
+      });
+    useToken(b.verificationToken, b.email, 'register');
     const emails = [b.email.toLowerCase()].concat(roster.map((m) => String(m.email || '').toLowerCase()));
     if (new Set(emails).size !== emails.length) throw E(409, 'Each team member needs a unique email — one email can belong to one team only.');
     roster.forEach((m, k) => { if (!emailRe.test(String(m.email || ''))) fl['m' + k + '_email'] = 'Enter a valid email'; if (!String(m.name || '').trim()) fl['m' + k + '_name'] = 'Required'; });
@@ -455,6 +499,11 @@
     const t = teamBy(c); const ed = cur(); const s = c.body.status;
     if (!['approved', 'rejected', 'correction', 'pending'].includes(s)) throw E(400, 'Invalid status');
     if ((s === 'rejected' || s === 'correction') && !c.body.reason) throw E(422, 'A reason is required.');
+    if (t.approvalStatus === 'rejected' && s !== 'rejected') {
+      const domain = db.domains.find((item) => item.id === t.domainId && item.editionId === ed.id);
+      if (!domain || domainCapacity(domain, ed).isFull)
+        throw E(409, 'This domain has reached its team capacity. The application cannot be reopened.');
+    }
     if (s === 'approved') {
       if (db.content.registration.requirePaymentBeforeApproval && !['verified', 'not_required'].includes(t.paymentStatus)) throw E(409, 'Verify the payment before approving this team (policy: requirePaymentBeforeApproval).');
       if (!t.teamId) { db.seq++; t.teamId = 'T' + String(new Date().getFullYear()).slice(2) + '-' + String(db.seq).padStart(3, '0'); }
@@ -547,12 +596,19 @@
     needAdmin(c); const r = c.params.res; if (!(r in GEN)) throw E(404, 'Unknown resource');
     let items = GEN[r] ? scoped(db[r], cur()) : db[r].slice();
     if (r === 'problems') items = items.map((p) => Object.assign({}, p, { domainName: (db.domains.find((d) => d.id === p.domainId) || {}).name }));
-    if (r === 'domains') items = items.map((d) => Object.assign({}, d, { problemCount: scoped(db.problems, cur()).filter((p) => p.domainId === d.id).length }));
+    if (r === 'domains') items = items.map((d) => Object.assign({}, d, domainCapacity(d, cur()), { problemCount: scoped(db.problems, cur()).filter((p) => p.domainId === d.id).length }));
     return items.sort((a, b) => (a.order || 0) - (b.order || 0));
   });
   R('POST', '/admin/:res', (c) => {
     needAdmin(c); const r = c.params.res; if (!(r in GEN)) throw E(404, 'Unknown resource');
     const o = Object.assign({ id: uid(r.slice(0, 2)) }, c.body); if (GEN[r]) o.editionId = cur().id; if (o.order == null) o.order = db[r].length + 1;
+    if (r === 'domains') {
+      o.maxTeams = checkedMaxTeams(c.body.maxTeams);
+      delete o.reservedTeams;
+      delete o.reservationsInitialized;
+      delete o.isFull;
+      delete o.availableTeams;
+    }
     if (r === 'executive-rows' && (!String(o.name || '').trim() || !Number.isInteger(Number(o.order)) || Number(o.order) < 1)) throw E(422, 'Enter a display row name and a positive row order.');
     if (r === 'problems' && !o.status) o.status = 'draft'; if (r === 'committees' && !o.members) o.members = [];
     db[r].push(o); audit(c, r + '.create', o.id, o.name || o.title || o.activity || o.q || ''); save(); return o;
@@ -569,12 +625,24 @@
   });
   R('PUT', '/admin/:res/:id', (c) => {
     needAdmin(c); const r = c.params.res; if (!(r in GEN)) throw E(404, 'Unknown resource'); const o = db[r].find((x) => x.id === c.params.id); if (!o) throw E(404, 'Not found');
+    if (r === 'domains' && Object.prototype.hasOwnProperty.call(c.body, 'maxTeams')) {
+      const maxTeams = checkedMaxTeams(c.body.maxTeams);
+      if (maxTeams !== null && domainCapacity(o, cur()).reservedTeams > maxTeams)
+        throw E(409, 'The maximum cannot be lower than the number of registered teams.', {
+          maxTeams: 'Increase the limit or wait until more teams are rejected.'
+        });
+      c.body.maxTeams = maxTeams;
+      delete c.body.reservedTeams;
+      delete c.body.reservationsInitialized;
+      delete c.body.isFull;
+      delete c.body.availableTeams;
+    }
     if (r === 'executive-rows' && (!String(c.body.name || '').trim() || !Number.isInteger(Number(c.body.order)) || Number(c.body.order) < 1)) throw E(422, 'Enter a display row name and a positive row order.');
     Object.assign(o, c.body); audit(c, r + '.update', o.id, o.name || o.title || o.activity || o.q || ''); save(); return o;
   });
   R('DELETE', '/admin/:res/:id', (c) => {
     needAdmin(c); const r = c.params.res; if (!(r in GEN)) throw E(404, 'Unknown resource');
-    if (r === 'domains' && db.teams.some((t) => t.domainId === c.params.id)) throw E(409, 'Teams are registered in this domain; it cannot be deleted.');
+    if (r === 'domains' && db.teams.some((t) => t.domainId === c.params.id && t.approvalStatus !== 'rejected')) throw E(409, 'Teams are registered in this domain; it cannot be deleted.');
     if ((r === 'clubs' && db.executives.some((x) => executiveAssignments(x).some((assignment) => assignment.clubId === c.params.id))) || (r === 'designations' && db.executives.some((x) => executiveAssignments(x).some((assignment) => assignment.designationId === c.params.id)))) throw E(409, 'In use by executive records; it cannot be deleted.');
     if (r === 'executive-rows' && c.params.id === 'row_hod_faculty') throw E(409, 'The HOD & Faculty row is required.');
     if (r === 'executive-rows' && db.executives.some((x) => x.rowId === c.params.id)) throw E(409, 'Move all executives to another row before deleting this row.');

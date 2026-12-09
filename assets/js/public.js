@@ -208,8 +208,9 @@
               <span class="brand-k">K</span>Quest ${year}
             </h1>
             <p class="lede">
-              A 24-hour student hackathon hosted by Knowledge Institute of
-              Technology (KIOT), where teams turn ideas into working solutions.
+              Initiated by KIOT's Department of Information Technology with
+              Techtastic and the IEEE CIS Student Chapter, KQuest is a 24-hour
+              hackathon where teams turn ideas into working solutions.
             </p>
             <dl class="hero-dates" aria-label="Hackathon dates">
               ${dates.map(
@@ -265,7 +266,17 @@
                           >${String(i + 1).padStart(2, "0")}</span
                         >
                         <span class="domain-entry-copy">
+                        <span class="domain-entry-head">
                           <span class="domain-entry-label">DOMAIN</span>
+                          <span class="domain-capacity-tag ${d.isFull ? "is-full" : "is-available"}">
+                            ${d.isFull
+                              ? "Full"
+                              : d.availableTeams == null
+                                ? "Available"
+                                : d.availableTeams +
+                                  (d.availableTeams === 1 ? " spot available" : " spots available")}
+                          </span>
+                        </span>
                           <strong>${d.name}</strong>
                           <span class="domain-entry-description"
                             >${d.description ||
@@ -1148,16 +1159,26 @@
     }
     HX.mount(
       el,
-      html`${pageHead("Contact", "Contact the KQuest team")}
-        <section class="section" style="padding-top:40px">
+      html`${pageHead(
+          "Contact",
+          "Contact the KQuest team",
+          "Need help with registration, your team, or event details? Call one of our contacts below.",
+        )}
+        <section class="section contact-section">
           <div class="container contact-wrap">
             ${people.length
-              ? html`<div class="contact-grid">
+              ? html`<div class="contact-grid" aria-label="KQuest phone contacts">
                   ${people.map(
                     (person) =>
                       html`<article class="contact-card">
+                        <span class="contact-card-icon" aria-hidden="true"
+                          >${icon("phone", { size: 20 })}</span
+                        >
                         <h2>${person.name}</h2>
-                        <a class="contact-mobile" href="tel:${person.mobile}"
+                        <a
+                          class="contact-mobile"
+                          href="tel:${person.mobile}"
+                          aria-label="Call ${person.name} at ${person.mobile}"
                           >${person.mobile}</a
                         >
                       </article>`,

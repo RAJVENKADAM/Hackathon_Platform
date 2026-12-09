@@ -1260,9 +1260,25 @@ describe("session and executive registration", () => {
       }),
     );
     vi.spyOn(models.Domain, "findById").mockReturnValue(
-      query({ _id: "dm_ai" }),
+      query({
+        _id: "dm_ai",
+        maxTeams: null,
+        reservedTeams: 0,
+        reservationsInitialized: true,
+      }),
     );
     vi.spyOn(models.Team, "findOne").mockReturnValue(findQuery(null));
+    vi.spyOn(models.Domain, "findOneAndUpdate").mockReturnValue(
+      query({
+        _id: "dm_ai",
+        maxTeams: null,
+        reservedTeams: 1,
+        reservationsInitialized: true,
+      }),
+    );
+    vi.spyOn(models.Domain, "updateOne").mockResolvedValue({
+      matchedCount: 1,
+    });
     vi.spyOn(models.Team, "create").mockRejectedValue(
       Object.assign(new Error("duplicate key"), {
         code: 11000,
@@ -1298,6 +1314,116 @@ describe("session and executive registration", () => {
         payRef:
           "This transaction reference is already associated with a registration.",
       },
+    });
+  });
+
+  it("atomically reserves a domain's final team spot", async () => {
+    const config = {
+      edition: {
+        cfg: {
+          registrationStatus: "open",
+          teamSizeMin: 1,
+          teamSizeMax: 1,
+        },
+      },
+    };
+    const domain = {
+      _id: "dm_ai",
+      name: "AI",
+      maxTeams: 1,
+      reservedTeams: 0,
+      reservationsInitialized: true,
+    };
+    vi.spyOn(models.Config, "findOne").mockReturnValue(query({ value: config }));
+    vi.spyOn(models.Domain, "findById").mockReturnValue(query(domain));
+    let reservedTeams = 0;
+    const reserve = vi
+      .spyOn(models.Domain, "findOneAndUpdate")
+      .mockImplementation((filter, update) => {
+        if (reservedTeams >= domain.maxTeams) return query(null);
+        reservedTeams += update.$inc.reservedTeams;
+        return query(Object.assign({}, domain, { reservedTeams }));
+      });
+    const createTeam = vi
+      .spyOn(models.Team, "create")
+      .mockImplementation(async (team) => team);
+    vi.spyOn(models.Account, "insertMany").mockResolvedValue([]);
+
+    listener = server.app.listen(0);
+    await new Promise((resolve) => listener.once("listening", resolve));
+    const { port } = listener.address();
+    const register = (suffix) =>
+      fetch(`http://127.0.0.1:${port}/api/v1/register/leader`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          teamName: "Team " + suffix,
+          teamSize: 1,
+          domainId: "dm_ai",
+          name: "Team Leader",
+          email: "leader-" + suffix + "@example.com",
+          password: "A-long-test-password",
+          phone: "9876543210",
+          college: "KIOT",
+          department: "IT",
+          year: "1st year",
+          section: "A",
+          members: [],
+        }),
+      });
+
+    const responses = await Promise.all([register("one"), register("two")]);
+
+    expect(responses.map((response) => response.status).sort()).toEqual([
+      201,
+      409,
+    ]);
+    expect(reserve).toHaveBeenCalledTimes(2);
+    expect(reserve.mock.calls[0][0].$expr).toEqual({
+      $or: [
+        { $eq: [{ $ifNull: ["$maxTeams", null] }, null] },
+        { $lt: ["$reservedTeams", "$maxTeams"] },
+      ],
+    });
+    expect(createTeam).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports available team spots in public registration options", async () => {
+    vi.spyOn(models.Club, "find").mockReturnValue(findQuery([]));
+    vi.spyOn(models.Designation, "find").mockReturnValue(findQuery([]));
+    vi.spyOn(models.Domain, "find").mockReturnValue(
+      findQuery([
+        {
+          _id: "dm_ai",
+          name: "AI",
+          maxTeams: 3,
+          reservedTeams: 2,
+          reservationsInitialized: true,
+        },
+        {
+          _id: "dm_full",
+          name: "Full",
+          maxTeams: 2,
+          reservedTeams: 2,
+          reservationsInitialized: true,
+        },
+      ]),
+    );
+
+    const response = await request("GET", "/public/options");
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.domains[0]).toMatchObject({
+      id: "dm_ai",
+      maxTeams: 3,
+      reservedTeams: 2,
+      availableTeams: 1,
+      isFull: false,
+    });
+    expect(body.domains[1]).toMatchObject({
+      availableTeams: 0,
+      isFull: true,
     });
   });
 });

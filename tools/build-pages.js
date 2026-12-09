@@ -54,11 +54,11 @@ const SEO = {
   home: {
     title: "KQuest KIOT Hackathon | 24-Hour Student Innovation Challenge",
     description:
-      "Join KQuest, the 24-hour student hackathon hosted by Knowledge Institute of Technology (KIOT). Explore challenge domains and register your team; approved teams receive workspace access.",
+      "KQuest is a 24-hour student hackathon initiated by KIOT's Department of Information Technology with Techtastic and the IEEE CIS Student Chapter.",
     canonical: "/",
     heading: "KQuest: KIOT Student Hackathon",
     intro:
-      "KQuest is a 24-hour student hackathon hosted by Knowledge Institute of Technology (KIOT). Explore challenge areas and team registration; approved teams receive workspace access.",
+      "Initiated by KIOT's Department of Information Technology with Techtastic and the IEEE CIS Student Chapter, KQuest is a 24-hour hackathon where teams turn ideas into working solutions.",
   },
   timeline: {
     title: "KQuest Team Workspace Schedule | KIOT Hackathon",

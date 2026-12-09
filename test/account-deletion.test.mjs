@@ -12,6 +12,7 @@ else process.env.SESSION_SAMESITE = previousSessionSameSite;
 const models = {
   Account: mongoose.model("Account"),
   AuditEntry: mongoose.model("AuditEntry"),
+  Domain: mongoose.model("Domain"),
   Executive: mongoose.model("Executive"),
   Otp: mongoose.model("Otp"),
   RepositoryAnalysis: mongoose.model("RepositoryAnalysis"),
@@ -56,6 +57,8 @@ describe("administrator account deletion", () => {
   it("permanently deletes a team and its participant records", async () => {
     const team = {
       id: "team-1",
+      domainId: "domain-1",
+      approvalStatus: "pending",
       members: [
         { email: "leader@example.com" },
         { email: "member@example.com" },
@@ -64,13 +67,23 @@ describe("administrator account deletion", () => {
     stubAdminSession();
     vi.spyOn(models.AuditEntry, "create").mockResolvedValue({});
     vi.spyOn(models.Team, "findOne").mockReturnValue(query(team));
+    vi.spyOn(models.Team, "findOneAndDelete").mockReturnValue(query(team));
+    vi.spyOn(models.Domain, "findById").mockReturnValue(
+      query({
+        _id: "domain-1",
+        reservedTeams: 1,
+        reservationsInitialized: true,
+      }),
+    );
+    vi.spyOn(models.Domain, "updateOne").mockResolvedValue({
+      matchedCount: 1,
+    });
     vi.spyOn(models.Account, "deleteMany").mockResolvedValue({});
     vi.spyOn(models.Session, "deleteMany").mockResolvedValue({});
     vi.spyOn(models.Otp, "deleteMany").mockResolvedValue({});
     vi.spyOn(models.Verification, "deleteMany").mockResolvedValue({});
     vi.spyOn(models.TeamReview, "deleteMany").mockResolvedValue({});
     vi.spyOn(models.RepositoryAnalysis, "deleteMany").mockResolvedValue({});
-    vi.spyOn(models.Team, "deleteOne").mockResolvedValue({});
 
     const response = await deleteRequest("/admin/teams/team-1");
 
@@ -93,7 +106,17 @@ describe("administrator account deletion", () => {
     expect(models.RepositoryAnalysis.deleteMany).toHaveBeenCalledWith({
       teamId: "team-1",
     });
-    expect(models.Team.deleteOne).toHaveBeenCalledWith({ id: "team-1" });
+    expect(models.Team.findOneAndDelete).toHaveBeenCalledWith({
+      id: "team-1",
+    });
+    expect(models.Domain.updateOne).toHaveBeenCalledWith(
+      {
+        _id: "domain-1",
+        reservationsInitialized: true,
+        reservedTeams: { $gt: 0 },
+      },
+      { $inc: { reservedTeams: -1 } },
+    );
   });
 
   it("deletes executive credentials and clears committee and mentor references", async () => {

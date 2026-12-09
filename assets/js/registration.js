@@ -196,8 +196,53 @@
     const st = { members: [] };
     const total = () => (Number(st.teamSize) || 0) * fee;
     const pay = c.payment || {};
+    const teamFields = () => [
+      { name: 'teamName', label: 'Team name', required: true, maxlength: 40, full: true },
+      { name: 'teamSize', label: 'Team size', type: 'select', required: true, options: sizes, hint: 'Including you.' },
+      { name: 'domainId', label: 'Domain', type: 'select', required: true, options: opts.domains.map((d) => {
+        const capacity = d.isFull ? 'Full' : d.availableTeams == null ? 'Open' : d.availableTeams + (d.availableTeams === 1 ? ' team spot' : ' team spots') + ' available';
+        return { value: d.id, label: d.name + ' — ' + capacity };
+      }), hint: 'Each submitted team reserves one spot until it is rejected or deleted.' }
+    ];
     const steps = [
-      { title: 'Team', desc: 'Name your team and choose the domain you will compete in.', fields: () => [{ name: 'teamName', label: 'Team name', required: true, maxlength: 40, full: true }, { name: 'teamSize', label: 'Team size', type: 'select', required: true, options: sizes, hint: 'Including you.' }, { name: 'domainId', label: 'Domain', type: 'select', required: true, options: opts.domains.map((d) => ({ value: d.id, label: d.name })) }] },
+      { title: 'Team', desc: 'Name your team and choose the domain you will compete in.', fields: teamFields,
+        render: (s) => html`${HX.fields.render(teamFields(), s)}<p class="field-full domain-capacity-note" data-domain-capacity role="status">Choose a domain to see its current team spots.</p>`,
+        bind: (form) => {
+          const select = form.elements.domainId;
+          const note = $('[data-domain-capacity]', form);
+          const updateCapacity = () => {
+            const domain = opts.domains.find((item) => item.id === select.value);
+            note.classList.remove('is-available', 'is-full');
+            Array.from(select.options).forEach((option) => {
+              const optionDomain = opts.domains.find((item) => item.id === option.value);
+              if (optionDomain) option.disabled = optionDomain.isFull;
+            });
+            if (!domain) {
+              const openDomains = opts.domains.filter((item) => !item.isFull);
+              if (opts.domains.length && !openDomains.length) {
+                note.classList.add('is-full');
+                note.textContent = 'All domains are full. Registration spots may reopen if an application is rejected or deleted.';
+              } else {
+                note.textContent = 'Choose a domain to see its current team spots.';
+              }
+              return;
+            }
+            if (domain.isFull) {
+              note.classList.add('is-full');
+              note.textContent = 'This domain is full. Choose another domain.';
+            } else if (domain.availableTeams == null) {
+              note.classList.add('is-available');
+              note.textContent = 'This domain has no team limit.';
+            } else {
+              note.classList.add('is-available');
+              note.textContent = domain.availableTeams + (domain.availableTeams === 1 ? ' team spot is' : ' team spots are') + ' available.';
+            }
+          };
+          form.addEventListener('change', (event) => {
+            if (event.target === select) updateCapacity();
+          });
+          updateCapacity();
+        } },
       { title: 'Team leader', desc: 'Your details and password. This is the only account for your team.', fields: () => personDefs().concat([{ name: 'password', label: 'Password', type: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password', hint: 'Use at least 12 characters.' }, { name: 'confirmPassword', label: 'Confirm password', type: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password' }]),
         check: async (s) => {
           if (s.password !== s.confirmPassword) return 'Passwords do not match.';
