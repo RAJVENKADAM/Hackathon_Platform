@@ -878,9 +878,11 @@
         list([
           "Only registered participants may compete. Follow KIOT check-in, attendance, and venue-access procedures.",
           "Follow campus safety instructions. Do not enter restricted areas or use college equipment without permission.",
+          "Alcohol, smoking/vaping, illegal substances, weapons, and other prohibited items are not allowed on KIOT premises. Violations may lead to removal, disqualification, and campus-policy action.",
           "Treat participants, faculty, mentors, organisers, and judges respectfully. Harassment, discrimination, threats, and disruption are prohibited.",
           "Protect campus property, keep work areas clean, and report damage or hazards. Unsafe activity is not permitted.",
           "Submit original work and credit external code, libraries, data, and tools. Plagiarism and copying another team's work are prohibited.",
+          "Attend mandatory briefings, check-ins, mentor reviews, and final judging on time. Missing a required checkpoint without prior organiser approval may disqualify the team.",
           "Do not share accounts, misrepresent contributions, or access systems without authorisation. Protect credentials, submit on time, and follow organiser instructions; violations may lead to disqualification.",
         ]),
       ],

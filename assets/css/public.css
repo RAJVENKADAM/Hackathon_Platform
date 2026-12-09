@@ -829,6 +829,11 @@
 }
 .orgs > .reveal:first-child {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 160px;
   padding: clamp(20px, 3vw, 32px);
   border: 1px solid var(--line-2);
   border-radius: 0;
@@ -854,6 +859,7 @@
 }
 .org-list li {
   position: relative;
+  min-height: 160px;
   padding: 16px;
   border: 1px solid var(--line-2);
   border-radius: 0;
@@ -895,6 +901,11 @@
   border: 0;
   border-radius: 50%;
   background: #fff;
+}
+.org-list .org-logo,
+.org-list .org-mono {
+  width: 56px;
+  height: 56px;
 }
 .org-mono {
   width: 40px;
