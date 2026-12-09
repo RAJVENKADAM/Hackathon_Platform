@@ -222,7 +222,6 @@
                   </div>`,
               )}
             </dl>
-            <div class="row hero-cta">${regCta("btn-lg", "Register")}</div>
             <aside class="hero-countdown" aria-label="Event countdown">
               <div class="hero-countdown-head" aria-live="polite">
                 <span class="eyebrow" data-countdown-label
@@ -237,6 +236,7 @@
                 hidden
               ></p>
             </aside>
+            <div class="row hero-cta">${regCta("btn-lg", "Register")}</div>
           </div>
         </section>
 
@@ -328,10 +328,6 @@
             <div class="reveal">
               <span class="eyebrow">Organisers</span>
               <h2 style="margin-top:16px">The people behind ${name}</h2>
-              <p class="muted" style="margin-top:10px;font-size:.92rem">
-                Meet the faculty, departments, and student organisations
-                supporting KQuest at Knowledge Institute of Technology.
-              </p>
               <a
                 class="link"
                 style="display:inline-block;margin-top:14px"
@@ -697,8 +693,6 @@
   };
 
   /* =============================== ABOUT =============================== */
-
-  /* =============================== ABOUT =============================== */
   P.about = async ({ el }) => {
     HX.setTitle("About");
 
@@ -797,20 +791,10 @@
         html`<ol class="team-steps">
           <li>
             <div>
-              <b>Team Formation</b>
+              <b>Team Formation & Registration</b>
               <p>
-                Form your team according to the announced eligibility and team
-                composition requirements. Finalise the participants before
-                proceeding with registration.
-              </p>
-            </div>
-          </li>
-          <li>
-            <div>
-              <b>Team Registration</b>
-              <p>
-                Complete the registration process by providing the required
-                team, participant, academic, and contact information.
+                Confirm eligible members and team composition. The team leader
+                submits the complete registration before the deadline.
               </p>
             </div>
           </li>
@@ -838,23 +822,29 @@
 
       [
         "github",
-        "Project Collaboration",
-        "Build, collaborate, and maintain your work",
+        "Mandatory GitHub Participation",
+        "Your public repository is part of the review",
         html`<div class="github-showcase">
           <span class="github-watermark" aria-hidden="true">
             ${icon("github", { size: 132 })}
           </span>
           <div class="github-copy">
-            <span class="github-label">VERSION CONTROL & COLLABORATION</span>
+            <span class="github-label">PUBLIC REPOSITORY REQUIRED</span>
             <p>
-              Teams can use version control platforms such as
-              <b>GitHub</b> to organise their code, collaborate during
-              development, and maintain a record of project progress.
+              Every team must create and connect a public <b>GitHub</b>
+              repository. Organisers will monitor repository activity to track
+              progress and collaboration during the hackathon.
             </p>
             <ul>
-              <li>Maintain organised project files and documentation.</li>
-              <li>Track development progress through meaningful commits.</li>
-              <li>Keep project and demonstration resources accessible.</li>
+              <li>
+                Know the basics: create a repository, commit and push changes,
+                and keep a README up to date.
+              </li>
+              <li>
+                Use branches and pull requests to organise and review team
+                contributions.
+              </li>
+              <li>Keep the repository and demonstration resources accessible.</li>
               <li>
                 Never expose passwords, API keys, credentials, or sensitive
                 personal information in repositories.
@@ -886,16 +876,12 @@
         "Rules",
         "Maintain integrity, safety, and fair participation",
         list([
-          "Only registered participants are permitted to participate. Follow the official registration, attendance, and event access procedures.",
-          "Follow all KIOT campus instructions regarding venue access, safety, facilities, and equipment. Restricted areas and resources require prior permission.",
-          "Maintain respectful conduct towards participants, organisers, faculty members, mentors, and judges. Harassment, discrimination, threats, and disruptive behaviour are prohibited.",
-          "Protect campus property, maintain cleanliness, and report damage or safety concerns. Unsafe activities and unauthorised equipment usage are not permitted.",
-          "Submit original work. Properly acknowledge external code, libraries, datasets, tools, and other third-party resources. Plagiarism and copying other teams' work are prohibited.",
-          "Maintain transparency about team contributions. Account sharing, misrepresentation, and unauthorised assistance are not permitted.",
-          "Do not access, scan, modify, or interfere with college or third-party systems and networks without explicit authorisation.",
-          "Protect project repositories and personal information. Never expose passwords, API keys, credentials, or confidential data.",
-          "Submit all required project details and demonstration materials through the designated submission process before the announced deadline. Ensure submitted resources are accessible.",
-          "The organising committee reserves the right to investigate violations and take appropriate action, including restricting participation or disqualifying teams. Decisions regarding event conduct are final.",
+          "Only registered participants may compete. Follow KIOT check-in, attendance, and venue-access procedures.",
+          "Follow campus safety instructions. Do not enter restricted areas or use college equipment without permission.",
+          "Treat participants, faculty, mentors, organisers, and judges respectfully. Harassment, discrimination, threats, and disruption are prohibited.",
+          "Protect campus property, keep work areas clean, and report damage or hazards. Unsafe activity is not permitted.",
+          "Submit original work and credit external code, libraries, data, and tools. Plagiarism and copying another team's work are prohibited.",
+          "Do not share accounts, misrepresent contributions, or access systems without authorisation. Protect credentials, submit on time, and follow organiser instructions; violations may lead to disqualification.",
         ]),
       ],
     ];

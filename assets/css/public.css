@@ -199,7 +199,7 @@
   display: grid;
   gap: 12px;
   justify-self: end;
-  width: min(100%, 390px);
+  width: min(100%, 360px);
   margin-top: 4px;
   margin-right: 0;
   padding: 16px 18px;
@@ -240,20 +240,38 @@
 .hero-countdown-message[hidden] {
   display: none;
 }
-@media (min-height: 700px) and (min-width: 1200px) {
-  .hero-countdown {
-    position: absolute;
-    right: 0;
-    bottom: clamp(28px, 4vw, 48px);
-    margin: 0;
+@media (min-width: 1000px) {
+  .hero-in {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+    grid-template-areas:
+      "meta countdown"
+      "title countdown"
+      "lede countdown"
+      "dates countdown"
+      "cta countdown";
+    column-gap: clamp(24px, 4vw, 56px);
   }
-}
-@media (min-height: 700px) and (min-width: 901px) and (max-width: 1199px) {
+  .hero-meta {
+    grid-area: meta;
+  }
+  .hero-name {
+    grid-area: title;
+  }
+  .hero-in > .lede {
+    grid-area: lede;
+  }
+  .hero-dates {
+    grid-area: dates;
+  }
+  .hero-cta {
+    grid-area: cta;
+  }
   .hero-countdown {
-    position: absolute;
-    right: 0;
-    bottom: clamp(24px, 4vw, 40px);
-    margin: 0;
+    grid-area: countdown;
+    align-self: start;
+    justify-self: stretch;
+    width: 100%;
+    margin: clamp(16px, 3vh, 28px) 0 0;
   }
 }
 @media (max-width: 900px) {
@@ -293,6 +311,10 @@
   .hero-cta {
     gap: 8px;
   }
+  .hero-countdown {
+    gap: 8px;
+    padding: 12px 14px;
+  }
 }
 /* ---------- domain directory ---------- */
 .domain-directory {
@@ -323,8 +345,7 @@
   background: var(--accent);
   transform: scaleX(0);
   transform-origin: left;
-  transition:
-    transform 0.28s var(--ease);
+  transition: transform 0.28s var(--ease);
 }
 .domain-entry:hover::after,
 .domain-entry:focus-visible::after {
@@ -931,8 +952,7 @@
   min-width: 0;
   min-height: 210px;
   padding: 18px;
-  border-radius: calc(var(--r-lg) - 4px) 0 0
-    calc(var(--r-lg) - 4px);
+  border-radius: calc(var(--r-lg) - 4px) 0 0 calc(var(--r-lg) - 4px);
   background: linear-gradient(
     90deg,
     var(--band) 0%,
@@ -1680,10 +1700,12 @@
 }
 
 .doc-sec p {
+  width: 100%;
+  max-width: none;
   color: var(--ink-2);
   font-size: 0.92rem;
   line-height: 1.6;
-  max-width: 66ch;
+  text-align: left;
 }
 
 .doc-sec p + p {
@@ -1791,8 +1813,11 @@
   border: 1px solid var(--line-2);
   border-left: 4px solid var(--ink);
   border-radius: var(--r-lg);
-  background:
-    linear-gradient(115deg, color-mix(in srgb, var(--ink) 5%, var(--bg-2)), var(--bg) 70%);
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--ink) 5%, var(--bg-2)),
+    var(--bg) 70%
+  );
 }
 
 .github-watermark {
@@ -1894,6 +1919,16 @@
   border-radius: 5px;
   background: color-mix(in srgb, var(--accent) 14%, var(--bg));
   color: var(--accent);
+}
+#rules .checks {
+  gap: 8px;
+  margin-top: 12px;
+}
+#rules .checks li {
+  gap: 7px;
+  padding: 7px 9px;
+  font-size: 0.8rem;
+  line-height: 1.35;
 }
 .team-steps {
   display: grid;
