@@ -123,13 +123,12 @@ const SEO = {
       "Use the official contact details published on this page for questions about KQuest registration and event information.",
   },
   "reg-index": {
-    title: "Register for KQuest | KIOT Hackathon Team Registration",
+    title: "Register your team for KQuest | KIOT Hackathon",
     description:
-      "Start your KQuest KIOT hackathon registration. Choose the correct registration path for your team or executive application.",
+      "Register your KQuest KIOT hackathon team. Team leaders complete the application and add their full team roster.",
     canonical: "/register/",
     heading: "Register for KQuest",
-    intro:
-      "Choose the appropriate registration path to apply for the KQuest student hackathon or join an existing team.",
+    intro: "Team leaders complete the application and add the full team roster.",
   },
 };
 const css = {
@@ -164,7 +163,7 @@ function fallbackMarkup(seo, root) {
       ? `<nav class="row" aria-label="Explore KQuest">
   <a class="btn btn-primary" href="${root}problem-statements.html">Explore problem statements</a>
   <a class="btn btn-ghost" href="${root}timeline.html">View the event timeline</a>
-  <a class="btn btn-ghost" href="${root}register/">Register</a>
+  <a class="btn btn-ghost" href="${root}register/leader.html">Register</a>
 </nav>`
       : "";
   return `<section class="page-intro">
@@ -262,5 +261,7 @@ par.forEach(([file, key, title, kind, authRole]) =>
 adm.forEach(([file, key, title, kind]) =>
   write("admin", file, page("admin", key, title, kind, "admin")),
 );
-write("admin", "login", page("admin", "p-login", "Sign in", "auth", "participant"));
-console.log("pages:", pub.length + reg.length + par.length + adm.length + 1);
+write("admin", "login", page("admin", "p-admin-login", "Admin sign in", "auth", "participant"));
+write("executive", "login", page("executive", "p-executive-login", "Executive sign in", "auth", "participant"));
+write("executive", "register", page("executive", "reg-executive", "Executive registration", "", "register"));
+console.log("pages:", pub.length + reg.length + par.length + adm.length + 3);

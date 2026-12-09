@@ -1218,7 +1218,12 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
     const main = $("#main");
     const authScope = b.dataset.auth;
     const loginPath = (scope) =>
-      HX.root + (scope === "admin" ? "admin/login.html" : "participant/login.html");
+      HX.root +
+      (scope === "admin"
+        ? "admin/login.html"
+        : scope === "executive"
+          ? "executive/login.html"
+          : "participant/login.html");
     if (authScope) {
       window.addEventListener("pageshow", async (event) => {
         if (!event.persisted) return;

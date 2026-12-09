@@ -85,7 +85,7 @@
     const nav = executive ? ENAV : PNAV;
     HX.mount($('#hx-side'), html`<div class="side-brand">${brandLink(HX.url('index.html'))}</div><nav aria-label="Workspace">${nav.map((n) => html`<a href="${n[0]}" ${page === n[3] ? raw('aria-current="page"') : ''}>${icon(n[2], { size: 18 })}<span>${n[1]}</span></a>`)}</nav><div class="side-foot"><a href="${HX.url('index.html')}">${icon('arrow-left', { size: 14 })} Public site</a></div>`);
     HX.mount($('#hx-header'), html`<div class="app-top-in"><span class="eyebrow" id="top-team">${executive ? 'Executive workspace' : 'Team workspace'}</span><div class="nav-tools">${bell()}${themeBtn()}<button class="btn btn-ghost btn-sm" data-logout>${icon('log-out', { size: 15 })}<span class="hide-sm">Sign out</span></button></div></div>`);
-    $('[data-logout]').addEventListener('click', async () => { try { await HX.api.post('/auth/logout'); } catch (e) { HX.toast(e.message, 'err'); return; } HX.session.clear('participant'); HX.session.clear('executive'); HX.session.clear('role'); location.replace(HX.url('participant/login.html')); });
+    $('[data-logout]').addEventListener('click', async () => { const loginPath = HX.session.get('role') === 'executive' ? 'executive/login.html' : 'participant/login.html'; try { await HX.api.post('/auth/logout'); } catch (e) { HX.toast(e.message, 'err'); return; } HX.session.clear('participant'); HX.session.clear('executive'); HX.session.clear('role'); location.replace(HX.url(loginPath)); });
     initNotifs();
   }
 

@@ -16,6 +16,7 @@ const frontendEntries = [
   "timeline.html",
   "admin",
   "assets",
+  "executive",
   "participant",
   "register",
 ];

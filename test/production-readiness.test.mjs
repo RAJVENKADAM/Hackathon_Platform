@@ -123,6 +123,12 @@ describe("production static frontend package", () => {
           path.join(output, "participant", "members-dashboard.html"),
         ),
       ).toBe(true);
+      expect(fs.existsSync(path.join(output, "executive", "login.html"))).toBe(
+        true,
+      );
+      expect(
+        fs.existsSync(path.join(output, "executive", "register.html")),
+      ).toBe(true);
       const executiveDashboard = fs.readFileSync(
         path.join(output, "participant", "members-dashboard.html"),
         "utf8",
@@ -132,18 +138,29 @@ describe("production static frontend package", () => {
         path.join(output, "admin", "login.html"),
         "utf8",
       );
-      expect(sharedAdminLogin).toContain('data-page="p-login"');
+      expect(sharedAdminLogin).toContain('data-page="p-admin-login"');
       expect(sharedAdminLogin).toContain("assets/js/participant.js");
       expect(sharedAdminLogin).not.toContain("assets/js/admin.js");
       expect(sharedAdminLogin).toContain(
         'href="../assets/favicon.svg"',
       );
+      const executiveLogin = fs.readFileSync(
+        path.join(output, "executive", "login.html"),
+        "utf8",
+      );
+      expect(executiveLogin).toContain('data-page="p-executive-login"');
+      const executiveRegistration = fs.readFileSync(
+        path.join(output, "executive", "register.html"),
+        "utf8",
+      );
+      expect(executiveRegistration).toContain('data-page="reg-executive"');
       const favicon = fs.readFileSync(
         path.join(output, "assets", "favicon.svg"),
         "utf8",
       );
       expect(favicon).toContain('fill="#fa1528"');
       const homePage = fs.readFileSync(path.join(output, "index.html"), "utf8");
+      expect(homePage).toContain('href="register/leader.html"');
       expect(homePage).toContain(
         '<meta name="kquest-api-base" content="https://api.kquest.example/api/v1">',
       );

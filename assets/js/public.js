@@ -25,7 +25,7 @@
           console.warn("[visitors] Could not record this visit.", error),
         );
   }
-  const reg = () => HX.url("register/index.html");
+  const reg = () => HX.url("register/leader.html");
   const dur = () => 24;
   const FAQS = [
     { q: "Who can participate in the hackathon?", a: "The hackathon is open to eligible students from recognised colleges and institutions. Please refer to the eligibility guidelines for complete details." },

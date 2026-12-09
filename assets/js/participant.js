@@ -88,8 +88,8 @@
     });
 
   /* -------------------- login -------------------- */
-  P["p-login"] = async ({ el }) => {
-    HX.setTitle("Sign in");
+  async function login(el, expectedRole) {
+    HX.setTitle(expectedRole === "executive" ? "Executive sign in" : "Sign in");
     const storedRole = HX.session.get("role");
     if (storedRole === "admin") {
       location.replace(HX.url("admin/dashboard.html"));
@@ -124,14 +124,20 @@
       html`<div class="auth-card">
         <div>
           <span class="eyebrow"
-            ><i class="brand-k">K</i>Quest ${HX.brand.year()} · Common
-            login</span
+            ><i class="brand-k">K</i>Quest ${HX.brand.year()} ·
+            ${expectedRole === "executive"
+              ? "Executive"
+              : expectedRole === "admin"
+                ? "Admin"
+                : "Participant"} login</span
           >
           <h1 style="margin-top:14px">Sign in</h1>
           <p class="muted" style="margin-top:8px">
-            Use your participant or executive account credentials, or the
-            administrator credentials configured on the server. Your role
-            determines which dashboard opens.
+            ${expectedRole === "executive"
+              ? "Sign in with your approved executive account."
+              : expectedRole === "admin"
+                ? "Sign in with the administrator credentials configured on the server."
+                : "Sign in with your participant account credentials."}
           </p>
         </div>
         <form novalidate>
@@ -141,10 +147,15 @@
             Sign in
           </button>
         </form>
-        <p class="muted" style="font-size:.88rem">
-          New team or executive application?
-          <a class="link" href="${HX.url("register/index.html")}">Register</a>
-        </p>
+        ${expectedRole !== "admin"
+          ? html`<p class="muted" style="font-size:.88rem">
+              ${expectedRole === "executive"
+                ? html`Applying to join the executive team?
+                    <a class="link" href="${HX.url("executive/register.html")}">Register</a>`
+                : html`New team application?
+                    <a class="link" href="${HX.url("register/leader.html")}">Register</a>`}
+            </p>`
+          : ""}
       </div>`,
     );
     const f = $("form", el);
@@ -162,6 +173,16 @@
       submitButton.classList.add("is-loading");
       try {
         const result = await HX.api.post("/auth/login", values);
+        if (result.role !== expectedRole) {
+          await HX.api.post("/auth/logout");
+          throw new Error(
+            expectedRole === "executive"
+              ? "This page is for executive accounts. Use your executive account to sign in."
+              : expectedRole === "admin"
+                ? "This page is for administrator accounts."
+                : "This page is for participant accounts. Executive and admin accounts must use their separate sign-in pages.",
+          );
+        }
         HX.session.set("role", result.role);
         HX.session.set(result.role);
         if (result.role === "admin") {
@@ -185,7 +206,11 @@
         message.hidden = false;
       }
     });
-  };
+  }
+  P["p-login"] = async ({ el }) =>
+    login(el, HX.scope === "admin" ? "admin" : "participant");
+  P["p-admin-login"] = async ({ el }) => login(el, "admin");
+  P["p-executive-login"] = async ({ el }) => login(el, "executive");
 
   /* -------------------- dashboard -------------------- */
   P.dashboard = async ({ el }) => {

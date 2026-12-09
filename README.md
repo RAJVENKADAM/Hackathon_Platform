@@ -21,7 +21,7 @@ npm start
 # open http://localhost:8321
 ```
 
-The local `.env.example` uses a local MongoDB URI and placeholder admin credentials. Replace the admin credentials before starting the application. Team and executive applications, accounts, sessions, content, and approvals are stored in MongoDB. Team leaders and executive applicants choose a password; executives can sign in only after admin approval. Executive applicants may choose one or more clubs; approved executives can update their profile photo and academic year in the Members Dashboard. The shared login detects administrator, participant, or executive role and routes to the corresponding workspace. User passwords are hashed with Node.js `scrypt`; sessions use HttpOnly, SameSite cookies and persist for 30 days. Admin credentials are provided through environment variables; there are no built-in first-login credentials. Admin approval generates a Team ID, and only the approved team leader can sign in.
+The local `.env.example` uses a local MongoDB URI and placeholder admin credentials. Replace the admin credentials before starting the application. Team and executive applications, accounts, sessions, content, and approvals are stored in MongoDB. Team leaders and executive applicants choose a password; executives can sign in only after admin approval. Executive applicants may choose one or more clubs; approved executives can update their profile photo and academic year in the Members Dashboard. Sign-in is role-specific: participants use `/participant/login.html`, executives use `/executive/login.html`, and administrators use `/admin/login.html`. Team registration opens directly at `/register/leader.html`; executive applications are at `/executive/register.html`. User passwords are hashed with Node.js `scrypt`; sessions use HttpOnly, SameSite cookies and persist for 30 days. Admin credentials are provided through environment variables; there are no built-in first-login credentials. Admin approval generates a Team ID, and only the approved team leader can sign in.
 
 Team leaders create the account and submit the complete roster. Members do not register or sign in separately. Emails and team names are unique, and team registration does not ask for ID/payment screenshots. Registration uses email and password without email ownership verification; use this only where administrators can review applications before granting access.
 
@@ -33,7 +33,7 @@ Admins can request a qualitative Groq summary from the GitHub Activity page. The
 
 ## Project layout
 
-- Root HTML pages are public; `register/` contains registration flows, `participant/` contains participant and executive workspaces, and `admin/` contains the admin console.
+- Root HTML pages are public; `register/` contains participant registration flows, `executive/` contains executive sign-in and registration, `participant/` contains participant and executive workspaces, and `admin/` contains the admin console.
 - `assets/css/` contains shared tokens, components, and page-specific styles; `assets/favicon.svg` is the red globe site icon.
 - `assets/js/` contains the browser app, API client, navigation, themes, and page controllers. `mock-backend.js` is the development-only mock adapter; production fails closed rather than using mock data.
 - `server.js` and `production-config.js` implement the API and runtime boundaries. `tools/build-pages.js` generates the committed HTML shells; it should be run when adding or changing pages.

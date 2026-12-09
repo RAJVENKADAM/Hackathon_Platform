@@ -48,7 +48,7 @@
     const defsOf = (s) => (s.fields ? s.fields(st) : []).concat(s.confirm ? [{ name: 'confirm', type: 'checkbox', label: s.confirm, required: true }] : []);
     function draw() {
       const s = steps[i], last = i === steps.length - 1;
-      HX.mount(el, html`<section class="section" style="padding-top:clamp(32px,5vw,64px)"><div class="container wiz"><aside class="wiz-rail"><div><a class="wiz-back" href="${HX.url('register/index.html')}">${icon('arrow-left', { size: 13 })} All entry paths</a><h1 style="margin-top:12px">${cfg.title}</h1></div>
+      HX.mount(el, html`<section class="section" style="padding-top:clamp(32px,5vw,64px)"><div class="container wiz"><aside class="wiz-rail"><div><a class="wiz-back" href="${HX.url(HX.page === 'reg-executive' ? 'executive/login.html' : 'register/index.html')}">${icon('arrow-left', { size: 13 })} ${HX.page === 'reg-executive' ? 'Executive sign in' : 'All entry paths'}</a><h1 style="margin-top:12px">${cfg.title}</h1></div>
         <div class="wiz-mob"><span>Step ${i + 1} of ${steps.length}</span><span>${s.title}</span></div>
         <ol class="wiz-steps">${steps.map((x, k) => html`<li class="${k === i ? 'on' : k < i ? 'done' : ''}" ${k === i ? raw('aria-current="step"') : ''}>${x.title}</li>`)}</ol>
         ${cfg.needs ? html`<div class="wiz-need"><h4>Keep ready</h4><ul>${cfg.needs.map((n) => html`<li>${n}</li>`)}</ul></div>` : ''}</aside>
@@ -106,15 +106,7 @@
   ];
 
   /* ============================= INDEX ============================= */
-  P['reg-index'] = async ({ el }) => {
-    HX.setTitle('Register'); const c = HX.ed || {}, st = HX.eventState(), open = st.key === 'open';
-    const gate = (n, tag, title, sub, items, href, cta, off) => html`<article class="gate reveal"><span class="gate-n">${n}</span><div><span class="tag">${tag}</span><h2>${title}</h2><p class="gate-sub">${sub}</p></div><ul>${items.map((x) => html`<li>${x}</li>`)}</ul>${off ? html`<span class="badge badge-warn">Closed</span>` : html`<a class="btn btn-primary" href="${HX.url(href)}">${cta} ${icon('arrow-right', { size: 16 })}</a>`}</article>`;
-    HX.mount(el, html`<header class="page-intro"><div class="container"><span class="eyebrow">Register · <i class="brand-k">K</i>Quest ${HX.brand.year()}</span><h1>Choose how you’re joining</h1><p class="lede">Apply as a team leader or executive. Applications are reviewed by the organisers; each email can be used once.</p><div class="row"><span class="status status-${st.tone}">${st.label}</span>${c.registrationDeadline ? html`<span class="muted mono" style="font-size:.8rem">Deadline ${HX.fmt.dateTime(c.registrationDeadline)}</span>` : ''}</div></div></header>
-      <section class="section" style="padding-top:24px"><div class="container"><div class="gates">
-        ${gate('01', 'Registers first', 'Team leader', 'One per team. Fills the entire team and creates the application.', ['Team name, size and domain', 'Your contact and student details', 'Full roster: name, email and phone of every member', 'Payment reference when a fee applies'], 'register/leader.html', 'Register a team', !open)}
-        ${gate('02', 'Organising side', 'Executive', 'For club executives helping run the event. Sent for admin approval.', ['Name, photograph, year and section', 'Club and designation', 'Approved by the admin before appearing publicly'], 'register/executive.html', 'Apply as executive', false)}</div>
-        <p class="muted" style="margin-top:32px;font-size:.92rem">Team members do not register or sign in. The team leader adds the full roster and is the only team account. <a class="link" href="${HX.url('participant/login.html')}">Already registered? Sign in</a>.</p></div></section>`);
-  };
+  P['reg-index'] = async () => location.replace(HX.url('register/leader.html'));
 
   /* ============================= LEADER ============================= */
   P['reg-leader'] = async ({ el }) => {
@@ -247,7 +239,7 @@
     wizard(el, { title: 'Executive registration', steps, state: st, submitLabel: 'Submit application', needs: ['A clear photograph', 'Your club and designation'],
       submit: (s) => HX.api.post('/register/executive', { name: s.name, email: s.email, password: s.password, clubAssignments: s.clubAssignments, year: s.year, section: s.section, linkedinUrl: s.linkedinUrl || '', photo: { dataUrl: s.photoCrop } }),
       success: (host, r, state) => {
-        HX.mount(host, html`<section class="section"><div class="container success"><div class="success-mark">${icon('check', { size: 34, stroke: 2.5 })}</div><div><span class="eyebrow">Application received</span><h1 style="margin-top:14px">Thanks, ${r.name}.</h1></div><div class="row" data-application-status aria-live="polite"></div><p class="muted" data-status-message aria-live="polite"></p><p class="form-err" data-status-error role="alert" hidden></p><button type="button" class="btn btn-ghost btn-sm" data-refresh-status>Check status</button>${nextSteps([['Admin review', 'Your password-protected account becomes active when an admin approves your application.'], ['Members Dashboard', 'After approval, sign in from the common login to open your committee and mentor workspace.']])}<div class="row"><a class="btn btn-primary" href="${HX.url('participant/login.html')}">Go to common login</a><a class="btn btn-ghost" href="${HX.url('index.html')}">Back to home</a></div></div></section>`);
+        HX.mount(host, html`<section class="section"><div class="container success"><div class="success-mark">${icon('check', { size: 34, stroke: 2.5 })}</div><div><span class="eyebrow">Application received</span><h1 style="margin-top:14px">Thanks, ${r.name}.</h1></div><div class="row" data-application-status aria-live="polite"></div><p class="muted" data-status-message aria-live="polite"></p><p class="form-err" data-status-error role="alert" hidden></p><button type="button" class="btn btn-ghost btn-sm" data-refresh-status>Check status</button>${nextSteps([['Admin review', 'Your password-protected account becomes active when an admin approves your application.'], ['Members Dashboard', 'After approval, sign in from the executive login page to open your committee and mentor workspace.']])}<div class="row"><a class="btn btn-primary" href="${HX.url('executive/login.html')}">Executive sign in</a><a class="btn btn-ghost" href="${HX.url('index.html')}">Back to home</a></div></div></section>`);
         const render = (status) => {
           HX.mount($('[data-application-status]', host), HX.status('exec', status.status));
           $('[data-status-message]', host).textContent = status.status === 'approved'
