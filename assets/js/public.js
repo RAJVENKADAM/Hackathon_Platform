@@ -157,36 +157,32 @@
               </p>
             </div>
             ${domains.length
-              ? html`<div class="domain-grid">
+              ? html`<div class="domain-directory">
                   ${domains.map(
                     (d, i) =>
                       html`<a
-                        class="domain-card reveal"
-                        data-c="${d.color || "blue"}"
+                        class="domain-entry reveal"
                         href="${HX.url(
                             "participant/problems.html",
                           )}?domain=${d.id}"
                         ${delay(i)}
                       >
-                        <div class="domain-card-top">
-                          <span class="domain-index">DOMAIN / ${String(i + 1).padStart(2, "0")}</span>
-                          <span class="domain-icon" aria-hidden="true"
-                            >${icon(d.icon || "target", { size: 22 })}</span
+                        <span class="domain-entry-index" aria-hidden="true"
+                          >${String(i + 1).padStart(2, "0")}</span
+                        >
+                        <span class="domain-entry-icon" aria-hidden="true"
+                          >${icon(d.icon || "target", { size: 20 })}</span
+                        >
+                        <span class="domain-entry-copy">
+                          <span class="domain-entry-label">DOMAIN</span>
+                          <strong>${d.name}</strong>
+                          <span class="domain-entry-description"
+                            >${d.description ||
+                            "Explore the published challenges and build a solution with your team."}</span
                           >
-                        </div>
-                        <div class="domain-card-body">
-                          <h3>${d.name}</h3>
-                          <p>${d.description || "Explore the published challenges and build a solution with your team."}</p>
-                        </div>
-                        <span class="domain-card-foot"
-                          >${d.openInnovation
-                            ? "Open innovation"
-                            : d.problemCount
-                              ? d.problemCount +
-                                " published brief" +
-                                (d.problemCount > 1 ? "s" : "")
-                              : "Briefs released in workspace"}
-                          ${icon("arrow-right", { size: 14 })}</span
+                        </span>
+                        <span class="domain-entry-arrow" aria-hidden="true"
+                          >${icon("arrow-right", { size: 17 })}</span
                         >
                       </a>`,
                   )}
@@ -235,39 +231,20 @@
           </div>
         </section>
 
-        ${c.prize && c.prize.items && c.prize.items.length
-          ? html`<section class="section band">
-              <div class="container">
-                <span class="eyebrow">Rewards</span>
-                <h2 style="margin-top:18px;max-width:18ch">
-                  ${c.prize.headline || "What the best teams take home"}
-                </h2>
-                <div class="prizes">
-                  ${c.prize.items.map(
-                    (p) =>
-                      html`<div class="prize">
-                        <span>${p.label}</span><b>${p.value}</b>
-                      </div>`,
-                  )}
-                </div>
-              </div>
-            </section>`
-          : ""}
-
-        <section class="section">
+        <section class="section section-organisers">
           <div class="container orgs">
             <div class="reveal">
-              <span class="eyebrow">Organised by</span>
-              <h3 style="margin-top:16px">The people behind ${name}</h3>
+              <span class="eyebrow">Organisers</span>
+              <h2 style="margin-top:16px">The people behind ${name}</h2>
               <p class="muted" style="margin-top:10px;font-size:.92rem">
-                Institutions and student bodies that run and stand behind the
-                competition.
+                Meet the faculty, departments, and student organisations
+                supporting KQuest at Knowledge Institute of Technology.
               </p>
               <a
                 class="link"
                 style="display:inline-block;margin-top:14px"
                 href="${HX.url("organisers.html")}"
-                >About the organisers →</a
+                >Meet the organisers →</a
               >
             </div>
             <ul class="org-list reveal">
@@ -289,6 +266,25 @@
             </ul>
           </div>
         </section>
+
+        ${c.prize && c.prize.items && c.prize.items.length
+          ? html`<section class="section band">
+              <div class="container">
+                <span class="eyebrow">Rewards</span>
+                <h2 style="margin-top:18px;max-width:18ch">
+                  ${c.prize.headline || "What the best teams take home"}
+                </h2>
+                <div class="prizes">
+                  ${c.prize.items.map(
+                    (p) =>
+                      html`<div class="prize">
+                        <span>${p.label}</span><b>${p.value}</b>
+                      </div>`,
+                  )}
+                </div>
+              </div>
+            </section>`
+          : ""}
 
         <section class="section section-alt">
           <div class="container">
@@ -577,43 +573,45 @@
       [
         "purpose",
         "Purpose",
-        "Ideas made real",
+        "Technology that solves real problems",
         html`<p>
-            KQuest is a 24-hour student hackathon hosted by Knowledge Institute
-            of Technology (KIOT). It gives student teams a focused setting to
-            work on practical challenges, test ideas, and build a solution they
-            can demonstrate.
+            KQuest is a 24-hour student hackathon hosted at Knowledge Institute
+            of Technology (KIOT), Salem, with an Information Technology focus.
+            It brings students together to turn a defined problem into a
+            working software solution.
           </p>
           <p>
-            The event is designed around learning by doing. Teams move beyond
-            discussion to make technical decisions, divide responsibilities,
-            manage time, and turn a problem brief into a working prototype.
+            Teams select a released problem statement or take the open
+            innovation route, then plan, design, build, and test a prototype
+            during the challenge. The goal is to demonstrate a useful result,
+            not just describe an idea.
           </p>
           <p>
-            Collaboration is central to the experience: participants combine
-            different skills, receive guidance from the organising community,
-            and explain the choices behind their final build to a review panel.
+            Participants apply IT skills in a practical setting: analysing
+            requirements, making technology choices, collaborating through
+            version control, and presenting a working demonstration to the
+            review panel.
           </p>
           <div class="purpose-pillars" aria-label="KQuest principles">
-            <div><span>01</span><b>Think critically</b><small>Understand the need before choosing a solution.</small></div>
-            <div><span>02</span><b>Build together</b><small>Use each teammate's strengths and keep work visible.</small></div>
-            <div><span>03</span><b>Make it useful</b><small>Show how your idea can help people in practice.</small></div>
+            <div><span>01</span><b>Understand</b><small>Start with the problem and its users.</small></div>
+            <div><span>02</span><b>Build</b><small>Use IT skills to create and test a solution.</small></div>
+            <div><span>03</span><b>Demonstrate</b><small>Present a working build and explain its value.</small></div>
           </div>`,
       ],
       [
         "format",
         "Format",
-        "One shared 24-hour challenge",
+        "A focused 24-hour build at KIOT",
         html`<p>
-            Teams work within one event window of 24 hours. The challenge opens
-            at the published start time and closes at the published deadline;
-            every approved team follows the same clock.
+            The hackathon takes place at Knowledge Institute of Technology
+            (KIOT), Salem. All approved teams follow the same 24-hour challenge
+            window, beginning at the published start time and ending at the
+            published deadline.
           </p>
           <p>
-            Use the workspace schedule to plan around check-in, brief release,
-            build time, final submission, and the project review. Teams should
-            leave time to test their work and confirm that their repository and
-            demo links can be opened by the panel.
+            Check the approved workspace for the event schedule, problem
+            release, submission instructions, and review timings. Plan time for
+            implementation, testing, and a clear final demonstration.
           </p>
           <div class="facts">
             <div><b>24h</b><span>challenge duration</span></div>
@@ -745,11 +743,14 @@
         <div class="container about">
           <aside class="about-aside">
             <div class="about-intro">
-              <span class="eyebrow">KQuest ${HX.brand.year()}</span>
-              <h1>About this event</h1>
+              <span class="eyebrow">
+                Knowledge Institute of Technology · Information Technology
+              </span>
+              <h1>About KQuest</h1>
               <p>
-                Discover the purpose, format, eligibility, team structure,
-                evaluation criteria, and rules.
+                Learn how the KIOT hackathon works: the challenge, team
+                eligibility, workspace access, judging criteria, and campus
+                rules.
               </p>
             </div>
             <nav class="toc" aria-label="On this page">
