@@ -11,7 +11,6 @@ const frontendEntries = [
   "faq.html",
   "index.html",
   "organisers.html",
-  "our-team.html",
   "problem-statements.html",
   "timeline.html",
   "admin",

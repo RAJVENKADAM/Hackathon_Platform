@@ -195,7 +195,6 @@ describe("production static frontend package", () => {
         "timeline.html",
         "problem-statements.html",
         "organisers.html",
-        "our-team.html",
         "faq.html",
         "contact.html",
         path.join("register", "index.html"),
@@ -213,6 +212,13 @@ describe("production static frontend package", () => {
         );
       }
       expect(new Set(canonicalUrls).size).toBe(publicPages.length);
+      expect(fs.existsSync(path.join(output, "our-team.html"))).toBe(false);
+      const navigation = fs.readFileSync(
+        path.join(output, "assets", "js", "navigation.js"),
+        "utf8",
+      );
+      expect(navigation).not.toContain("our-team.html");
+      expect(navigation).not.toContain("nav-more");
       expect(executiveDashboard).toContain(
         '<meta name="robots" content="noindex,nofollow">',
       );

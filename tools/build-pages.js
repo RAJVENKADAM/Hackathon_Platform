@@ -9,7 +9,6 @@ const pub = [
   ["problem-statements", "problems", "Problem statements"],
   ["about", "about", "About"],
   ["organisers", "organisers", "Organisers"],
-  ["our-team", "our-team", "Our team"],
   ["faq", "faq", "FAQ"],
   ["contact", "contact", "Contact"],
 ];
@@ -96,15 +95,6 @@ const SEO = {
     heading: "KQuest Hackathon Organisers",
     intro:
       "Meet the organisers and committees supporting the KQuest student hackathon at Knowledge Institute of Technology.",
-  },
-  "our-team": {
-    title: "Meet the KQuest Team | KIOT Hackathon",
-    description:
-      "Meet the student and faculty team behind KQuest at Knowledge Institute of Technology, and learn who supports the hackathon.",
-    canonical: "/our-team.html",
-    heading: "Meet the KQuest Organising Team",
-    intro:
-      "Get to know the people working behind the scenes to organise KQuest and support participating teams.",
   },
   faq: {
     title: "KQuest Hackathon FAQs | KIOT Registration and Rules",

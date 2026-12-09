@@ -191,6 +191,7 @@ const teamSchema = new mongoose.Schema(
     submission: { type: mongoose.Schema.Types.Mixed, default: null },
     members: { type: [memberSchema], required: true },
     payment: { type: mongoose.Schema.Types.Mixed, default: null },
+    paymentReferenceCanonical: { type: String, select: false },
     paymentStatus: {
       type: String,
       enum: ["pending", "verified", "rejected", "not_required"],
@@ -208,6 +209,10 @@ const teamSchema = new mongoose.Schema(
 );
 teamSchema.index({ "members.email": 1 }, { unique: true });
 teamSchema.index({ nameCanonical: 1 }, { unique: true, sparse: true });
+teamSchema.index(
+  { paymentReferenceCanonical: 1 },
+  { unique: true, sparse: true },
+);
 
 const reviewCriterionSchema = new mongoose.Schema(
   {
@@ -394,6 +399,51 @@ const Domain = mongoose.model("Domain", domainSchema);
 const Club = mongoose.model("Club", catalogSchema);
 const Designation = mongoose.model("Designation", catalogSchema);
 const Team = mongoose.model("Team", teamSchema);
+
+function canonicalPaymentReference(value) {
+  return String(value || "")
+    .trim()
+    .replace(/\s+/g, "")
+    .toUpperCase();
+}
+
+async function backfillPaymentReferenceCanonical() {
+  const cursor = Team.collection.find(
+    {
+      "payment.reference": { $exists: true, $nin: [null, ""] },
+    },
+    {
+      projection: {
+        _id: 1,
+        "payment.reference": 1,
+        paymentReferenceCanonical: 1,
+      },
+    },
+  );
+  const seen = new Map();
+  const updates = [];
+  for await (const document of cursor) {
+    const reference = canonicalPaymentReference(
+      document.payment && document.payment.reference,
+    );
+    if (!reference) continue;
+    if (seen.has(reference)) {
+      throw new Error(
+        "Cannot enforce unique payment references: duplicate transaction references exist in saved registrations. Resolve those records before restarting.",
+      );
+    }
+    seen.set(reference, document._id);
+    if (document.paymentReferenceCanonical !== reference) {
+      updates.push({
+        updateOne: {
+          filter: { _id: document._id },
+          update: { $set: { paymentReferenceCanonical: reference } },
+        },
+      });
+    }
+  }
+  if (updates.length) await Team.collection.bulkWrite(updates);
+}
 const ReviewForm = mongoose.model("ReviewForm", reviewFormSchema);
 const TeamReview = mongoose.model("TeamReview", teamReviewSchema);
 const RepositoryAnalysis = mongoose.model(
@@ -1698,6 +1748,32 @@ api.post(
           payAmount: "Amount must equal " + total,
         });
     }
+    const paymentReference =
+      total > 0 ? String(body.payment.reference).trim() : "";
+    const paymentReferenceCanonical =
+      total > 0 ? canonicalPaymentReference(paymentReference) : undefined;
+    let payment = null;
+    if (total > 0) {
+      if (!paymentReferenceCanonical || paymentReference.length > 120)
+        throw fail(422, "Enter a valid transaction / UTR reference.", {
+          payRef: "Enter a transaction reference of up to 120 characters.",
+        });
+      const existingPayment = await Team.findOne({
+        paymentReferenceCanonical,
+      })
+        .select("_id")
+        .lean();
+      if (existingPayment)
+        throw fail(
+          409,
+          "This transaction / UTR reference has already been used.",
+          { payRef: "This transaction reference is already associated with a registration." },
+        );
+      payment = Object.assign({}, body.payment, {
+        payerName: String(body.payment.payerName).trim(),
+        reference: paymentReference,
+      });
+    }
     const salt = crypto.randomBytes(16).toString("hex");
     let team;
     try {
@@ -1709,7 +1785,8 @@ api.post(
         size,
         domainId: domain._id,
         members: people,
-        payment: total > 0 ? body.payment : null,
+        payment,
+        paymentReferenceCanonical,
         paymentStatus: total > 0 ? "pending" : "not_required",
         approvalStatus: "pending",
       });
@@ -1741,13 +1818,23 @@ api.post(
           Account.deleteMany({ ownerId: team.id }),
         ]);
       }
-      if (error.code === 11000)
+      if (error.code === 11000) {
+        if (error.keyPattern && error.keyPattern.paymentReferenceCanonical)
+          throw fail(
+            409,
+            "This transaction / UTR reference has already been used.",
+            {
+              payRef:
+                "This transaction reference is already associated with a registration.",
+            },
+          );
         throw fail(
           409,
           error.keyPattern && error.keyPattern.nameCanonical
             ? "That team name is already in use."
             : "An email in this roster is already registered to another team.",
         );
+      }
       throw error;
     }
   }),
@@ -3763,6 +3850,7 @@ async function start() {
     Session.init(),
     Config.init(),
   ]);
+  await backfillPaymentReferenceCanonical();
   await clearLegacyProfilePhotos();
   await Config.updateOne(
     { key: "site" },

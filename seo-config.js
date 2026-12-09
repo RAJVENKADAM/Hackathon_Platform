@@ -4,7 +4,6 @@ const PUBLIC_SITEMAP_PATHS = [
   "/",
   "/about.html",
   "/organisers.html",
-  "/our-team.html",
   "/faq.html",
   "/contact.html",
   "/register/",

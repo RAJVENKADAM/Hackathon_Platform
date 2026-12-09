@@ -825,8 +825,7 @@ select.input {
   gap: 2px;
   margin-left: auto;
 }
-.nav-main > a,
-.nav-more > button {
+.nav-main > a {
   position: relative;
   padding: 8px 12px;
   font-weight: 600;
@@ -839,17 +838,14 @@ select.input {
   align-items: center;
   gap: 4px;
 }
-.nav-main > a:hover,
-.nav-more > button:hover {
+.nav-main > a:hover {
   color: var(--ink);
   background: var(--bg-2);
 }
-.nav-main > a[aria-current="page"],
-.nav-more > button.is-current {
+.nav-main > a[aria-current="page"] {
   color: var(--ink);
 }
-.nav-main > a[aria-current="page"]::after,
-.nav-more > button.is-current::after {
+.nav-main > a[aria-current="page"]::after {
   content: "";
   position: absolute;
   left: 12px;
@@ -857,34 +853,6 @@ select.input {
   bottom: -13px;
   height: 2px;
   background: var(--accent);
-}
-.nav-more {
-  position: relative;
-}
-.nav-more-menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 14px);
-  min-width: 190px;
-  background: var(--bg);
-  border: 1px solid var(--line-2);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-2);
-  padding: 6px;
-  animation: fadeUp 0.2s var(--ease);
-}
-.nav-more-menu a {
-  display: block;
-  padding: 9px 12px;
-  border-radius: var(--r);
-  font-weight: 600;
-  font-size: 0.9rem;
-}
-.nav-more-menu a:hover {
-  background: var(--bg-2);
-}
-.nav-more-menu a[aria-current="page"] {
-  color: var(--accent);
 }
 .nav-tools {
   display: flex;

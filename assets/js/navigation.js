@@ -2,8 +2,7 @@
 (function (HX) {
   'use strict';
   const { html, raw, icon, $, $$ } = HX;
-  const NAV = [['about.html', 'About', 'about']];
-  const MORE = [['organisers.html', 'Organisers', 'organisers'], ['our-team.html', 'Our Team', 'our-team'], ['faq.html', 'FAQ', 'faq'], ['contact.html', 'Contact', 'contact']];
+  const NAV = [['about.html', 'About', 'about'], ['organisers.html', 'Organisers', 'organisers'], ['faq.html', 'FAQ', 'faq'], ['contact.html', 'Contact', 'contact']];
   const PNAV = [['dashboard.html', 'Dashboard', 'layout-dashboard', 'dashboard'], ['team.html', 'Team workspace', 'users', 'team'], ['problems.html', 'Problem statements', 'file-text', 'problems'], ['timeline.html', 'Timeline', 'calendar', 'timeline'], ['challenge.html', 'Challenge', 'timer', 'challenge'], ['github-activity.html', 'GitHub activity', 'github', 'github-activity']];
   const ENAV = [['members-dashboard.html', 'Members Dashboard', 'layout-dashboard', 'members-dashboard']];
   const ANAV = [
@@ -53,19 +52,15 @@
     const link = (h, t, k) => html`<a href="${HX.url(h)}" ${page === k ? raw('aria-current="page"') : ''}>${t}</a>`;
     const st = HX.eventState();
     HX.mount($('#hx-header'), html`<div class="container nav-row">${brandLink(HX.url('index.html'))}
-      <nav class="nav-main" aria-label="Primary">${NAV.map((n) => link(n[0], n[1], n[2]))}
-        <div class="nav-more"><button type="button" aria-expanded="false" aria-haspopup="true" data-more>More ${icon('chevron-down', { size: 14 })}</button><div class="nav-more-menu" hidden>${MORE.map((n) => link(n[0], n[1], n[2]))}</div></div></nav>
+      <nav class="nav-main" aria-label="Primary">${NAV.map((n) => link(n[0], n[1], n[2]))}</nav>
       <div class="nav-tools">${bell()}${themeBtn()}<a class="btn btn-ghost btn-sm nav-login" href="${HX.url(hasSession ? 'participant/dashboard.html' : 'participant/login.html')}">${hasSession ? 'My workspace' : 'Login'}</a>
         <button class="btn btn-icon btn-ghost nav-burger" aria-label="Open menu" aria-expanded="false" data-burger>${icon('menu')}</button></div></div>`);
     const sheet = document.createElement('div'); sheet.className = 'sheet'; sheet.hidden = true; sheet.id = 'sheet';
-    sheet.innerHTML = '<div class="sheet-in"><nav aria-label="Mobile">' + [['index.html', 'Home']].concat(NAV.map((n) => [n[0], n[1]]), MORE.map((n) => [n[0], n[1]])).map((n) => '<a href="' + HX.url(n[0]) + '">' + HX.esc(n[1]) + '<span>' + icon('arrow-up-right', { size: 18 }).s + '</span></a>').join('') + '</nav><div class="sheet-cta"><a class="btn btn-ghost btn-lg" href="' + HX.url(hasSession ? 'participant/dashboard.html' : 'participant/login.html') + '">' + (hasSession ? 'My workspace' : 'Login') + '</a></div></div>';
+    sheet.innerHTML = '<div class="sheet-in"><nav aria-label="Mobile">' + [['index.html', 'Home']].concat(NAV.map((n) => [n[0], n[1]])).map((n) => '<a href="' + HX.url(n[0]) + '">' + HX.esc(n[1]) + '<span>' + icon('arrow-up-right', { size: 18 }).s + '</span></a>').join('') + '</nav><div class="sheet-cta"><a class="btn btn-ghost btn-lg" href="' + HX.url(hasSession ? 'participant/dashboard.html' : 'participant/login.html') + '">' + (hasSession ? 'My workspace' : 'Login') + '</a></div></div>';
     document.body.appendChild(sheet);
     const burger = $('[data-burger]'); const setSheet = (o) => { sheet.hidden = !o; burger.setAttribute('aria-expanded', o); burger.innerHTML = (o ? icon('x') : icon('menu')).s; document.body.classList.toggle('no-scroll', o); };
     burger.addEventListener('click', () => setSheet(sheet.hidden)); sheet.addEventListener('click', (e) => { if (e.target.closest('a')) setSheet(false); });
-    const more = $('[data-more]'), menu = $('.nav-more-menu'); const mt = (o) => { menu.hidden = !o; more.setAttribute('aria-expanded', o); };
-    more.addEventListener('click', (e) => { e.stopPropagation(); mt(menu.hidden); }); document.addEventListener('click', (e) => { if (!e.target.closest('.nav-more')) mt(false); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { mt(false); if (!sheet.hidden) setSheet(false); } });
-    if (MORE.some((m) => m[2] === page)) more.classList.add('is-current');
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) setSheet(false); });
     footer(); initNotifs();
   }
 
@@ -73,10 +68,10 @@
     const f = $('#hx-footer'); if (!f) return; const c = HX.ed || {}, ct = c.contact || {}, soc = (HX.site.content || {}).social || {}, orgs = HX.site.organisers || [];
     const socials = Object.keys(soc).filter((k) => soc[k]);
     HX.mount(f, html`<div class="container foot-top"><div class="foot-brand"><div class="foot-word"><i class="brand-k">K</i>Quest ${HX.brand.year()}</div>${(HX.site.content.footer || {}).blurb ? html`<p class="foot-blurb">${HX.site.content.footer.blurb}</p>` : ''}</div>
-      <div class="foot-cols"><div><h4>Event</h4>${NAV.map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div><div><h4>Participate</h4><a href="${HX.url('participant/login.html')}">Login</a><a href="${HX.url('faq.html')}">FAQ</a><a href="${HX.url('contact.html')}">Contact</a></div>
+      <div class="foot-cols"><div><h4>Event</h4>${NAV.filter((n) => n[2] === 'about' || n[2] === 'organisers').map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div><div><h4>Participate</h4><a href="${HX.url('participant/login.html')}">Login</a>${NAV.filter((n) => n[2] === 'faq' || n[2] === 'contact').map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div>
       <div><h4>Contact</h4>${ct.email ? html`<a href="mailto:${ct.email}">${ct.email}</a>` : html`<span class="muted">Contact details to be announced</span>`}${ct.phone ? html`<a href="tel:${ct.phone}">${ct.phone}</a>` : ''}${socials.map((k) => html`<a href="${soc[k]}" rel="noopener" target="_blank">${k[0].toUpperCase() + k.slice(1)}</a>`)}</div></div></div>
       <div class="container foot-org"><span class="eyebrow">Organised by</span><ul>${orgs.length ? orgs.map((o) => html`<li>${o.name}</li>`) : html`<li class="muted">Organisers to be announced</li>`}</ul></div>
-      <div class="container foot-bot"><span>© ${new Date().getFullYear()} ${HX.brand.name()}</span><span><a href="${HX.url('organisers.html')}">Organisers</a> · <a href="${HX.url('our-team.html')}">Our Team</a></span></div>`);
+      <div class="container foot-bot"><span>© ${new Date().getFullYear()} ${HX.brand.name()}</span><span><a href="${HX.url('organisers.html')}">Organisers</a></span></div>`);
   }
 
   /* -------- participant shell -------- */

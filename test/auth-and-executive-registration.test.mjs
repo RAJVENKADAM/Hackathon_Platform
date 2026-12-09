@@ -1178,4 +1178,126 @@ describe("session and executive registration", () => {
       { $set: { email: "new@example.com" } },
     );
   });
+
+  it("rejects a payment reference already used by another team", async () => {
+    vi.spyOn(models.Config, "findOne").mockReturnValue(
+      query({
+        value: {
+          edition: {
+            cfg: {
+              registrationStatus: "open",
+              registrationFee: 10,
+              teamSizeMin: 1,
+              teamSizeMax: 1,
+            },
+          },
+        },
+      }),
+    );
+    vi.spyOn(models.Domain, "findById").mockReturnValue(
+      query({ _id: "dm_ai" }),
+    );
+    const findTeam = vi
+      .spyOn(models.Team, "findOne")
+      .mockReturnValue(findQuery({ _id: "existing-team" }));
+    const createTeam = vi.spyOn(models.Team, "create");
+
+    const response = await request("POST", "/register/leader", {
+      teamName: "New Team",
+      teamSize: 1,
+      domainId: "dm_ai",
+      name: "Team Leader",
+      email: "leader@example.com",
+      password: "A-long-test-password",
+      phone: "9876543210",
+      college: "KIOT",
+      department: "IT",
+      year: "1st year",
+      section: "A",
+      members: [],
+      payment: {
+        payerName: "Team Leader",
+        reference: "upi 123",
+        amount: 10,
+        date: "2026-04-04",
+      },
+    });
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      message: "This transaction / UTR reference has already been used.",
+      fields: {
+        payRef:
+          "This transaction reference is already associated with a registration.",
+      },
+    });
+    expect(findTeam).toHaveBeenCalledWith({
+      paymentReferenceCanonical: "UPI123",
+    });
+    expect(createTeam).not.toHaveBeenCalled();
+    const paymentReferenceIndex = models.Team.schema
+      .indexes()
+      .find(([keys]) => keys.paymentReferenceCanonical === 1);
+    expect(paymentReferenceIndex[1]).toMatchObject({
+      unique: true,
+      sparse: true,
+    });
+  });
+
+  it("reports a duplicate transaction reference if concurrent registration wins the unique index", async () => {
+    vi.spyOn(models.Config, "findOne").mockReturnValue(
+      query({
+        value: {
+          edition: {
+            cfg: {
+              registrationStatus: "open",
+              registrationFee: 10,
+              teamSizeMin: 1,
+              teamSizeMax: 1,
+            },
+          },
+        },
+      }),
+    );
+    vi.spyOn(models.Domain, "findById").mockReturnValue(
+      query({ _id: "dm_ai" }),
+    );
+    vi.spyOn(models.Team, "findOne").mockReturnValue(findQuery(null));
+    vi.spyOn(models.Team, "create").mockRejectedValue(
+      Object.assign(new Error("duplicate key"), {
+        code: 11000,
+        keyPattern: { paymentReferenceCanonical: 1 },
+      }),
+    );
+
+    const response = await request("POST", "/register/leader", {
+      teamName: "New Team",
+      teamSize: 1,
+      domainId: "dm_ai",
+      name: "Team Leader",
+      email: "leader@example.com",
+      password: "A-long-test-password",
+      phone: "9876543210",
+      college: "KIOT",
+      department: "IT",
+      year: "1st year",
+      section: "A",
+      members: [],
+      payment: {
+        payerName: "Team Leader",
+        reference: "UPI123",
+        amount: 10,
+        date: "2026-04-04",
+      },
+    });
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      message: "This transaction / UTR reference has already been used.",
+      fields: {
+        payRef:
+          "This transaction reference is already associated with a registration.",
+      },
+    });
+  });
 });

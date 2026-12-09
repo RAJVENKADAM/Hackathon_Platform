@@ -170,9 +170,6 @@
                         <span class="domain-entry-index" aria-hidden="true"
                           >${String(i + 1).padStart(2, "0")}</span
                         >
-                        <span class="domain-entry-icon" aria-hidden="true"
-                          >${icon(d.icon || "target", { size: 20 })}</span
-                        >
                         <span class="domain-entry-copy">
                           <span class="domain-entry-label">DOMAIN</span>
                           <strong>${d.name}</strong>
@@ -559,9 +556,6 @@
   /* =============================== ABOUT =============================== */
   P.about = async ({ el }) => {
     HX.setTitle("About");
-    const organisers = (
-      Array.isArray(HX.site.organisers) ? HX.site.organisers : []
-    ).filter((organiser) => organiser && organiser.name);
     const list = (items) =>
       html`<ul class="checks">
         ${items.map(
@@ -704,37 +698,6 @@
           "Submit the required project details, working demo, and repository link before the published deadline; verify that the panel can access them.",
           "The organisers may review reported violations, restrict participation, or disqualify a team for serious or repeated breaches. Organiser decisions on event conduct are final.",
         ]),
-      ],
-      [
-        "organisers",
-        "Organisers",
-        "Who runs this",
-        organisers.length
-          ? html`<div class="about-organiser-grid">
-              ${organisers.map(
-                (organiser) =>
-                  html`<article class="about-organiser-card">
-                    ${organiser.logo
-                      ? html`<img
-                          class="about-organiser-logo"
-                          src="${organiser.logo}"
-                          alt="${organiser.name} logo"
-                          loading="lazy"
-                        />`
-                      : html`<span
-                          class="about-organiser-logo about-organiser-logo-fallback"
-                          aria-hidden="true"
-                          >${organiser.short ||
-                          organiser.name.slice(0, 3).toUpperCase()}</span
-                        >`}
-                    <span class="about-organiser-tag"
-                      >${organiser.role || "Organiser"}</span
-                    >
-                    <h3 class="about-organiser-name">${organiser.name}</h3>
-                  </article>`,
-              )}
-            </div>`
-          : html`<p>Organisers will be announced for this edition.</p>`,
       ],
     ];
     HX.mount(
@@ -885,7 +848,6 @@
                       <div class="org-card-panel">
                         <span class="org-card-index">KQUEST / ${String(i + 1).padStart(2, "0")}</span>
                         <div class="org-mark">
-                          <span class="org-mark-watermark" aria-hidden="true">${icon("building", { size: 112 })}</span>
                           ${x.logo
                             ? html`<img
                                 class="org-logo"
@@ -931,103 +893,6 @@
           </div>
         </section>`,
     );
-  };
-
-  /* =============================== OUR TEAM =============================== */
-  P["our-team"] = async ({ el }) => {
-    HX.setTitle("Our team");
-    const t = await HX.api.get("/public/team");
-    const rows = (t.rows || []).filter(
-      (row) => Array.isArray(row.members) && row.members.length,
-    );
-    const card = (p) => {
-      const designations = Array.isArray(p.clubAssignments)
-        ? [
-            ...new Set(
-              p.clubAssignments
-                .map((assignment) => String(assignment.designation || "").trim())
-                .filter(Boolean),
-            ),
-          ].join(" · ")
-        : "";
-      const designation = designations || p.designation || "Executive";
-      return p.linkedinUrl
-        ? html`<a
-            class="person reveal"
-            href="${p.linkedinUrl}"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Open ${p.name}'s LinkedIn profile, ${designation}, in a new tab"
-          >
-            <span class="role">${designation}</span>
-            <h3 title="${p.name}">${p.name}</h3>
-          </a>`
-        : html`<article
-            class="person reveal"
-            tabindex="0"
-            aria-label="${p.name}, ${designation}"
-          >
-            <span class="role">${designation}</span>
-            <h3 title="${p.name}">${p.name}</h3>
-          </article>`;
-    };
-    const draw = () => {
-      HX.mount(
-        $("#tbody", el),
-        html`${rows.length
-          ? rows.map(
-              (row, index) =>
-                html`<div class="grp-h ${index % 2 === 0 ? "line-left" : "line-right"}">
-                    <h2>${row.name}</h2>
-                  </div>
-                  <div class="people">
-                    ${row.members
-                      .slice()
-                      .sort((a, b) => (a.order || 0) - (b.order || 0))
-                      .map(card)}
-                  </div>`,
-            )
-          : ""}
-        ${!rows.length
-          ? HX.empty({
-              icon: "users",
-              title: "The team will appear here",
-              text: "Approved faculty and executives will appear here.",
-            })
-          : ""}`,
-      );
-      HX.reveal(el);
-    };
-    HX.mount(
-      el,
-      html`${pageHead(
-          "Our team",
-          "The people running it",
-          "Faculty organisers and approved executive members.",
-        )}
-        <section class="section team-section" style="padding-top:40px">
-          <div class="container">
-            <div id="tbody"></div>
-          </div>
-        </section>`,
-    );
-    const teamSection = $(".team-section", el);
-    teamSection.addEventListener("pointermove", (event) => {
-      if (event.pointerType !== "mouse") return;
-      const bounds = teamSection.getBoundingClientRect();
-      const x = Math.max(
-        0,
-        Math.min(100, ((event.clientX - bounds.left) / bounds.width) * 100),
-      );
-      const y = Math.max(
-        0,
-        Math.min(100, ((event.clientY - bounds.top) / bounds.height) * 100),
-      );
-      teamSection.style.setProperty("--glow-x", x + "%");
-      teamSection.style.setProperty("--glow-y", y + "%");
-      teamSection.style.setProperty("--team-glow-opacity", "1");
-    });
-    draw();
   };
 
   /* =============================== FAQ =============================== */

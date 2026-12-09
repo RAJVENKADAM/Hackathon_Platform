@@ -223,12 +223,12 @@
         HX.mount(host, html`<section class="section"><div class="container success"><div class="success-mark">${icon('check', { size: 34, stroke: 2.5 })}</div><div><span class="eyebrow">Application submitted</span><h1 style="margin-top:14px">${r.teamName} is in the queue.</h1></div>
         <div class="ref-box"><div><small class="muted">Application reference</small><br><b>${r.ref}</b></div><button class="btn btn-ghost btn-sm" data-copy="${r.ref}">${icon('copy', { size: 14 })} Copy</button></div>
         <div class="row" data-application-status aria-live="polite"></div><p class="muted" data-status-message aria-live="polite"></p><p class="form-err" data-status-error role="alert" hidden></p><button type="button" class="btn btn-ghost btn-sm" data-refresh-status>Check status</button>
-        <div><h3 style="margin-bottom:12px">What happens next</h3>${nextSteps([['Application review', 'The organisers review the roster and any applicable payment.'], ['Approval notification', 'The team leader is notified when the application is approved.'], ['Workspace access', 'After approval, the leader signs in with the email and password created during registration.']])}</div>
+        <div><h3 style="margin-bottom:12px">What happens next</h3>${nextSteps([['Application review', 'The organisers review the roster and any applicable payment.'], ['Approval notification', 'The team leader is notified when the application is approved.'], ['Mentor guidance', 'After approval and mentor assignment, your mentor will contact your team with the next steps.'], ['Workspace access', 'After approval, the leader signs in with the email and password created during registration.']])}</div>
         <div class="row"><a class="btn btn-primary" href="${HX.url('participant/login.html')}">Open workspace ${icon('arrow-right', { size: 16 })}</a><a class="btn btn-ghost" href="${HX.url('index.html')}">Back to home</a></div></div></section>`);
         const render = (status) => {
           HX.mount($('[data-application-status]', host), html`${HX.status('payment', status.paymentStatus)}${HX.status('approval', status.status)}`);
           $('[data-status-message]', host).textContent = status.status === 'approved'
-            ? 'Your team is approved. Sign in to open the workspace.'
+            ? 'Your team is approved. Your mentor will contact your team with next steps; sign in to open the workspace.'
             : 'Your application status updates automatically when the organisers review it.';
         };
         const initialStatus = Object.assign({}, r, { status: r.approvalStatus });
