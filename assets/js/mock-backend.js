@@ -308,8 +308,7 @@
   });
   R('POST', '/register/executive', (c) => {
     const b = c.body; req(b, ['name', 'email', 'year', 'section']);
-    const fl = {}; chkEmail(b, fl); chkFile(b.photo, 'photo', fl, true);
-    if (b.photo && b.photo.type && !/^image\//.test(b.photo.type)) fl.photo = 'Photograph must be an image';
+    const fl = {}; chkEmail(b, fl);
     const clubAssignments = Array.isArray(b.clubAssignments)
       ? b.clubAssignments
       : (b.clubIds || [b.clubId]).map((clubId) => ({ clubId, designationId: b.designationId }));
@@ -325,7 +324,7 @@
     if (b.linkedinUrl && !LINKEDIN_PROFILE_RE.test(String(b.linkedinUrl).trim())) fl.linkedinUrl = 'Enter a valid LinkedIn profile URL.';
     fail(fl); useToken(b.verificationToken, b.email, 'register');
     if (db.executives.some((x) => x.email === b.email.toLowerCase() && x.status !== 'rejected')) throw E(409, 'An application already exists for this email.');
-    const x = { id: uid('ex'), name: b.name.trim().toUpperCase(), email: b.email.toLowerCase(), photo: b.photo.thumb || null, linkedinUrl: String(b.linkedinUrl || '').trim().replace(/\/$/, ''), clubId: clubAssignments[0].clubId, clubIds, clubAssignments, designationId: clubAssignments[0].designationId, year: b.year, section: b.section, status: 'pending', visible: true, order: db.executives.length + 1, isMentor: false, createdAt: now() };
+    const x = { id: uid('ex'), name: b.name.trim().toUpperCase(), email: b.email.toLowerCase(), linkedinUrl: String(b.linkedinUrl || '').trim().replace(/\/$/, ''), clubId: clubAssignments[0].clubId, clubIds, clubAssignments, designationId: clubAssignments[0].designationId, year: b.year, section: b.section, status: 'pending', visible: true, order: db.executives.length + 1, isMentor: false, createdAt: now() };
     db.executives.push(x); save(); return { status: 'pending', name: x.name };
   });
 
@@ -372,7 +371,6 @@
     return {
       name: executive.name,
       email: executive.email,
-      photo: executive.photo,
       club: clubAssignments.map((assignment) => assignment.club).filter(Boolean).join(', '),
       designation: (clubAssignments[0] || {}).designation || '',
       clubAssignments

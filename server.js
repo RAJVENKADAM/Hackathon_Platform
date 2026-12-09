@@ -275,7 +275,6 @@ const executiveSchema = new mongoose.Schema(
     designationId: String,
     year: String,
     section: String,
-    photo: String,
     linkedinUrl: { type: String, default: "" },
     status: {
       type: String,
@@ -1329,7 +1328,6 @@ api.get(
       return {
         id: item.id,
         name: item.name,
-        photo: item.photo,
         linkedinUrl: item.linkedinUrl || "",
         clubs: executiveClubs,
         club: executiveClubs.join(", "),
@@ -1344,12 +1342,14 @@ api.get(
     const visibleFaculty = faculty
       .filter((item) => item.visible !== false)
       .sort((a, b) => (a.order || 0) - (b.order || 0))
-      .map((item) =>
-        Object.assign({}, item, {
+      .map((item) => {
+        const member = Object.assign({}, item);
+        delete member.photo;
+        return Object.assign(member, {
           club: item.club || "",
           designation: item.designation || "Faculty",
-        }),
-      );
+        });
+      });
     const rows = displayRows
       .map((row) => {
         const members = executives
@@ -1758,6 +1758,8 @@ api.post(
   registrationRateLimiter,
   asyncRoute(async (req, res) => {
     const body = req.body;
+    if (body.photo !== undefined)
+      throw fail(422, "Executive registration does not collect profile photos.");
     required(body, [
       "name",
       "email",
@@ -1846,11 +1848,6 @@ api.post(
           "Select a valid designation for each club.";
       throw fail(422, "Select valid clubs and designations.", fields);
     }
-    const photo = body.photo && body.photo.dataUrl;
-    if (!photo || !/^data:image\/(?:jpeg|png|webp);base64,/.test(photo))
-      throw fail(422, "Upload a JPEG, PNG or WebP photograph.", {
-        photo: "A supported photograph is required.",
-      });
     let application;
     try {
       application = await Executive.create({
@@ -1863,7 +1860,6 @@ api.post(
         designationId: clubAssignments[0].designationId,
         year,
         section,
-        photo,
         linkedinUrl: normalizeLinkedinUrl(body.linkedinUrl),
         status: "pending",
       });
@@ -2261,7 +2257,6 @@ api.get(
         ? {
             name: mentorExecutive.name,
             email: mentorExecutive.email,
-            photo: mentorExecutive.photo,
             club: mentorClub,
             designation:
               (mentorClubAssignments[0] &&
@@ -2466,7 +2461,6 @@ api.get(
         id: executive.id,
         name: executive.name,
         email: executive.email,
-        photo: executive.photo,
         year: executive.year,
         section: executive.section,
         clubIds: executiveClubIds(executive),
@@ -2521,18 +2515,9 @@ api.put(
   "/executive/profile",
   asyncRoute(async (req, res) => {
     const executive = await requireExecutive(req);
+    if (req.body.photo !== undefined)
+      throw fail(422, "Executive profile photos are no longer supported.");
     const update = {};
-    if (req.body.photo !== undefined) {
-      const photo = String(req.body.photo || "");
-      if (
-        photo.length > 700000 ||
-        !/^data:image\/(?:jpeg|png|webp);base64,/.test(photo)
-      )
-        throw fail(422, "Upload a JPEG, PNG or WebP profile photograph.", {
-          photo: "Choose a supported image under 500 KB after resizing.",
-        });
-      update.photo = photo;
-    }
     if (req.body.year !== undefined) {
       update.year = validateExecutiveYear(req.body.year);
     }
@@ -2644,7 +2629,6 @@ api.put(
     ).lean();
     if (!updated) throw fail(404, "Executive profile not found.");
     res.json({
-      photo: updated.photo,
       year: updated.year,
       clubIds: executiveClubIds(updated),
       clubAssignments: executiveClubAssignments(updated),
@@ -2922,6 +2906,8 @@ api.put(
   "/admin/executives/:id",
   asyncRoute(async (req, res) => {
     await requireRole(req, "admin");
+    if (req.body.photo !== undefined)
+      throw fail(422, "Executive profile photos are no longer supported.");
     const current = await Executive.findOne({ id: req.params.id }).lean();
     if (!current) throw fail(404, "Executive application not found.");
     if (req.body.status === "approved" && !current.rowId)
@@ -3074,17 +3060,6 @@ api.put(
     }
     if (req.body.linkedinUrl !== undefined)
       update.linkedinUrl = normalizeLinkedinUrl(req.body.linkedinUrl);
-    if (req.body.photo !== undefined) {
-      const photo = String(req.body.photo || "");
-      if (
-        photo.length > 700000 ||
-        !/^data:image\/(?:jpeg|png|webp);base64,/.test(photo)
-      )
-        throw fail(422, "Upload a JPEG, PNG or WebP profile photograph.", {
-          photo: "Choose a supported image under 500 KB after resizing.",
-        });
-      update.photo = photo;
-    }
     if (!Object.keys(update).length)
       throw fail(422, "Choose an executive value to update.");
 
@@ -3578,6 +3553,8 @@ api.post(
     await requireRole(req, "admin");
     const collection = req.params.res,
       id = randomId(collection.slice(0, 2));
+    if (collection === "faculty" && req.body.photo !== undefined)
+      throw fail(422, "Faculty profile photos are no longer supported.");
     const data =
       collection === "executive-rows"
         ? executiveRowData(req.body)
@@ -3611,6 +3588,8 @@ api.put(
     await requireRole(req, "admin");
     const collection = req.params.res,
       id = req.params.id;
+    if (collection === "faculty" && req.body.photo !== undefined)
+      throw fail(422, "Faculty profile photos are no longer supported.");
     if (collection === "domains") {
       const doc = await Domain.findByIdAndUpdate(
         id,
@@ -3784,6 +3763,7 @@ async function start() {
     Session.init(),
     Config.init(),
   ]);
+  await clearLegacyProfilePhotos();
   await Config.updateOne(
     { key: "site" },
     {
@@ -3937,6 +3917,26 @@ if (require.main === module) {
   });
 }
 
+async function clearLegacyProfilePhotos() {
+  const [executives, faculty] = await Promise.all([
+    Executive.collection.updateMany(
+      { photo: { $exists: true } },
+      { $unset: { photo: "" } },
+    ),
+    Resource.collection.updateMany(
+      { bucket: "faculty", "data.photo": { $exists: true } },
+      { $unset: { "data.photo": "" } },
+    ),
+  ]);
+  const executiveCount = executives.modifiedCount || 0;
+  const facultyCount = faculty.modifiedCount || 0;
+  if (executiveCount || facultyCount)
+    console.info(
+      `Removed legacy profile photos from ${executiveCount} executives and ${facultyCount} faculty entries.`,
+    );
+  return { executives: executiveCount, faculty: facultyCount };
+}
+
 module.exports = {
   app,
   api,
@@ -3950,4 +3950,5 @@ module.exports = {
   setSessionCookie,
   sessionCookiePolicy,
   githubData,
+  clearLegacyProfilePhotos,
 };

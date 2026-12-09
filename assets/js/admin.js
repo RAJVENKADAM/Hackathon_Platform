@@ -68,7 +68,7 @@
     headActions: () => html`<button class="btn btn-ghost" data-announce>${icon('megaphone', { size: 15 })} Send announcement</button>` };
   D.organisers = { res: 'organisers', noun: 'organiser', title: 'Organisers', cols: [{ label: 'Name', render: (r) => html`${avatar(r.logo, r.name)}<span class="cell-main">${r.name}</span>` }, { label: 'Role', key: 'role' }, { label: 'Order', key: 'order', cls: 'num' }], fields: () => [{ name: 'name', label: 'Name', required: true, full: true }, { name: 'short', label: 'Short code', maxlength: 4 }, { name: 'role', label: 'Role', required: true }, { name: 'description', label: 'Description', type: 'textarea', full: true }, { name: 'url', label: 'Website', type: 'url' }, { name: 'logoFile', label: 'Organisation logo', type: 'file', accept: '.png,.jpg,.jpeg,.webp', optional: true, full: true }, { name: 'order', label: 'Order', type: 'number' }], fromForm: async (v, row, raw0) => { delete v.logoFile; if (raw0.logoFile) v.logo = await imgData(raw0.logoFile, 360); else if (row && row.logo) v.logo = row.logo; return v; } };
   D.sponsors = { res: 'sponsors', noun: 'sponsor', title: 'Sponsors', cols: [{ label: 'Name', render: (r) => html`${avatar(r.logo, r.name)}<span class="cell-main">${r.name}</span>` }, { label: 'Tier', key: 'tier' }, { label: 'Website', render: (r) => r.url || '' }], fields: () => [{ name: 'name', label: 'Name', required: true }, { name: 'tier', label: 'Tier / category' }, { name: 'url', label: 'Website', type: 'url' }, { name: 'logoFile', label: 'Logo', type: 'file', accept: '.png,.jpg,.jpeg,.webp', optional: true }], fromForm: async (v, row, raw0) => { delete v.logoFile; if (raw0.logoFile) v.logo = await imgData(raw0.logoFile, 256); return v; } };
-  D.faculty = { res: 'faculty', noun: 'faculty organiser', title: 'Faculty', cols: [{ label: 'Name', render: (r) => html`${avatar(r.photo, r.name)}<span class="cell-main">${r.name}</span>` }, { label: 'Designation', key: 'designation' }, { label: 'Visible', render: (r) => sw(r.visible !== false) }], defaults: { visible: true }, fields: () => [{ name: 'name', label: 'Name', required: true }, { name: 'designation', label: 'Designation', required: true }, { name: 'department', label: 'Department' }, { name: 'order', label: 'Order', type: 'number' }, { name: 'photoFile', label: 'Photograph', type: 'file', accept: '.jpg,.jpeg,.png,.webp', optional: true, full: true }, { name: 'visible', label: 'Visible publicly', type: 'checkbox' }], fromForm: async (v, row, raw0) => { delete v.photoFile; if (raw0.photoFile) v.photo = await imgData(raw0.photoFile, 360); return v; } };
+  D.faculty = { res: 'faculty', noun: 'faculty organiser', title: 'Faculty', cols: [{ label: 'Name', render: (r) => html`<span class="cell-main">${r.name}</span>` }, { label: 'Designation', key: 'designation' }, { label: 'Visible', render: (r) => sw(r.visible !== false) }], defaults: { visible: true }, fields: () => [{ name: 'name', label: 'Name', required: true }, { name: 'designation', label: 'Designation', required: true }, { name: 'department', label: 'Department' }, { name: 'order', label: 'Order', type: 'number' }, { name: 'visible', label: 'Visible publicly', type: 'checkbox' }] };
   D.clubs = { res: 'clubs', noun: 'club', title: 'Clubs', cols: [{ label: 'Name', render: (r) => html`<span class="cell-main">${r.name}</span>` }], fields: () => [{ name: 'name', label: 'Club name', required: true, full: true }] };
   D.designations = { res: 'designations', noun: 'designation', title: 'Designations', cols: [{ label: 'Name', render: (r) => html`<span class="cell-main">${r.name}</span>` }, { label: 'Registration order', key: 'priority', cls: 'num' }], fields: () => [{ name: 'name', label: 'Designation', required: true }, { name: 'priority', label: 'Registration form order (1 = first)', type: 'number', required: true, min: 1 }], defaults: { priority: 10 } };
   D['executive-rows'] = { res: 'executive-rows', noun: 'public display row', title: 'Public display rows', sub: 'Rows appear as sections on the public Our Team page.', cols: [{ label: 'Row name', render: (r) => html`<span class="cell-main">${r.name}</span>` }, { label: 'Row', key: 'order', cls: 'num' }],
@@ -266,7 +266,7 @@
           <select class="input" data-f="des" aria-label="Designation"><option value="">Designation: all</option>${opts.des.map((c) => html`<option value="${c.id}" ${f.des === c.id ? raw('selected') : ''}>${c.name}</option>`)}</select>
           <select class="input" data-f="year" aria-label="Year"><option value="">Year: all</option>${HX.cfg.yearOptions.map((y) => html`<option ${f.year === y ? raw('selected') : ''}>${y}</option>`)}</select>
           <input class="input" data-f="section" placeholder="Section" value="${f.section}" style="width:90px" aria-label="Section"><span class="count">${v.length} of ${rows.length}</span></div>
-        ${table([{ label: 'Club · designation', render: (x) => clubNames(x) }, { label: 'Name', render: (x) => html`${avatar(x.photo, x.name)}<span class="cell-main">${x.name}</span><br><span class="cell-sub" style="margin-left:46px">${x.email}</span>` }, { label: 'Year / Sec', render: (x) => x.year + ' · ' + x.section },
+        ${table([{ label: 'Club · designation', render: (x) => clubNames(x) }, { label: 'Name', render: (x) => html`${avatar('', x.name)}<span class="cell-main">${x.name}</span><br><span class="cell-sub" style="margin-left:46px">${x.email}</span>` }, { label: 'Year / Sec', render: (x) => x.year + ' · ' + x.section },
           { label: '', cls: 'actions', render: (x) => html`${x.status === 'pending' ? html`<button class="btn btn-primary btn-sm" data-st="approved" data-id="${x.id}">Approve</button> <button class="btn btn-danger-ghost btn-sm" data-st="rejected" data-id="${x.id}">Reject</button>` : html`<button class="btn btn-ghost btn-sm" data-vis="${x.id}">${x.visible === false ? 'Show' : 'Hide'}</button>`} <button class="btn btn-ghost btn-sm" data-place="${x.id}">Set row / place</button><button class="btn btn-ghost btn-sm btn-icon" data-edit="${x.id}" aria-label="Edit">${icon('pencil', { size: 14 })}</button> <button class="btn btn-danger-ghost btn-sm btn-icon" data-del="${x.id}" aria-label="Delete">${icon('trash', { size: 14 })}</button>` }], v, { icon: 'user', emptyTitle: rows.length ? 'No matches' : 'No executive applications yet', emptyText: rows.length ? 'Adjust the filters.' : 'Applications arrive through the public executive registration form.' })}`);
     }
     el.addEventListener('input', HX.debounce((e) => { if (e.target.dataset.f && e.target.tagName === 'INPUT') { f[e.target.dataset.f] = e.target.value; const p = e.target.selectionStart, k = e.target.dataset.f; draw(); const n = $('[data-f=' + k + ']', el); n.focus(); n.setSelectionRange(p, p); } }, 200));
@@ -318,30 +318,9 @@
               ? 'Enter a valid LinkedIn profile URL.'
               : null,
           },
-          {
-            name: 'photoFile',
-            label: 'Replace photograph',
-            type: 'file',
-            accept: '.jpg,.jpeg,.png,.webp',
-            optional: true,
-            current: true,
-            full: true,
-            fileHint: 'Choose a photo to preview and crop it to 1:1.',
-          },
         ],
-        onSubmit: async (values) => {
-          const body = clean(values);
-          delete body.photoFile;
-          if (values.photoFile) {
-            const photo = await HX.cropSquarePhoto(values.photoFile);
-            if (!photo)
-              throw new Error(
-                'Photo crop cancelled. Crop a square image before saving.',
-              );
-            body.photo = photo;
-          }
-          return api.put('/admin/executives/' + executive.id, body);
-        },
+        onSubmit: (values) =>
+          api.put('/admin/executives/' + executive.id, clean(values)),
       });
       if (result) {
         await load();
@@ -356,7 +335,7 @@
   P.mentors = async ({ el }) => {
     HX.setTitle('Mentors'); const load = async () => {
       const [ex, teams] = await Promise.all([api.get('/admin/executives', { query: { limit: 200 } }), api.get('/admin/teams', { query: { limit: 200 } })]); const ap = ex.filter((x) => x.status === 'approved'), mentors = ap.filter((x) => x.isMentor), act = teams.filter((t) => t.approvalStatus === 'approved');
-      HX.mount(el, html`${head('Mentors', 'Mentors are chosen from approved executives and appear only inside each team’s private workspace.')}<div class="diff"><section><div class="a-head" style="margin-bottom:8px"><h3>Mentor pool</h3></div>${table([{ label: 'Executive', render: (x) => html`${avatar(x.photo, x.name)}<span class="cell-main">${x.name}</span>` }, { label: 'Teams', render: (x) => act.filter((t) => t.mentorExecId === x.id).length, cls: 'num' }, { label: 'Mentor', cls: 'actions', render: (x) => html`<button class="btn ${x.isMentor ? 'btn-primary' : 'btn-ghost'} btn-sm" data-tog="${x.id}">${x.isMentor ? 'Mentor' : 'Make mentor'}</button>` }], ap, { icon: 'graduation-cap', emptyTitle: 'No approved executives', emptyText: 'Approve executive applications first.' })}</section>
+      HX.mount(el, html`${head('Mentors', 'Mentors are chosen from approved executives and appear only inside each team’s private workspace.')}<div class="diff"><section><div class="a-head" style="margin-bottom:8px"><h3>Mentor pool</h3></div>${table([{ label: 'Executive', render: (x) => html`${avatar('', x.name)}<span class="cell-main">${x.name}</span>` }, { label: 'Teams', render: (x) => act.filter((t) => t.mentorExecId === x.id).length, cls: 'num' }, { label: 'Mentor', cls: 'actions', render: (x) => html`<button class="btn ${x.isMentor ? 'btn-primary' : 'btn-ghost'} btn-sm" data-tog="${x.id}">${x.isMentor ? 'Mentor' : 'Make mentor'}</button>` }], ap, { icon: 'graduation-cap', emptyTitle: 'No approved executives', emptyText: 'Approve executive applications first.' })}</section>
         <section><div class="a-head" style="margin-bottom:8px"><h3>Team assignments</h3></div>${table([{ label: 'Team', render: (t) => html`<span class="cell-main">${t.name}</span><br><span class="cell-sub">${t.teamId}</span>` }, { label: 'Mentor', cls: 'actions', render: (t) => html`<select class="input" data-asg="${t.id}" style="min-width:150px"><option value="">— none —</option>${mentors.map((x) => html`<option value="${x.id}" ${x.id === t.mentorExecId ? raw('selected') : ''}>${x.name}</option>`)}</select>` }], act, { icon: 'users', emptyTitle: 'No approved teams yet' })}</section></div>`);
     };
     HX.on(el, 'click', '[data-tog]', guard(async (e, b) => { const x = (await api.get('/admin/executives', { query: { limit: 200 } })).find((r) => r.id === b.dataset.tog); await api.put('/admin/executives/' + x.id, { isMentor: !x.isMentor }); load(); }));

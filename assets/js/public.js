@@ -939,17 +939,6 @@
     const rows = (t.rows || []).filter(
       (row) => Array.isArray(row.members) && row.members.length,
     );
-    const portrait = (p) =>
-      html`<div class="person-ph">
-          ${p.photo
-            ? html`<img
-                src="${p.photo}"
-                alt="${p.name}"
-                loading="lazy"
-                draggable="false"
-              />`
-            : html`<b>${p.name.charAt(0)}</b>`}
-        </div>`;
     const card = (p) => {
       const designations = Array.isArray(p.clubAssignments)
         ? [
@@ -961,22 +950,25 @@
           ].join(" · ")
         : "";
       const designation = designations || p.designation || "Executive";
-      return html`<article class="person reveal">
-        ${p.linkedinUrl
-          ? html`<a
-              class="person-photo-link"
-              href="${p.linkedinUrl}"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Open ${p.name}'s LinkedIn profile in a new tab"
-              >${portrait(p)}</a
-            >`
-          : portrait(p)}
-        <div class="person-info">
-          <h3>${p.name}</h3>
-          <span class="role">${designation}</span>
-        </div>
-      </article>`;
+      return p.linkedinUrl
+        ? html`<a
+            class="person reveal"
+            href="${p.linkedinUrl}"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Open ${p.name}'s LinkedIn profile, ${designation}, in a new tab"
+          >
+            <span class="role">${designation}</span>
+            <h3 title="${p.name}">${p.name}</h3>
+          </a>`
+        : html`<article
+            class="person reveal"
+            tabindex="0"
+            aria-label="${p.name}, ${designation}"
+          >
+            <span class="role">${designation}</span>
+            <h3 title="${p.name}">${p.name}</h3>
+          </article>`;
     };
     const draw = () => {
       HX.mount(
@@ -1033,12 +1025,6 @@
       teamSection.style.setProperty("--glow-x", x + "%");
       teamSection.style.setProperty("--glow-y", y + "%");
       teamSection.style.setProperty("--team-glow-opacity", "1");
-    });
-    el.addEventListener("contextmenu", (event) => {
-      if (event.target.closest(".person-ph")) event.preventDefault();
-    });
-    el.addEventListener("dragstart", (event) => {
-      if (event.target.closest(".person-ph")) event.preventDefault();
     });
     draw();
   };

@@ -48,43 +48,6 @@
               )
             : "";
   };
-  const imageData = (file) =>
-    new Promise((resolve, reject) => {
-      if (
-        !file ||
-        !/^image\/(?:jpeg|png|webp)$/.test(file.type) ||
-        file.size > 5 * 1024 * 1024
-      )
-        return reject(
-          new Error("Choose a JPEG, PNG or WebP image smaller than 5 MB."),
-        );
-      const image = new Image(),
-        url = URL.createObjectURL(file);
-      image.onload = () => {
-        URL.revokeObjectURL(url);
-        const ratio = Math.min(1, 360 / Math.max(image.width, image.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(image.width * ratio));
-        canvas.height = Math.max(1, Math.round(image.height * ratio));
-        const context = canvas.getContext("2d");
-        if (!context)
-          return reject(new Error("Could not process the uploaded image."));
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        const photo = canvas.toDataURL(
-          file.type === "image/png" ? "image/png" : "image/jpeg",
-          0.82,
-        );
-        if (photo.length > 700000)
-          return reject(new Error("Choose a smaller or simpler photograph."));
-        resolve(photo);
-      };
-      image.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error("Could not read the uploaded image."));
-      };
-      image.src = url;
-    });
-
   /* -------------------- login -------------------- */
   async function login(el, expectedRole) {
     HX.setTitle(expectedRole === "executive" ? "Executive sign in" : "Sign in");
@@ -349,7 +312,7 @@
       HX.api.get("/public/options"),
     ]);
     const executive = data.executive;
-    const initial = (executive.name || "?").charAt(0);
+    const initial = (executive.name || "?").trim().charAt(0).toUpperCase();
     const executiveClubIds = executive.clubIds || [];
     const executiveClubs =
       executive.clubs && executive.clubs.length
@@ -369,13 +332,6 @@
           }));
     const yearOptions = HX.cfg.yearOptions || [];
     const legacyYear = executive.year && !yearOptions.includes(executive.year);
-    const photoMarkup = () =>
-      executive.photo
-        ? html`<img
-            src="${executive.photo}"
-            alt="${executive.name} profile photo"
-          />`
-        : html`<span>${initial}</span>`;
     const githubMarkup = (activity) => {
       if (!activity.connected)
         return HX.empty({
@@ -417,25 +373,7 @@
           </p>
         </div>
         <section class="panel exec-profile">
-          <div class="exec-avatar-wrap">
-            <div class="exec-avatar" data-exec-avatar>${photoMarkup()}</div>
-            <input
-              class="exec-photo-input"
-              type="file"
-              accept=".jpg,.jpeg,.png,.webp"
-              data-profile-photo
-              aria-label="Choose a new profile photo"
-            />
-            <button
-              class="exec-photo-edit"
-              type="button"
-              data-profile-edit
-              aria-label="Change profile photo"
-              title="Change profile photo"
-            >
-              ${icon("pencil", { size: 14 })}
-            </button>
-          </div>
+          <div class="exec-avatar" aria-hidden="true">${initial || "?"}</div>
           <div class="exec-profile-info">
             <div class="exec-profile-main">
               <div class="exec-profile-identity">
@@ -624,31 +562,6 @@
         </section>`,
     );
 
-    const photoInput = $("[data-profile-photo]", el);
-    const photoEdit = $("[data-profile-edit]", el);
-    photoEdit.addEventListener("click", () => photoInput.click());
-    photoInput.addEventListener("change", async () => {
-      if (!photoInput.files.length) return;
-      photoEdit.disabled = true;
-      photoEdit.classList.add("is-loading");
-      try {
-        const result = await HX.api.put("/executive/profile", {
-          photo: await imageData(photoInput.files[0]),
-        });
-        executive.photo = result.photo;
-        HX.mount($("[data-exec-avatar]", el), photoMarkup());
-        HX.toast("Profile photo updated", "ok");
-      } catch (error) {
-        HX.toast(
-          error.message || "Could not update your profile photo.",
-          "err",
-        );
-      } finally {
-        photoEdit.classList.remove("is-loading");
-        photoEdit.disabled = false;
-        photoInput.value = "";
-      }
-    });
     HX.on(el, "click", "[data-profile-edit-details]", async () => {
       const profileYearOptions = legacyYear
         ? [executive.year, ...yearOptions].map((year) => ({

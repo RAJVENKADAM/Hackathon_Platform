@@ -256,68 +256,16 @@
       return (club && club.name || 'Club') + ' — ' + (designation && designation.name || 'Designation');
     }).join(', ');
     const steps = [
-      { title: 'Your details', desc: 'Submit your application for administrator review. Your account becomes available after approval.', fields: () => [{ name: 'name', label: 'Full name', required: true, autocomplete: 'name', hint: 'Will be saved in UPPERCASE.' }, { name: 'email', label: 'Email address', type: 'email', required: true }, { name: 'password', label: 'Password', type: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password', hint: 'Use at least 12 characters.' }, { name: 'confirmPassword', label: 'Confirm password', type: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password' }, { name: 'clubAssignments', label: 'Clubs and designations', type: 'clubassignments', required: true, options: o.clubs.map((c) => ({ value: c.id, label: c.name })), designationOptions: o.designations.map((d) => ({ value: d.id, label: d.name })), hint: 'Select each club and choose its designation.' }, { name: 'year', label: 'Year / education', type: 'suggest', required: true, maxlength: 80, options: yr(), hint: 'Choose a suggestion or type your education.' }, { name: 'section', label: 'Section', maxlength: 6, optional: true }, { name: 'linkedinUrl', label: 'LinkedIn profile URL (optional)', type: 'url', maxlength: 300, hint: 'Your profile photo will link to this profile.', validate: (value) => value && !/^https:\/\/(?:www\.)?linkedin\.com\/in\/[A-Za-z0-9_%.-]+\/?$/i.test(value) ? 'Enter a LinkedIn profile URL such as https://www.linkedin.com/in/your-name.' : null }, { name: 'photo', label: 'Photograph', type: 'file', required: true, full: true, accept: '.jpg,.jpeg,.png,.webp', fileHint: 'Choose a photo to preview and crop it to a square (1:1).' }],
-        bind: (form, state) => {
-          const field = form.querySelector('[data-field="photo"]');
-          const input = form.elements.photo;
-          const preview = document.createElement('div');
-          preview.className = 'photo-crop-saved';
-          preview.hidden = true;
-          HX.mount(preview, html`<img alt="Square crop preview" /><div>
-            <b>Square crop preview</b>
-            <button type="button" class="btn btn-ghost btn-sm" data-crop-adjust>
-              Adjust crop
-            </button>
-          </div>`);
-          field.append(preview);
-          const showPreview = (photo) => {
-            $('img', preview).src = photo;
-            preview.hidden = false;
-          };
-          if (state.photoCrop && state.photoCropSource === state.photo)
-            showPreview(state.photoCrop);
-          let cropping = false;
-          const crop = async (file) => {
-            if (!file || cropping) return;
-            cropping = true;
-            try {
-              const photo = await HX.cropSquarePhoto(file);
-              if (!photo) return;
-              state.photo = file;
-              state.photoCrop = photo;
-              state.photoCropSource = file;
-              showPreview(photo);
-            } catch (error) {
-              HX.toast(error.message, 'err');
-            } finally {
-              cropping = false;
-            }
-          };
-          input.addEventListener('change', () => {
-            const file = input.files[0];
-            if (!file) return;
-            state.photo = file;
-            state.photoCrop = null;
-            state.photoCropSource = null;
-            preview.hidden = true;
-            crop(file);
-          });
-          preview.addEventListener('click', (event) => {
-            if (event.target.closest('[data-crop-adjust]'))
-              crop(state.photoCropSource || state.photo);
-          });
-        },
+      { title: 'Your details', desc: 'Submit your application for administrator review. Your account becomes available after approval.', fields: () => [{ name: 'name', label: 'Full name', required: true, autocomplete: 'name', hint: 'Will be saved in UPPERCASE.' }, { name: 'email', label: 'Email address', type: 'email', required: true }, { name: 'password', label: 'Password', type: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password', hint: 'Use at least 12 characters.' }, { name: 'confirmPassword', label: 'Confirm password', type: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password' }, { name: 'clubAssignments', label: 'Clubs and designations', type: 'clubassignments', required: true, options: o.clubs.map((c) => ({ value: c.id, label: c.name })), designationOptions: o.designations.map((d) => ({ value: d.id, label: d.name })), hint: 'Select each club and choose its designation.' }, { name: 'year', label: 'Year / education', type: 'suggest', required: true, maxlength: 80, options: yr(), hint: 'Choose a suggestion or type your education.' }, { name: 'section', label: 'Section', maxlength: 6, optional: true }, { name: 'linkedinUrl', label: 'LinkedIn profile URL (optional)', type: 'url', maxlength: 300, hint: 'Link to your professional profile on the Our Team page.', validate: (value) => value && !/^https:\/\/(?:www\.)?linkedin\.com\/in\/[A-Za-z0-9_%.-]+\/?$/i.test(value) ? 'Enter a LinkedIn profile URL such as https://www.linkedin.com/in/your-name.' : null }],
         check: async (s) => {
           if (s.password !== s.confirmPassword) return 'Passwords do not match.';
-          if (!s.photoCrop || s.photoCropSource !== s.photo)
-            return 'Crop your photograph to a square before continuing.';
           const current = await HX.api.post('/auth/registration-status', { email: s.email });
           return current.registered ? (current.message || 'An application already exists for this email.') : null;
         } },
-      { title: 'Review', confirm: 'I confirm the information is accurate.', desc: 'Your application stays pending until an admin approves it. Only approved executives appear on the public Our Team page.', render: (s) => html`${review([['Application', [['Name', (s.name || '').toUpperCase()], ['Email', s.email], ['Club and designation', assignmentSummary(s.clubAssignments)], ['Year', s.year], ['Section', s.section], ['Photograph', s.photo && s.photo.name]]]])}` }
+      { title: 'Review', confirm: 'I confirm the information is accurate.', desc: 'Your application stays pending until an admin approves it. Only approved executives appear on the public Our Team page.', render: (s) => html`${review([['Application', [['Name', (s.name || '').toUpperCase()], ['Email', s.email], ['Club and designation', assignmentSummary(s.clubAssignments)], ['Year', s.year], ['Section', s.section]]]])}` }
     ];
-    wizard(el, { title: 'Executive registration', steps, state: st, draftKey: 'kquest.registration.executive-draft', sensitiveStep: 0, submitLabel: 'Submit application', needs: ['A clear photograph', 'Your club and designation'],
-      submit: (s) => HX.api.post('/register/executive', { name: s.name, email: s.email, password: s.password, clubAssignments: s.clubAssignments, year: s.year, section: s.section, linkedinUrl: s.linkedinUrl || '', photo: { dataUrl: s.photoCrop } }),
+    wizard(el, { title: 'Executive registration', steps, state: st, draftKey: 'kquest.registration.executive-draft', sensitiveStep: 0, submitLabel: 'Submit application', needs: ['Your club and designation'],
+      submit: (s) => HX.api.post('/register/executive', { name: s.name, email: s.email, password: s.password, clubAssignments: s.clubAssignments, year: s.year, section: s.section, linkedinUrl: s.linkedinUrl || '' }),
       success: (host, r, state) => {
         HX.mount(host, html`<section class="section"><div class="container success"><div class="success-mark">${icon('check', { size: 34, stroke: 2.5 })}</div><div><span class="eyebrow">Application received</span><h1 style="margin-top:14px">Thanks, ${r.name}.</h1></div><div class="row" data-application-status aria-live="polite"></div><p class="muted" data-status-message aria-live="polite"></p><p class="form-err" data-status-error role="alert" hidden></p><button type="button" class="btn btn-ghost btn-sm" data-refresh-status>Check status</button>${nextSteps([['Admin review', 'Your password-protected account becomes active when an admin approves your application.'], ['Members Dashboard', 'After approval, sign in from the executive login page to open your committee and mentor workspace.']])}<div class="row"><a class="btn btn-primary" href="${HX.url('executive/login.html')}">Executive sign in</a><a class="btn btn-ghost" href="${HX.url('index.html')}">Back to home</a></div></div></section>`);
         const render = (status) => {

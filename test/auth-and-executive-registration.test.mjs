@@ -307,13 +307,10 @@ describe("session and executive registration", () => {
     expect(updateExecutive).not.toHaveBeenCalled();
   });
 
-  it("keeps profile-photo updates valid without an academic-year change", async () => {
+  it("rejects profile-photo updates", async () => {
     stubApprovedExecutive();
     const updateExecutive = vi
-      .spyOn(models.Executive, "findOneAndUpdate")
-      .mockReturnValue(
-        query({ id: "exec-1", photo: "data:image/jpeg;base64,ZmFrZQ==" }),
-      );
+      .spyOn(models.Executive, "findOneAndUpdate");
 
     const response = await request(
       "PUT",
@@ -322,14 +319,86 @@ describe("session and executive registration", () => {
       "kquest_participant=valid-executive-session",
     );
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      photo: "data:image/jpeg;base64,ZmFrZQ==",
+    expect(response.status).toBe(422);
+    expect((await response.json()).message).toContain("photos are no longer supported");
+    expect(updateExecutive).not.toHaveBeenCalled();
+  });
+
+  it("clears only legacy executive and faculty profile photo fields", async () => {
+    const updateExecutives = vi
+      .spyOn(models.Executive.collection, "updateMany")
+      .mockResolvedValue({ modifiedCount: 2 });
+    const updateFaculty = vi
+      .spyOn(models.Resource.collection, "updateMany")
+      .mockResolvedValue({ modifiedCount: 1 });
+
+    await expect(server.clearLegacyProfilePhotos()).resolves.toEqual({
+      executives: 2,
+      faculty: 1,
     });
-    expect(updateExecutive).toHaveBeenCalledWith(
-      { id: "exec-1", status: "approved" },
-      { $set: { photo: "data:image/jpeg;base64,ZmFrZQ==" } },
-      { new: true },
+
+    expect(updateExecutives).toHaveBeenCalledWith(
+      { photo: { $exists: true } },
+      { $unset: { photo: "" } },
+    );
+    expect(updateFaculty).toHaveBeenCalledWith(
+      { bucket: "faculty", "data.photo": { $exists: true } },
+      { $unset: { "data.photo": "" } },
+    );
+  });
+
+  it("omits profile photos from public team member data", async () => {
+    vi.spyOn(models.Executive, "find").mockReturnValue(
+      findQuery([
+        {
+          id: "exec-1",
+          name: "Alex Example",
+          photo: "data:image/jpeg;base64,ZmFrZQ==",
+          rowId: "row_hod_faculty",
+          order: 1,
+          clubAssignments: [
+            { clubId: "club-1", designationId: "designation-1" },
+          ],
+        },
+      ]),
+    );
+    vi.spyOn(models.Club, "find").mockReturnValue(
+      findQuery([{ _id: "club-1", name: "Robotics" }]),
+    );
+    vi.spyOn(models.Designation, "find").mockReturnValue(
+      findQuery([{ _id: "designation-1", name: "Club Lead" }]),
+    );
+    vi.spyOn(models.Resource, "find").mockImplementation((criteria) =>
+      findQuery(
+        criteria.bucket === "faculty"
+          ? [
+              {
+                id: "faculty-1",
+                data: {
+                  name: "Professor Example",
+                  designation: "Faculty Coordinator",
+                  photo: "data:image/jpeg;base64,ZmFrZQ==",
+                  order: 1,
+                },
+              },
+            ]
+          : [
+              {
+                id: "row_hod_faculty",
+                data: { name: "HOD & Faculty", order: 1 },
+              },
+            ],
+      ),
+    );
+
+    const response = await request("GET", "/public/team");
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.executives[0]).not.toHaveProperty("photo");
+    expect(body.faculty[0]).not.toHaveProperty("photo");
+    expect(body.rows[0].members.every((member) => !("photo" in member))).toBe(
+      true,
     );
   });
 
@@ -724,7 +793,6 @@ describe("session and executive registration", () => {
       year: "M.Sc. 2nd year",
       password: "executive-password-123",
       linkedinUrl: "https://www.linkedin.com/in/alex-example/",
-      photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
     });
 
     expect(response.status).toBe(201);
@@ -741,6 +809,7 @@ describe("session and executive registration", () => {
         linkedinUrl: "https://www.linkedin.com/in/alex-example",
       }),
     );
+    expect(createExecutive.mock.calls[0][0]).not.toHaveProperty("photo");
     expect(createAccount).toHaveBeenCalledWith(
       expect.objectContaining({
         email: "alex@example.com",
@@ -750,6 +819,23 @@ describe("session and executive registration", () => {
         passwordHash: expect.not.stringContaining("executive-password-123"),
       }),
     );
+  });
+
+  it("rejects legacy photo uploads during executive registration", async () => {
+    const createExecutive = vi.spyOn(models.Executive, "create");
+
+    const response = await request("POST", "/register/executive", {
+      name: "Alex Example",
+      email: "alex@example.com",
+      password: "executive-password-123",
+      photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
+    });
+
+    expect(response.status).toBe(422);
+    expect((await response.json()).message).toContain(
+      "does not collect profile photos",
+    );
+    expect(createExecutive).not.toHaveBeenCalled();
   });
 
   it("stores multiple valid clubs selected by an executive applicant", async () => {
@@ -772,7 +858,6 @@ describe("session and executive registration", () => {
       year: "III",
       section: "A",
       password: "executive-password-123",
-      photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
     });
 
     expect(response.status).toBe(201);
@@ -807,7 +892,6 @@ describe("session and executive registration", () => {
       year: "III",
       section: "A",
       password: "executive-password-123",
-      photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
     });
 
     expect(response.status).toBe(201);
@@ -834,7 +918,6 @@ describe("session and executive registration", () => {
       year: "III",
       section: "A",
       password: "executive-password-123",
-      photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
     });
     const body = await response.json();
 
@@ -860,7 +943,6 @@ describe("session and executive registration", () => {
       year: "III",
       section: "A",
       password: "executive-password-123",
-      photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
     });
     const body = await response.json();
 
@@ -887,7 +969,6 @@ describe("session and executive registration", () => {
       year: "III",
       section: "A",
       password: "executive-password-123",
-      photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
     });
 
     expect(response.status).toBe(201);
@@ -912,7 +993,6 @@ describe("session and executive registration", () => {
       section: "A",
       password: "executive-password-123",
       linkedinUrl: "https://example.com/alex",
-      photo: { dataUrl: "data:image/jpeg;base64,ZmFrZQ==" },
     });
     const body = await response.json();
 
