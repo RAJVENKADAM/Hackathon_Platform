@@ -132,6 +132,26 @@ describe("session and executive registration", () => {
     });
   });
 
+  it("does not treat an admin session as an executive session", async () => {
+    const findSession = vi
+      .spyOn(models.Session, "findOne")
+      .mockImplementation((criteria) =>
+        query(criteria.role === "executive" ? null : { role: "admin" }),
+      );
+
+    const response = await request(
+      "GET",
+      "/auth/session?role=executive",
+      undefined,
+      "kquest_admin=valid-admin-session",
+    );
+
+    expect(response.status).toBe(401);
+    expect(findSession).toHaveBeenCalledWith(
+      expect.objectContaining({ role: "executive" }),
+    );
+  });
+
   it("allows an executive to update their academic year to a custom value", async () => {
     stubApprovedExecutive();
     const updateExecutive = vi
@@ -409,6 +429,7 @@ describe("session and executive registration", () => {
 
     try {
       const response = await request("POST", "/auth/login", {
+        role: "admin",
         email: "ADMIN@example.com",
         password: "admin-password",
       });
@@ -421,6 +442,32 @@ describe("session and executive registration", () => {
       expect(createSession).toHaveBeenCalledWith(
         expect.objectContaining({ email: "admin@example.com", role: "admin" }),
       );
+    } finally {
+      if (previousEmail === undefined) delete process.env.ADMIN_EMAIL;
+      else process.env.ADMIN_EMAIL = previousEmail;
+      if (previousPassword === undefined)
+        delete process.env.ADMIN_PASSWORD;
+      else process.env.ADMIN_PASSWORD = previousPassword;
+    }
+  });
+
+  it("does not create an admin session from the executive login page", async () => {
+    const previousEmail = process.env.ADMIN_EMAIL;
+    const previousPassword = process.env.ADMIN_PASSWORD;
+    process.env.ADMIN_EMAIL = "admin@example.com";
+    process.env.ADMIN_PASSWORD = "admin-password";
+    const createSession = vi.spyOn(models.Session, "create");
+
+    try {
+      const response = await request("POST", "/auth/login", {
+        role: "executive",
+        email: "admin@example.com",
+        password: "admin-password",
+      });
+
+      expect(response.status).toBe(403);
+      expect(response.headers.get("set-cookie")).toBeNull();
+      expect(createSession).not.toHaveBeenCalled();
     } finally {
       if (previousEmail === undefined) delete process.env.ADMIN_EMAIL;
       else process.env.ADMIN_EMAIL = previousEmail;
@@ -455,6 +502,7 @@ describe("session and executive registration", () => {
       .mockImplementation(async (session) => session);
 
     const response = await request("POST", "/auth/login", {
+      role: "executive",
       email: "Alex@example.com",
       password,
     });
@@ -490,6 +538,7 @@ describe("session and executive registration", () => {
     const createSession = vi.spyOn(models.Session, "create");
 
     const response = await request("POST", "/auth/login", {
+      role: "executive",
       email: "alex@example.com",
       password,
     });

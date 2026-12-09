@@ -88,17 +88,38 @@
   /* -------------------- login -------------------- */
   async function login(el, expectedRole) {
     HX.setTitle(expectedRole === "executive" ? "Executive sign in" : "Sign in");
-    const storedRole = HX.session.get("role");
-    if (storedRole === "admin") {
-      location.replace(HX.url("admin/dashboard.html"));
-      return;
+    let activeSession = false;
+    let sessionError = "";
+    try {
+      const session = await HX.api.get("/auth/session", {
+        query: { role: expectedRole },
+      });
+      activeSession = session.role === expectedRole;
+      if (activeSession) {
+        ["admin", "participant", "executive"].forEach((role) => {
+          HX.session.clear(role);
+        });
+        HX.session.set("role", expectedRole);
+        HX.session.set(expectedRole);
+      }
+    } catch (error) {
+      if (error.status !== 401) {
+        sessionError =
+          "Could not verify an existing sign-in (" +
+          error.message +
+          "). Sign in again to continue.";
+      }
+      HX.session.clear(expectedRole);
+      if (HX.session.get("role") === expectedRole)
+        HX.session.clear("role");
     }
-    if (storedRole === "executive") {
-      location.replace(HX.url("participant/members-dashboard.html"));
-      return;
-    }
-    if (storedRole === "participant") {
-      location.replace(HX.url("participant/dashboard.html"));
+    const destinations = {
+      admin: "admin/dashboard.html",
+      executive: "participant/members-dashboard.html",
+      participant: "participant/dashboard.html",
+    };
+    if (activeSession) {
+      location.replace(HX.url(destinations[expectedRole]));
       return;
     }
     const defs = [
@@ -141,6 +162,9 @@
         <form novalidate>
           ${HX.fields.render(defs, {})}
           <p class="form-err" hidden role="alert"></p>
+          ${sessionError
+            ? html`<p class="form-err" role="alert">${sessionError}</p>`
+            : ""}
           <button class="btn btn-primary btn-lg" style="margin-top:6px">
             Sign in
           </button>
@@ -170,7 +194,10 @@
       submitButton.disabled = true;
       submitButton.classList.add("is-loading");
       try {
-        const result = await HX.api.post("/auth/login", values);
+        const result = await HX.api.post(
+          "/auth/login",
+          Object.assign({ role: expectedRole }, values),
+        );
         if (result.role !== expectedRole) {
           await HX.api.post("/auth/logout");
           throw new Error(

@@ -1891,6 +1891,9 @@ api.post(
   "/auth/login",
   authRateLimiter,
   asyncRoute(async (req, res) => {
+    const expectedRole = String(req.body.role || "");
+    if (!["admin", "participant", "executive"].includes(expectedRole))
+      throw fail(400, "Choose the correct sign-in page for your account.");
     const email = String(req.body.email || "")
       .trim()
       .toLowerCase();
@@ -1907,6 +1910,11 @@ api.post(
         );
       if (!sameSecret(req.body.password, configuredPassword))
         throw fail(401, "Email or password is incorrect.");
+      if (expectedRole !== "admin")
+        throw fail(
+          403,
+          "These credentials belong to a different account type. Use its sign-in page.",
+        );
       setSessionCookie(
         res,
         await issueSession(configuredEmail, "admin"),
@@ -1932,6 +1940,11 @@ api.post(
     await verifyAccountPassword(account, req.body.password);
 
     if (account.role === "executive") {
+      if (expectedRole !== "executive")
+        throw fail(
+          403,
+          "These credentials belong to a different account type. Use its sign-in page.",
+        );
       const executive = await Executive.findOne({
         id: account.ownerId,
         email,
@@ -1951,6 +1964,11 @@ api.post(
       return res.json({ authenticated: true, role: "executive" });
     }
 
+    if (expectedRole !== "participant")
+      throw fail(
+        403,
+        "These credentials belong to a different account type. Use its sign-in page.",
+      );
     const team = await Team.findOne({ id: account.ownerId }).lean();
     if (!team) throw fail(403, "The team application is unavailable.");
     if (team.approvalStatus !== "approved")
