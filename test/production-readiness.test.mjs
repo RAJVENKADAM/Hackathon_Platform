@@ -154,7 +154,7 @@ describe("production static frontend package", () => {
       expect(sharedAdminLogin).toContain("assets/js/participant.js");
       expect(sharedAdminLogin).not.toContain("assets/js/admin.js");
       expect(sharedAdminLogin).toContain(
-        'href="../assets/favicon.svg"',
+        'type="image/jpeg" href="../assets/images/branding/logo.jpeg"',
       );
       const executiveLogin = fs.readFileSync(
         path.join(output, "executive", "login.html"),
@@ -166,11 +166,11 @@ describe("production static frontend package", () => {
         "utf8",
       );
       expect(executiveRegistration).toContain('data-page="reg-executive"');
-      const favicon = fs.readFileSync(
-        path.join(output, "assets", "favicon.svg"),
-        "utf8",
-      );
-      expect(favicon).toContain('fill="#fa1528"');
+      expect(
+        fs.existsSync(
+          path.join(output, "assets", "images", "branding", "logo.jpeg"),
+        ),
+      ).toBe(true);
       const homePage = fs.readFileSync(path.join(output, "index.html"), "utf8");
       expect(homePage).toContain('href="register/leader.html"');
       expect(homePage).not.toContain('href="timeline.html"');
@@ -741,7 +741,7 @@ describe("HTTP readiness and CORS runtime", () => {
     }
   });
 
-  it("serves the red SVG site icon from the favicon fallback route", async () => {
+  it("serves the branding logo from the favicon fallback route", async () => {
     httpServer = server.app.listen(0);
     await new Promise((resolve) => httpServer.once("listening", resolve));
     const address = httpServer.address();
@@ -751,11 +751,13 @@ describe("HTTP readiness and CORS runtime", () => {
         redirect: "manual",
       });
       expect(redirect.status).toBe(308);
-      expect(redirect.headers.get("location")).toBe("/assets/favicon.svg");
-      const icon = await fetch(`${base}/assets/favicon.svg`);
+      expect(redirect.headers.get("location")).toBe(
+        "/assets/images/branding/logo.jpeg",
+      );
+      const icon = await fetch(`${base}/assets/images/branding/logo.jpeg`);
       expect(icon.status).toBe(200);
-      expect(icon.headers.get("content-type")).toContain("image/svg+xml");
-      expect(await icon.text()).toContain('fill="#fa1528"');
+      expect(icon.headers.get("content-type")).toContain("image/jpeg");
+      expect((await icon.arrayBuffer()).byteLength).toBeGreaterThan(0);
     } finally {
       await new Promise((resolve) => httpServer.close(resolve));
       httpServer = null;
