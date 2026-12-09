@@ -147,7 +147,6 @@
     const domains = await HX.api.get("/public/domains");
     const faqs = FAQS;
     const st = HX.eventState(),
-      name = HX.brand.name(),
       year = HX.brand.year();
     /* Keep the key dates alongside the hero copy on small screens. */
     const dates = [
@@ -320,38 +319,6 @@
                   </div>`,
               )}
             </div>
-          </div>
-        </section>
-
-        <section class="section section-organisers">
-          <div class="container orgs">
-            <div class="reveal">
-              <span class="eyebrow">Organisers</span>
-              <h2 style="margin-top:16px">The people behind ${name}</h2>
-              <a
-                class="link"
-                style="display:inline-block;margin-top:14px"
-                href="${HX.url("organisers.html")}"
-                >Meet the organisers →</a
-              >
-            </div>
-            <ul class="org-list reveal">
-              ${HX.site.organisers.map(
-                (o, i) =>
-                  html`<li class="zig-${i % 2 ? "right" : "left"}">
-                    ${o.logo
-                      ? html`<img
-                          class="org-logo"
-                          src="${o.logo}"
-                          alt="${o.name} logo"
-                        />`
-                      : html`<span class="org-mono"
-                          >${o.short || o.name.slice(0, 3).toUpperCase()}</span
-                        >`}
-                    <div><b>${o.name}</b><small>${o.role}</small></div>
-                  </li>`,
-              )}
-            </ul>
           </div>
         </section>
 
@@ -1160,48 +1127,44 @@
   P.contact = async ({ el }) => {
     HX.setTitle("Contact");
     const c = (HX.ed && HX.ed.contact) || {};
-    const person = (c.people || [])[0] || {};
-    const name = c.name || person.name;
-    const email = c.email || person.email;
-    const mobile = c.mobile || c.phone || person.phone;
+    const savedPeople = Array.isArray(c.people) ? c.people.slice(0, 3) : [];
+    const people = savedPeople
+      .map((savedPerson, index) => {
+        const person = savedPerson || {};
+        return {
+          name: person.name || (index === 0 ? c.name : ""),
+          mobile:
+            person.mobile ||
+            person.phone ||
+            (index === 0 ? c.mobile || c.phone : ""),
+        };
+      })
+      .filter((person) => person.name && person.mobile);
+    if (!people.length && (c.mobile || c.phone)) {
+      people.push({
+        name: c.name || "Event organiser",
+        mobile: c.mobile || c.phone,
+      });
+    }
     HX.mount(
       el,
-      html`${pageHead(
-          "Contact",
-          "Talk to the organisers",
-          "For registration, payment, or event-related queries, get in touch with the organising team.",
-        )}
+      html`${pageHead("Contact", "Contact the KQuest team")}
         <section class="section" style="padding-top:40px">
           <div class="container contact-wrap">
-            ${name || email || mobile
-              ? html`<article class="contact-card">
-                  <div class="contact-card-mark">
-                    ${icon("mail", { size: 24 })}
-                  </div>
-                  <div class="contact-card-main">
-                    <span class="eyebrow">Event contact</span>
-                    <h2>${name || "Organising team"}</h2>
-                    <p>We’re here to help with your hackathon questions.</p>
-                    <div class="contact-details">
-                      ${email
-                        ? html`<a href="mailto:${email}">
-                            ${icon("mail", { size: 17 })}<span
-                              ><small>Email</small><b>${email}</b></span
-                            >
-                          </a>`
-                        : ""}
-                      ${mobile
-                        ? html`<a href="tel:${mobile}">
-                            ${icon("phone", { size: 17 })}<span
-                              ><small>Mobile</small><b>${mobile}</b></span
-                            >
-                          </a>`
-                        : ""}
-                    </div>
-                  </div>
-                </article>`
+            ${people.length
+              ? html`<div class="contact-grid">
+                  ${people.map(
+                    (person) =>
+                      html`<article class="contact-card">
+                        <h2>${person.name}</h2>
+                        <a class="contact-mobile" href="tel:${person.mobile}"
+                          >${person.mobile}</a
+                        >
+                      </article>`,
+                  )}
+                </div>`
               : HX.empty({
-                  icon: "mail",
+                  icon: "phone",
                   title: "Contact details to be announced",
                   text: "The organisers have not published contact information yet.",
                 })}

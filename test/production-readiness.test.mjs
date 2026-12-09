@@ -154,7 +154,7 @@ describe("production static frontend package", () => {
       expect(sharedAdminLogin).toContain("assets/js/participant.js");
       expect(sharedAdminLogin).not.toContain("assets/js/admin.js");
       expect(sharedAdminLogin).toContain(
-        'type="image/jpeg" href="../assets/images/branding/logo.jpeg"',
+        'type="image/png" href="../assets/images/branding/logo.png"',
       );
       const executiveLogin = fs.readFileSync(
         path.join(output, "executive", "login.html"),
@@ -168,7 +168,7 @@ describe("production static frontend package", () => {
       expect(executiveRegistration).toContain('data-page="reg-executive"');
       expect(
         fs.existsSync(
-          path.join(output, "assets", "images", "branding", "logo.jpeg"),
+          path.join(output, "assets", "images", "branding", "logo.png"),
         ),
       ).toBe(true);
       const homePage = fs.readFileSync(path.join(output, "index.html"), "utf8");
@@ -752,11 +752,11 @@ describe("HTTP readiness and CORS runtime", () => {
       });
       expect(redirect.status).toBe(308);
       expect(redirect.headers.get("location")).toBe(
-        "/assets/images/branding/logo.jpeg",
+        "/assets/images/branding/logo.png",
       );
-      const icon = await fetch(`${base}/assets/images/branding/logo.jpeg`);
+      const icon = await fetch(`${base}/assets/images/branding/logo.png`);
       expect(icon.status).toBe(200);
-      expect(icon.headers.get("content-type")).toContain("image/jpeg");
+      expect(icon.headers.get("content-type")).toContain("image/png");
       expect((await icon.arrayBuffer()).byteLength).toBeGreaterThan(0);
     } finally {
       await new Promise((resolve) => httpServer.close(resolve));

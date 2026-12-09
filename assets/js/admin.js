@@ -156,19 +156,110 @@
       ['Teams & fee', '', [{ name: 'registrationFee', label: 'Fee per person (₹)', type: 'number', min: 0, hint: 'Leave empty if not decided. Total = registered members × fee.' }, { name: 'teamSizeMin', label: 'Minimum team size', type: 'number', min: 1, required: true }, { name: 'teamSizeMax', label: 'Maximum team size', type: 'number', min: 1, required: true }]],
       ['Payment instructions', 'Shown to team leaders. No online gateway is used.', [{ name: 'pay_payee', label: 'Payee name' }, { name: 'pay_upi', label: 'UPI ID' }, { name: 'pay_bank', label: 'Bank details', type: 'textarea', full: true }, { name: 'pay_instr', label: 'Instructions', type: 'textarea', full: true }]],
       ['Prizes', 'Leave empty to hide the prize section.', [{ name: 'prizeHeadline', label: 'Prize headline', full: true }, { name: 'prizeItems', label: 'Prizes', type: 'list', full: true, hint: 'One per line: Label | Value' }]],
-      ['Contact', 'These three details appear on the public Contact page.', [{ name: 'c_name', label: 'Contact name' }, { name: 'c_email', label: 'Email', type: 'email' }, { name: 'c_mobile', label: 'Mobile number', type: 'tel' }]]
+      ['Contact', 'Set up to three contacts. Only names and mobile numbers appear publicly.', [
+        { name: 'contactName1', label: 'Person 1 name' }, { name: 'contactMobile1', label: 'Person 1 mobile number', type: 'tel' },
+        { name: 'contactName2', label: 'Person 2 name' }, { name: 'contactMobile2', label: 'Person 2 mobile number', type: 'tel' },
+        { name: 'contactName3', label: 'Person 3 name' }, { name: 'contactMobile3', label: 'Person 3 mobile number', type: 'tel' }
+      ]]
     ];
-    const firstContact = (contact.people || [])[0] || {};
-    const vals = Object.assign({}, c, { edition: c.edition || '2027', eventDuration: 24, pay_payee: payment.payee, pay_upi: payment.upiId, pay_bank: payment.bankDetails, pay_instr: payment.instructions, prizeHeadline: prize.headline, prizeItems: (prize.items || []).map((p) => p.label + ' | ' + p.value), c_name: contact.name || firstContact.name, c_email: contact.email || firstContact.email, c_mobile: contact.mobile || contact.phone || firstContact.phone });
+    const initialContacts = Array.isArray(contact.people)
+      ? contact.people.slice(0, 3)
+      : [];
+    if (
+      !initialContacts.length &&
+      (contact.name || contact.mobile || contact.phone)
+    ) {
+      initialContacts.push({
+        name: contact.name || "",
+        mobile: contact.mobile || contact.phone || "",
+      });
+    }
+    if (initialContacts.length) {
+      const firstContact = initialContacts[0] || {};
+      initialContacts[0] = Object.assign({}, firstContact, {
+        name: firstContact.name || contact.name || "",
+        mobile:
+          firstContact.mobile ||
+          firstContact.phone ||
+          contact.mobile ||
+          contact.phone ||
+          "",
+      });
+    }
+    const vals = Object.assign({}, c, { edition: c.edition || '2027', eventDuration: 24, pay_payee: payment.payee, pay_upi: payment.upiId, pay_bank: payment.bankDetails, pay_instr: payment.instructions, prizeHeadline: prize.headline, prizeItems: (prize.items || []).map((p) => p.label + ' | ' + p.value) });
+    for (let i = 0; i < 3; i++) {
+      const person = initialContacts[i] || {};
+      vals[`contactName${i + 1}`] = person.name || "";
+      vals[`contactMobile${i + 1}`] = person.mobile || person.phone || "";
+    }
     const all = sections.flatMap((s) => s[2]);
     HX.mount(el, html`${head('Event editor', html`Editing: <i class="brand-k">K</i>Quest ${c.edition || '2027'} · ${ed.status}`, html`<a class="btn btn-ghost" href="editions.html">${icon('arrow-left', { size: 14 })} Editions</a>`)}<form novalidate class="editor-grid">${sections.map((s) => html`<section class="editor-sec"><header><h3>${s[0]}</h3>${s[1] ? html`<p>${s[1]}</p>` : ''}</header><div class="body form-grid">${HX.fields.render(s[2], vals)}</div></section>`)}<div class="save-bar"><span class="muted">Changes apply to the public site immediately.</span><button class="btn btn-primary">${icon('check', { size: 15 })} Save edition</button></div></form>`);
     const f = $('form', el); HX.fields.bind(f);
-    f.addEventListener('submit', guard(async (e) => { e.preventDefault(); const v = HX.fields.read(f, all), er = HX.fields.validate(all, v); HX.fields.showErrors(f, er); if (Object.keys(er).length) { HX.toast('Fix the highlighted fields', 'err'); return; }
-      const pr = (v.prizeItems || []).map((l) => { const p = l.split('|').map((x) => x.trim()); return { label: p[0], value: p[1] || '' }; });
-      const cfg = { eventName: 'KQuest', eventShortName: 'KQuest', edition: String(v.edition), eventDate: v.eventDate, eventDuration: 24, registrationStatus: v.registrationStatus, registrationDeadline: v.registrationDeadline, challengeOpensAt: v.challengeOpensAt, registrationFee: v.registrationFee, teamSizeMin: v.teamSizeMin, teamSizeMax: v.teamSizeMax, openInnovationRules: c.openInnovationRules,
-        payment: { payee: v.pay_payee, upiId: v.pay_upi, bankDetails: v.pay_bank, instructions: v.pay_instr }, prize: pr.length ? { headline: v.prizeHeadline, items: pr } : null, contact: { name: v.c_name, email: v.c_email, mobile: v.c_mobile } };
-      if (HX.ed && cfg.teamSizeMin > cfg.teamSizeMax) { HX.toast('Minimum team size cannot exceed maximum', 'err'); return; }
-      await api.put('/admin/editions/' + ed.id, { cfg }); HX.toast('Edition saved', 'ok'); }));
+    f.addEventListener(
+      "submit",
+      guard(async (e) => {
+        e.preventDefault();
+        const v = HX.fields.read(f, all);
+        const er = HX.fields.validate(all, v);
+        for (let i = 1; i <= 3; i++) {
+          const hasName = String(v[`contactName${i}`] || "").trim().length > 0;
+          const hasMobile =
+            String(v[`contactMobile${i}`] || "").trim().length > 0;
+          if (hasName !== hasMobile) {
+            er[`contactName${i}`] = "Enter both a name and mobile number.";
+            er[`contactMobile${i}`] =
+              "Enter both a name and mobile number.";
+          }
+        }
+        HX.fields.showErrors(f, er);
+        if (Object.keys(er).length) {
+          HX.toast("Fix the highlighted fields", "err");
+          return;
+        }
+
+        const pr = (v.prizeItems || []).map((l) => {
+          const p = l.split("|").map((x) => x.trim());
+          return { label: p[0], value: p[1] || "" };
+        });
+        const contactPeople = Array.from({ length: 3 }, (_, index) => {
+          const person = index + 1;
+          return {
+            name: String(v[`contactName${person}`] || "").trim(),
+            mobile: String(v[`contactMobile${person}`] || "").trim(),
+          };
+        }).filter((person) => person.name && person.mobile);
+        const cfg = {
+          eventName: "KQuest",
+          eventShortName: "KQuest",
+          edition: String(v.edition),
+          eventDate: v.eventDate,
+          eventDuration: 24,
+          registrationStatus: v.registrationStatus,
+          registrationDeadline: v.registrationDeadline,
+          challengeOpensAt: v.challengeOpensAt,
+          registrationFee: v.registrationFee,
+          teamSizeMin: v.teamSizeMin,
+          teamSizeMax: v.teamSizeMax,
+          openInnovationRules: c.openInnovationRules,
+          payment: {
+            payee: v.pay_payee,
+            upiId: v.pay_upi,
+            bankDetails: v.pay_bank,
+            instructions: v.pay_instr,
+          },
+          prize: pr.length
+            ? { headline: v.prizeHeadline, items: pr }
+            : null,
+          contact: { people: contactPeople },
+        };
+        if (HX.ed && cfg.teamSizeMin > cfg.teamSizeMax) {
+          HX.toast("Minimum team size cannot exceed maximum", "err");
+          return;
+        }
+        await api.put("/admin/editions/" + ed.id, { cfg });
+        HX.toast("Edition saved", "ok");
+      }),
+    );
   };
 
   /* ======================= registrations & teams ======================= */

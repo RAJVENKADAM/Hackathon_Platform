@@ -39,7 +39,7 @@
           heroHeadline: '', heroDescription: '', heroCTA: 'Register your team', secondaryCTA: 'Explore domains',
           prize: null, eligibility: [], rules: [], evaluation: [],
           payment: { payee: '', upiId: '', bankDetails: '', instructions: '' },
-          contact: { email: '', phone: '', address: '', channels: [] },
+          contact: { people: [] },
           problemSelectionLocked: false, membershipLocked: false, challengeOpensAt: null,
           results: { published: false, items: [] }
         }

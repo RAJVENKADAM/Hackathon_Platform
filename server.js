@@ -3773,7 +3773,7 @@ app.get("/sitemap.xml", (req, res) => {
     .send(renderSitemap(origin));
 });
 app.get("/favicon.ico", (req, res) => {
-  res.redirect(308, "/assets/images/branding/logo.jpeg");
+  res.redirect(308, "/assets/images/branding/logo.png");
 });
 app.use(
   express.static(frontendRoot, {
