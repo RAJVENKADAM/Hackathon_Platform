@@ -109,7 +109,9 @@ describe("production static frontend package", () => {
       path.join(projectRoot, ".build-frontend-test-"),
     );
     const previousPublicSiteUrl = process.env.PUBLIC_SITE_URL;
+    const previousApiBaseUrl = process.env.KQUEST_API_BASE_URL;
     process.env.PUBLIC_SITE_URL = "https://kquest.example";
+    process.env.KQUEST_API_BASE_URL = "https://api.kquest.example/api/v1";
     try {
       const output = buildFrontend(path.join(temporaryRoot, "dist"));
       expect(fs.existsSync(path.join(output, "index.html"))).toBe(true);
@@ -142,6 +144,9 @@ describe("production static frontend package", () => {
       );
       expect(favicon).toContain('fill="#fa1528"');
       const homePage = fs.readFileSync(path.join(output, "index.html"), "utf8");
+      expect(homePage).toContain(
+        '<meta name="kquest-api-base" content="https://api.kquest.example/api/v1">',
+      );
       expect(homePage).toContain(
         "<title>KQuest KIOT Hackathon | 24-Hour Student Innovation Challenge</title>",
       );
@@ -222,6 +227,9 @@ describe("production static frontend package", () => {
       if (previousPublicSiteUrl === undefined)
         delete process.env.PUBLIC_SITE_URL;
       else process.env.PUBLIC_SITE_URL = previousPublicSiteUrl;
+      if (previousApiBaseUrl === undefined)
+        delete process.env.KQUEST_API_BASE_URL;
+      else process.env.KQUEST_API_BASE_URL = previousApiBaseUrl;
       fs.rmSync(temporaryRoot, { recursive: true, force: true });
     }
   });

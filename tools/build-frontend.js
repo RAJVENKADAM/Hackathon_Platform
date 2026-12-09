@@ -41,7 +41,55 @@ function buildFrontend(outputDir = path.join(root, "dist")) {
     fs.cpSync(source, path.join(output, entry), { recursive: true });
   }
   finalizeSeoUrls(output, publicSiteOrigin(process.env));
+  finalizeApiBaseUrls(output, apiBaseUrl(process.env));
   return output;
+}
+
+function apiBaseUrl(env) {
+  const value = String(env.KQUEST_API_BASE_URL || "").trim();
+  if (!value) return "";
+
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error("KQUEST_API_BASE_URL must be an absolute HTTP(S) URL.");
+  }
+  if (
+    !["http:", "https:"].includes(url.protocol) ||
+    (env.NODE_ENV === "production" && url.protocol !== "https:") ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  ) {
+    throw new Error("KQUEST_API_BASE_URL must be an absolute HTTP(S) URL.");
+  }
+  return url.origin + url.pathname.replace(/\/+$/, "");
+}
+
+function finalizeApiBaseUrls(directory, baseUrl) {
+  if (!baseUrl) return;
+  const content = baseUrl.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const file = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      finalizeApiBaseUrls(file, baseUrl);
+      continue;
+    }
+    if (!entry.name.endsWith(".html")) continue;
+
+    const html = fs.readFileSync(file, "utf8");
+    if (!/<head(?:\s[^>]*)?>/i.test(html))
+      throw new Error("Frontend HTML is missing a <head> element: " + file);
+    fs.writeFileSync(
+      file,
+      html.replace(
+        /(<head(?:\s[^>]*)?>)/i,
+        `$1\n<meta name="kquest-api-base" content="${content}">`,
+      ),
+    );
+  }
 }
 
 function finalizeSeoUrls(directory, origin) {
