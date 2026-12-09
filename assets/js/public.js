@@ -231,7 +231,11 @@
                 <strong data-countdown-date></strong>
               </div>
               <div data-countdown-timer></div>
-              <p class="hero-countdown-message" data-countdown-message hidden></p>
+              <p
+                class="hero-countdown-message"
+                data-countdown-message
+                hidden
+              ></p>
             </aside>
           </div>
         </section>
@@ -693,8 +697,11 @@
   };
 
   /* =============================== ABOUT =============================== */
+
+  /* =============================== ABOUT =============================== */
   P.about = async ({ el }) => {
     HX.setTitle("About");
+
     const list = (items) =>
       html`<ul class="checks">
         ${items.map(
@@ -702,207 +709,215 @@
             html`<li>${icon("check", { size: 15 })}<span>${item}</span></li>`,
         )}
       </ul>`;
+
     const secs = [
       [
         "purpose",
         "Purpose",
-        "Technology that solves real problems",
+        "Turning ideas into practical solutions",
         html`<p>
-            KQuest is a 24-hour student hackathon hosted at Knowledge Institute
-            of Technology (KIOT), Salem, with an Information Technology focus.
-            It brings students together to turn a defined problem into a working
-            software solution.
+            KQuest is a student hackathon hosted at Knowledge Institute of
+            Technology (KIOT), Salem, bringing together students to explore
+            technology, innovation, and real-world problem-solving.
           </p>
           <p>
-            Teams select a released problem statement or take the open
-            innovation route, then plan, design, build, and test a prototype
-            during the challenge. The goal is to demonstrate a useful result,
-            not just describe an idea.
+            Participants work collaboratively to understand challenges, develop
+            ideas, design solutions, and build working prototypes. The focus is
+            on applying technical knowledge to create solutions that address
+            meaningful problems.
           </p>
           <p>
-            Participants apply IT skills in a practical setting: analysing
-            requirements, making technology choices, collaborating through
-            version control, and presenting a working demonstration to the
-            review panel.
+            Beyond coding, the hackathon encourages critical thinking,
+            creativity, teamwork, technical decision-making, and the ability to
+            present ideas effectively.
           </p>
           <div class="purpose-pillars" aria-label="KQuest principles">
             <div>
-              <span>01</span><b>Understand</b
-              ><small>Start with the problem and its users.</small>
+              <span>01</span><b>Discover</b>
+              <small>Understand the problem and identify opportunities.</small>
             </div>
             <div>
-              <span>02</span><b>Build</b
-              ><small>Use IT skills to create and test a solution.</small>
+              <span>02</span><b>Innovate</b>
+              <small>Design and develop practical technology solutions.</small>
             </div>
             <div>
-              <span>03</span><b>Demonstrate</b
-              ><small>Present a working build and explain its value.</small>
+              <span>03</span><b>Demonstrate</b>
+              <small>Showcase your solution and communicate its impact.</small>
             </div>
           </div>`,
       ],
+
       [
         "format",
         "Format",
-        "A focused 24-hour build at KIOT",
+        "From problem identification to project showcase",
         html`<p>
-            The hackathon takes place at Knowledge Institute of Technology
-            (KIOT), Salem. All approved teams follow the same 24-hour challenge
-            window, beginning at the published start time and ending at the
-            published deadline.
+            KQuest provides a collaborative environment where participants
+            transform ideas into demonstrable solutions through practical
+            implementation and teamwork.
           </p>
           <p>
-            Check the approved workspace for the event schedule, problem
-            release, submission instructions, and review timings. Plan time for
-            implementation, testing, and a clear final demonstration.
+            Teams follow the official event schedule, work on their selected
+            challenges, develop their solutions, and prepare for the final
+            project presentation. Participants should allocate sufficient time
+            for development, testing, documentation, and demonstration.
           </p>
           <div class="facts">
-            <div><b>24h</b><span>challenge duration</span></div>
-            <div><b>1</b><span>shared event clock</span></div>
-            <div><b>4</b><span>clear steps to showcase</span></div>
+            <div><b>01</b><span>Understand the challenge</span></div>
+            <div><b>02</b><span>Develop the solution</span></div>
+            <div><b>03</b><span>Showcase the project</span></div>
           </div>
           <div class="format-flow" aria-label="Challenge format">
-            <span>Register</span><i aria-hidden="true"></i><span>Choose</span
-            ><i aria-hidden="true"></i><span>Build</span
-            ><i aria-hidden="true"></i><span>Present</span>
+            <span>Register</span><i aria-hidden="true"></i> <span>Explore</span
+            ><i aria-hidden="true"></i> <span>Build</span
+            ><i aria-hidden="true"></i>
+            <span>Present</span>
           </div>`,
       ],
+
       [
         "eligibility",
         "Eligibility",
-        "Who can take part",
+        "Who can participate",
         list([
-          "Participants must be currently enrolled students of a recognised college or university.",
-          "Students from different colleges may form a team, provided the team meets this edition's published requirements.",
-          "Every team must meet the minimum and maximum size shown on the registration form.",
-          "The team leader must submit the complete roster and accurate academic and contact details for every member.",
-          "Each participant may appear on one team roster only; duplicate or misleading registrations may be rejected.",
-          "The team leader is responsible for confirming that every listed teammate agrees to participate.",
-          "All applications are subject to verification and approval by the organisers.",
-          "Only approved teams can sign in to the team workspace and access participant materials.",
+          "Participants must satisfy the eligibility requirements announced for the event.",
+          "Team formation must follow the team size and composition guidelines provided during registration.",
+          "All registration details and participant information must be accurate and complete.",
+          "Each participant must be associated with the appropriate registered team.",
+          "Participants are responsible for ensuring that their team registration is complete before the deadline.",
+          "All registrations are subject to verification by the organising committee.",
+          "Participants must follow the official event guidelines throughout the hackathon.",
         ]),
       ],
+
       [
         "teams",
         "Team structure",
-        "Approval opens your team workspace",
+        "A clear journey from registration to participation",
         html`<ol class="team-steps">
           <li>
             <div>
-              <b>Team leader applies</b>
+              <b>Team Formation</b>
               <p>
-                The leader submits the team application and complete roster.
+                Form your team according to the announced eligibility and team
+                composition requirements. Finalise the participants before
+                proceeding with registration.
               </p>
             </div>
           </li>
           <li>
             <div>
-              <b>One account per team</b>
+              <b>Team Registration</b>
               <p>
-                The team leader is the only person who registers and signs in.
-                Teammates are listed on the roster and do not create or join
-                separate accounts.
+                Complete the registration process by providing the required
+                team, participant, academic, and contact information.
               </p>
             </div>
           </li>
           <li>
             <div>
-              <b>Organisers review</b>
+              <b>Verification & Approval</b>
               <p>
-                The committee checks the application and notifies the team
-                leader when the team is approved.
+                The organising committee reviews the submitted registration
+                details and verifies the team's eligibility.
               </p>
             </div>
           </li>
           <li>
             <div>
-              <b>Workspace access opens</b>
+              <b>Participation & Workspace</b>
               <p>
-                The approved leader signs in with the email and password created
-                during registration to manage the team's activity.
+                Follow the instructions shared by the organisers to access event
+                information, challenges, schedules, and relevant participant
+                resources.
               </p>
             </div>
           </li>
         </ol>`,
       ],
+
       [
         "github",
-        "GitHub requirement",
-        "Your repository, made visible",
+        "Project Collaboration",
+        "Build, collaborate, and maintain your work",
         html`<div class="github-showcase">
-          <span class="github-watermark" aria-hidden="true"
-            >${icon("github", { size: 132 })}</span
-          >
+          <span class="github-watermark" aria-hidden="true">
+            ${icon("github", { size: 132 })}
+          </span>
           <div class="github-copy">
-            <span class="github-label">PUBLIC REPOSITORY</span>
+            <span class="github-label">VERSION CONTROL & COLLABORATION</span>
             <p>
-              The team leader connects a <b>public GitHub repository</b> from
-              the team workspace. Organisers monitor repository activity to
-              follow project progress and analyse the team's work during review.
+              Teams can use version control platforms such as
+              <b>GitHub</b> to organise their code, collaborate during
+              development, and maintain a record of project progress.
             </p>
             <ul>
-              <li>Commit work regularly so progress is clear.</li>
-              <li>Keep the project build and demo links accessible.</li>
+              <li>Maintain organised project files and documentation.</li>
+              <li>Track development progress through meaningful commits.</li>
+              <li>Keep project and demonstration resources accessible.</li>
               <li>
-                Never commit passwords, API keys, or private personal data.
+                Never expose passwords, API keys, credentials, or sensitive
+                personal information in repositories.
               </li>
             </ul>
           </div>
         </div>`,
       ],
+
       [
         "review",
-        "Project review",
-        "What the evaluation panel looks for",
+        "Project Review",
+        "How projects are evaluated",
         list([
-          "Problem understanding: does the team identify the real need and its constraints?",
-          "Relevance: does the solution address the published brief?",
-          "Originality: is the approach thoughtful and meaningfully differentiated?",
-          "Technical design: are the architecture and technology choices suitable?",
-          "Implementation quality: is the code organised, maintainable, and documented?",
-          "Functionality: does the working build demonstrate its core use cases?",
-          "User experience: is the solution clear, usable, and accessible?",
-          "Feasibility and impact: could the idea work in a real setting and help its intended users?",
-          "Validation: has the team tested the solution and considered edge cases?",
-          "Presentation: can the team clearly demonstrate the result and explain its decisions?",
+          "Problem Understanding: Clarity in identifying the problem and its requirements.",
+          "Innovation: Originality, creativity, and uniqueness of the proposed solution.",
+          "Technical Implementation: Appropriate technology choices and system design.",
+          "Functionality: How effectively the developed solution addresses the problem.",
+          "Code Quality: Organisation, maintainability, and implementation practices.",
+          "User Experience: Usability, accessibility, and overall interface design.",
+          "Feasibility: Practical applicability, scalability, and potential real-world impact.",
+          "Validation: Testing, reliability, and consideration of possible edge cases.",
+          "Presentation: Ability to explain the solution, demonstrate functionality, and justify technical decisions.",
         ]),
       ],
+
       [
         "rules",
         "Rules",
-        "Build responsibly and submit on time",
+        "Maintain integrity, safety, and fair participation",
         list([
-          "Only registered and approved team members may take part in the competition or enter designated event areas.",
-          "Follow KIOT campus check-in, attendance, access, safety, and venue instructions from faculty, security, and event organisers.",
-          "Do not enter restricted rooms or laboratories or use college equipment without explicit permission.",
-          "Treat students, staff, judges, and fellow teams respectfully. Harassment, threats, discrimination, or disruptive conduct are not acceptable.",
-          "Protect campus facilities and equipment, keep the work area clean, and report damage or safety concerns immediately.",
-          "Follow campus policies on prohibited items and conduct. Unsafe actions, tampering with electrical equipment, or creating a fire hazard are not allowed.",
-          "Submit original work. Credit open-source libraries, datasets, and other external material, and do not copy another team's work.",
-          "Do not share accounts, misrepresent contributors, or receive unauthorised assistance during the challenge.",
-          "Do not scan, access, or interfere with KIOT or third-party networks and systems without written authorisation.",
-          "Keep the team's GitHub repository public and never publish passwords, API keys, or sensitive personal information.",
-          "Submit the required project details, working demo, and repository link before the published deadline; verify that the panel can access them.",
-          "The organisers may review reported violations, restrict participation, or disqualify a team for serious or repeated breaches. Organiser decisions on event conduct are final.",
+          "Only registered participants are permitted to participate. Follow the official registration, attendance, and event access procedures.",
+          "Follow all KIOT campus instructions regarding venue access, safety, facilities, and equipment. Restricted areas and resources require prior permission.",
+          "Maintain respectful conduct towards participants, organisers, faculty members, mentors, and judges. Harassment, discrimination, threats, and disruptive behaviour are prohibited.",
+          "Protect campus property, maintain cleanliness, and report damage or safety concerns. Unsafe activities and unauthorised equipment usage are not permitted.",
+          "Submit original work. Properly acknowledge external code, libraries, datasets, tools, and other third-party resources. Plagiarism and copying other teams' work are prohibited.",
+          "Maintain transparency about team contributions. Account sharing, misrepresentation, and unauthorised assistance are not permitted.",
+          "Do not access, scan, modify, or interfere with college or third-party systems and networks without explicit authorisation.",
+          "Protect project repositories and personal information. Never expose passwords, API keys, credentials, or confidential data.",
+          "Submit all required project details and demonstration materials through the designated submission process before the announced deadline. Ensure submitted resources are accessible.",
+          "The organising committee reserves the right to investigate violations and take appropriate action, including restricting participation or disqualifying teams. Decisions regarding event conduct are final.",
         ]),
       ],
     ];
+
     HX.mount(
       el,
-      html` <section class="section about-page">
+      html`<section class="section about-page">
         <div class="container about">
           <aside class="about-aside">
             <div class="about-intro">
               <h1>About KQuest</h1>
               <p>
-                Learn how the KIOT hackathon works: the challenge, team
-                eligibility, workspace access, judging criteria, and campus
-                rules.
+                Discover KQuest: its purpose, participation process, team
+                structure, project development, evaluation criteria, and event
+                guidelines.
               </p>
             </div>
             <nav class="toc" aria-label="On this page">
               ${secs.map((s) => html`<a href="#${s[0]}">${s[1]}</a>`)}
             </nav>
           </aside>
+
           <div
             class="about-content"
             tabindex="0"
@@ -920,21 +935,27 @@
         </div>
       </section>`,
     );
+
     const links = $$(".toc a", el),
       content = $(".about-content", el),
       sections = $$(".doc-sec[id]", el);
+
     let activeIndex = 0,
       lastAdvance = 0;
+
     const activate = (index) => {
       activeIndex = Math.max(0, Math.min(index, sections.length - 1));
+
       sections.forEach((section, i) => {
         section.classList.toggle("on", i === activeIndex);
         if (i === activeIndex) section.scrollTop = 0;
       });
+
       links.forEach((link, i) =>
         link.classList.toggle("on", i === activeIndex),
       );
     };
+
     activate(0);
 
     links.forEach((link, i) =>
@@ -949,6 +970,7 @@
       "wheel",
       (event) => {
         if (window.matchMedia("(max-width: 900px)").matches) return;
+
         const section = sections[activeIndex];
         const canScroll = section.scrollHeight > section.clientHeight + 1;
         const atTop = section.scrollTop <= 0;
@@ -960,11 +982,16 @@
           (event.deltaY > 0 && canScroll && !atBottom)
         )
           return;
+
         event.preventDefault();
+
         if (Math.abs(event.deltaY) < 20 || Date.now() - lastAdvance < 500)
           return;
+
         const nextIndex = activeIndex + (event.deltaY > 0 ? 1 : -1);
+
         if (nextIndex < 0 || nextIndex >= sections.length) return;
+
         lastAdvance = Date.now();
         activate(nextIndex);
       },
@@ -973,25 +1000,31 @@
 
     content.addEventListener("keydown", (event) => {
       if (window.matchMedia("(max-width: 900px)").matches) return;
+
       if (!["ArrowDown", "ArrowUp", "PageDown", "PageUp"].includes(event.key))
         return;
+
       const direction =
         event.key === "ArrowDown" || event.key === "PageDown" ? 1 : -1;
+
       const section = sections[activeIndex];
       const canScroll = section.scrollHeight > section.clientHeight + 1;
       const atTop = section.scrollTop <= 0;
       const atBottom =
         section.scrollTop + section.clientHeight >= section.scrollHeight - 1;
+
       if (
         (direction < 0 && canScroll && !atTop) ||
         (direction > 0 && canScroll && !atBottom)
       )
         return;
+
       if (
         activeIndex + direction < 0 ||
         activeIndex + direction >= sections.length
       )
         return;
+
       event.preventDefault();
       activate(activeIndex + direction);
     });
@@ -1001,11 +1034,13 @@
         (entries) =>
           entries.forEach((entry) => {
             if (!entry.isIntersecting) return;
+
             const index = sections.indexOf(entry.target);
             if (index >= 0) activate(index);
           }),
         { rootMargin: "-30% 0px -60% 0px" },
       );
+
       sections.forEach((section) => io.observe(section));
     }
   };
@@ -1022,8 +1057,8 @@
             ${o.length
               ? html`<div class="org-big">
                   ${o.map(
-                    (x, i) =>
-                      html`<article class="org-card reveal ${i % 2 ? "org-card-reverse" : ""}">
+                    (x) =>
+                      html`<article class="org-card reveal">
                         <div class="org-card-panel">
                           <div class="org-mark">
                             ${x.logo
