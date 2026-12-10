@@ -1107,16 +1107,29 @@ select.input {
 }
 .foot-contact-list {
   display: grid;
-  gap: 10px;
+  gap: 6px;
+  margin-top: 10px;
 }
 .foot-contact-card {
   display: grid;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg);
+  padding: 10px 0 10px 14px;
+  border: 0;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 12%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 6%, transparent) 45%,
+    transparent 100%
+  );
+}
+.foot-contact-list .foot-contact-card:nth-child(2) {
+  opacity: 0.75;
+}
+.foot-contact-list .foot-contact-card:nth-child(3) {
+  opacity: 0.5;
 }
 .foot-contact-name {
   color: var(--ink);
