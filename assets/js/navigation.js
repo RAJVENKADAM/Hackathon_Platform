@@ -77,8 +77,10 @@
                   (person) =>
                     html`<article class="contact-card">
                       <span class="contact-card-icon" aria-hidden="true">${icon("phone", { size: 20 })}</span>
-                      <h2>${person.name}</h2>
-                      <a class="contact-mobile" href="tel:${person.mobile}">${person.mobile}</a>
+                      <div class="contact-card-line">
+                        <h2>${person.name}</h2>
+                        <a class="contact-mobile" href="tel:${person.mobile}">${person.mobile}</a>
+                      </div>
                     </article>`,
                 )}
               </div>`
@@ -141,7 +143,7 @@
     const socials = Object.keys(soc).filter((k) => soc[k]);
     HX.mount(f, html`<div class="container foot-top"><div class="foot-brand"><div class="foot-word"><i class="brand-k">K</i>Quest ${HX.brand.year()}</div>${(HX.site.content.footer || {}).blurb ? html`<p class="foot-blurb">${HX.site.content.footer.blurb}</p>` : ''}</div>
       <div class="foot-cols"><div><h4>Event</h4>${NAV.filter((n) => n[2] === 'about' || n[2] === 'organisers').map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div><div><h4>Participate</h4><a href="${HX.url('participant/login.html')}">Login</a>${NAV.filter((n) => n[2] === 'faq' || n[2] === 'contact').map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div>
-      <div><h4>Contact</h4>${contacts.length ? contacts.map((person) => html`<a href="tel:${person.mobile}">${person.name} · ${person.mobile}</a>`) : html`<span class="muted">Contact details to be announced</span>`}${socials.map((k) => html`<a href="${soc[k]}" rel="noopener" target="_blank">${k[0].toUpperCase() + k.slice(1)}</a>`)}</div></div></div>
+      <div><h4>Contact</h4>${contacts.length ? contacts.map((person) => html`<a class="contact-inline" href="tel:${person.mobile}">${person.name} · ${person.mobile}</a>`) : html`<span class="muted">Contact details to be announced</span>`}${socials.map((k) => html`<a href="${soc[k]}" rel="noopener" target="_blank">${k[0].toUpperCase() + k.slice(1)}</a>`)}</div></div></div>
       <div class="container foot-org"><span class="eyebrow">Organised by</span><ul>${orgs.length ? orgs.map((o) => html`<li>${o.name}</li>`) : html`<li class="muted">Organisers to be announced</li>`}</ul></div>
       <div class="container foot-bot"><span>© ${new Date().getFullYear()} ${HX.brand.name()}</span><span><a href="${HX.url('organisers.html')}">Organisers</a></span></div>`);
   }

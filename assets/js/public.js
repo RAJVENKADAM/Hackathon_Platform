@@ -1155,13 +1155,15 @@
                         <span class="contact-card-icon" aria-hidden="true"
                           >${icon("phone", { size: 20 })}</span
                         >
-                        <h2>${person.name}</h2>
-                        <a
-                          class="contact-mobile"
-                          href="tel:${person.mobile}"
-                          aria-label="Call ${person.name} at ${person.mobile}"
-                          >${person.mobile}</a
-                        >
+                        <div class="contact-card-line">
+                          <h2>${person.name}</h2>
+                          <a
+                            class="contact-mobile"
+                            href="tel:${person.mobile}"
+                            aria-label="Call ${person.name} at ${person.mobile}"
+                            >${person.mobile}</a
+                          >
+                        </div>
                       </article>`,
                   )}
                 </div>`
