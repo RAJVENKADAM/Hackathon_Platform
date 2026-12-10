@@ -2136,6 +2136,36 @@
 .contact-page .page-intro .lede {
   margin-inline: auto;
 }
+.contact-page .contact-section .container,
+.contact-page .contact-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-inline: auto;
+}
+.contact-page .contact-section .contact-grid,
+.contact-page .contact-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  align-content: center;
+  justify-content: center;
+  width: 100%;
+  margin-inline: auto;
+}
+@media (min-width: 901px) {
+  .contact-page .contact-grid {
+    flex-wrap: nowrap;
+    justify-content: center;
+  }
+}
+@media (max-width: 900px) {
+  .contact-page .contact-grid {
+    flex-direction: column;
+    align-items: center;
+  }
+}
 .contact-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
@@ -2213,6 +2243,14 @@
   background: none;
   box-shadow: none;
   text-align: center;
+}
+.contact-card--directory .contact-card-content {
+  display: grid;
+  width: 100%;
+  justify-items: center;
+}
+.contact-card--directory h2 {
+  margin: 0;
 }
 /* stepped opacity: card 1 → 100%, card 2 → 72%, card 3 → 44% */
 .contact-grid > .contact-card--directory:nth-child(2) {

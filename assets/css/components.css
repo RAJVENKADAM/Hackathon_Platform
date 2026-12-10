@@ -1115,21 +1115,26 @@ select.input {
   gap: 4px;
   min-width: 0;
   padding: 10px 0 10px 14px;
-  border: 0;
-  border-left: 3px solid var(--accent);
-  border-radius: 0 8px 8px 0;
+  border: 0 !important;
+  border-left: 3px solid var(--accent) !important;
+  border-radius: 0 8px 8px 0 !important;
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--accent) 12%, transparent) 0%,
-    color-mix(in srgb, var(--accent) 6%, transparent) 45%,
+    color-mix(in srgb, var(--accent) 14%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 8%, transparent) 40%,
     transparent 100%
-  );
+  ) !important;
+  box-shadow: none !important;
 }
 .foot-contact-list .foot-contact-card:nth-child(2) {
   opacity: 0.75;
 }
 .foot-contact-list .foot-contact-card:nth-child(3) {
   opacity: 0.5;
+}
+.foot-contact-name {
+  color: var(--ink);
+  font-weight: 650;
 }
 .foot-contact-name {
   color: var(--ink);
