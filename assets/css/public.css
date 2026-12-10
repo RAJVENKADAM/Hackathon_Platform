@@ -912,6 +912,9 @@
     transparent 100%
   );
 }
+:root:not([data-theme="dark"]) .org-card-panel {
+  background: linear-gradient(135deg, #f1f5f9, #e8edf3);
+}
 .org-mark {
   display: grid;
   place-items: center;
@@ -940,6 +943,10 @@
   color: #fff;
   font: 800 clamp(1.7rem, 3vw, 2.6rem)/1 var(--font-display);
   letter-spacing: -0.04em;
+}
+:root:not([data-theme="dark"]) .org-big .org-mono {
+  border-color: var(--line-2);
+  color: var(--ink);
 }
 .org-info {
   grid-column: 2;
@@ -1040,16 +1047,19 @@
 }
 @media (max-width: 640px) {
   .org-big article {
-    grid-template-columns: minmax(96px, 30%) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
   .org-card-panel {
+    grid-column: 1;
+    grid-row: 1;
     min-height: 170px;
     padding: 10px;
+    border-radius: calc(var(--r-lg) - 4px) calc(var(--r-lg) - 4px) 0 0;
   }
   .org-info {
-    grid-column: 2;
-    grid-row: 1;
-    padding: 8px 0 8px 12px;
+    grid-column: 1;
+    grid-row: 2;
+    padding: 8px 2px 2px;
   }
   .org-mark {
     width: min(100%, 96px);
