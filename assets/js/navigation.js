@@ -139,11 +139,11 @@
   }
 
   function footer() {
-    const f = $('#hx-footer'); if (!f) return; const c = HX.ed || {}, contacts = HX.contactPeople(), soc = (HX.site.content || {}).social || {}, orgs = HX.site.organisers || [];
+    const f = $('#hx-footer'); if (!f) return; const soc = (HX.site.content || {}).social || {}, orgs = HX.site.organisers || [];
     const socials = Object.keys(soc).filter((k) => soc[k]);
     HX.mount(f, html`<div class="container foot-top"><div class="foot-brand"><div class="foot-word"><i class="brand-k">K</i>Quest ${HX.brand.year()}</div>${(HX.site.content.footer || {}).blurb ? html`<p class="foot-blurb">${HX.site.content.footer.blurb}</p>` : ''}</div>
-      <div class="foot-cols"><div><h4>Event</h4>${NAV.filter((n) => n[2] === 'about' || n[2] === 'organisers').map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div><div><h4>Participate</h4><a href="${HX.url('participant/login.html')}">Login</a>${NAV.filter((n) => n[2] === 'faq' || n[2] === 'contact').map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div>
-      <div class="foot-contact"><h4>Contact</h4>${contacts.length ? html`<div class="foot-contact-list">${contacts.map((person) => html`<article class="foot-contact-card"><strong class="foot-contact-name">${person.name}</strong><a class="foot-contact-phone" href="tel:${person.mobile}" aria-label="Call ${person.name} at ${person.mobile}">${icon('phone', { size: 16 })}<span>${person.mobile}</span></a></article>`)}</div>` : html`<span class="muted">Contact details to be announced</span>`}${socials.map((k) => html`<a href="${soc[k]}" rel="noopener" target="_blank">${k[0].toUpperCase() + k.slice(1)}</a>`)}</div></div></div>
+      <div class="foot-cols"><div><h4>Event</h4>${NAV.filter((n) => n[2] === 'about' || n[2] === 'organisers').map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div><div><h4>Participate</h4><a href="${HX.url('participant/login.html')}">Login</a>${NAV.filter((n) => n[2] === 'faq').map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div>
+      ${socials.length ? html`<div class="foot-social"><h4>Follow</h4>${socials.map((k) => html`<a href="${soc[k]}" rel="noopener" target="_blank">${k[0].toUpperCase() + k.slice(1)}</a>`)}</div>` : ''}</div></div>
       <div class="container foot-org"><span class="eyebrow">Organised by</span><ul>${orgs.length ? orgs.map((o) => html`<li>${o.name}</li>`) : html`<li class="muted">Organisers to be announced</li>`}</ul></div>
       <div class="container foot-bot"><span>© ${new Date().getFullYear()} ${HX.brand.name()}</span><span><a href="${HX.url('organisers.html')}">Organisers</a></span></div>`);
   }

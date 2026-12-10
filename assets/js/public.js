@@ -1154,7 +1154,10 @@
                     (person) =>
                       html`<article class="contact-card contact-card--directory">
                         <div class="contact-card-content">
-                          <h2>${person.name}</h2>
+                          <div class="contact-card-heading">
+                            <span class="contact-card-icon">${icon("user", { size: 20 })}</span>
+                            <h2>${person.name}</h2>
+                          </div>
                           <a
                             class="contact-mobile contact-card-phone"
                             href="tel:${person.mobile}"

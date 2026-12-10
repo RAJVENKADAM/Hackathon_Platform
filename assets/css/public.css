@@ -2140,31 +2140,9 @@
 .contact-page .contact-wrap {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  margin-inline: auto;
-}
-.contact-page .contact-section .contact-grid,
-.contact-page .contact-grid {
-  display: flex;
-  flex-wrap: wrap;
   align-items: stretch;
-  align-content: center;
-  justify-content: center;
-  width: 100%;
+  text-align: left;
   margin-inline: auto;
-}
-@media (min-width: 901px) {
-  .contact-page .contact-grid {
-    flex-wrap: nowrap;
-    justify-content: center;
-  }
-}
-@media (max-width: 900px) {
-  .contact-page .contact-grid {
-    flex-direction: column;
-    align-items: center;
-  }
 }
 .contact-grid {
   display: grid;
@@ -2173,12 +2151,12 @@
   gap: clamp(16px, 2.4vw, 28px);
 }
 .contact-section .contact-grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   align-items: stretch;
-  justify-content: center;
   gap: clamp(20px, 3vw, 36px);
   max-width: 1120px;
+  width: 100%;
   margin-inline: auto;
 }
 .contact-card {
@@ -2229,44 +2207,32 @@
 }
 .contact-card--directory {
   display: grid;
-  flex: 0 1 300px;
+  flex: none;
   align-content: start;
-  justify-items: center;
-  gap: 14px;
-  min-height: 0;
-  max-width: 320px;
+  justify-items: stretch;
+  gap: 0;
+  min-height: 160px;
+  max-width: none;
   width: 100%;
-  overflow: visible;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  text-align: center;
+  padding: 20px;
+  text-align: left;
 }
 .contact-card--directory .contact-card-content {
   display: grid;
   width: 100%;
-  justify-items: center;
+  align-content: start;
+  justify-items: stretch;
+  gap: 16px;
+  text-align: left;
 }
 .contact-card--directory h2 {
   margin: 0;
 }
-/* stepped opacity: card 1 → 100%, card 2 → 72%, card 3 → 44% */
-.contact-grid > .contact-card--directory:nth-child(2) {
-  opacity: 0.72;
-}
-.contact-grid > .contact-card--directory:nth-child(3) {
-  opacity: 0.44;
-}
-.contact-card--directory::before {
-  display: none;
-}
-.contact-card--directory:hover,
-.contact-card--directory:focus-within {
-  transform: none;
-  border-color: transparent;
-  box-shadow: none;
+.contact-card-heading {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 12px;
 }
 .contact-card-icon {
   flex: none;
