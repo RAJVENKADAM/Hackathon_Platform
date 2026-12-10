@@ -1153,9 +1153,6 @@
                   ${people.map(
                     (person) =>
                       html`<article class="contact-card contact-card--directory">
-                        <span class="contact-card-icon" aria-hidden="true"
-                          >${icon("user", { size: 22 })}</span
-                        >
                         <div class="contact-card-content">
                           <h2>${person.name}</h2>
                           <a
