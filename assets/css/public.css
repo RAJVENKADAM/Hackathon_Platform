@@ -2211,11 +2211,24 @@
   align-content: start;
   justify-items: stretch;
   gap: 0;
-  min-height: 160px;
+  min-height: 0;
   max-width: none;
   width: 100%;
-  padding: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   text-align: left;
+}
+.contact-card--directory::before {
+  display: none;
+}
+.contact-card--directory:hover,
+.contact-card--directory:focus-within {
+  transform: none;
+  border-color: transparent;
+  box-shadow: none;
 }
 .contact-card--directory .contact-card-content {
   display: grid;
@@ -2305,11 +2318,12 @@
 .contact-card--directory .contact-card-phone {
   display: flex;
   flex: initial;
-  width: 100%;
+  width: calc(100% - 20px);
   min-width: 0;
   min-height: 48px;
   align-items: center;
   justify-content: flex-start;
+  margin-left: 20px;
   padding: 12px 16px 12px 14px;
   border: 0;
   border-left: 3px solid var(--accent);
