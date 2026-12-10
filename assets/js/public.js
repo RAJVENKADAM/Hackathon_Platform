@@ -27,6 +27,60 @@
   }
   const reg = () => HX.url("register/leader.html");
   const dur = () => 24;
+  P.homeSkeleton = () => html`
+    <section class="hero home-loading" aria-label="Loading homepage" aria-busy="true">
+      <div class="hero-grid grid-bg" aria-hidden="true"></div>
+      <div class="container hero-in">
+        <div class="hero-meta">
+          <span class="home-skel-shape home-skel-pill"></span>
+        </div>
+        <h1 class="hero-name home-skel-title">
+          <span class="home-skel-shape home-skel-title-line"></span>
+        </h1>
+        <p class="lede home-skel-copy">
+          <span class="home-skel-shape"></span>
+          <span class="home-skel-shape"></span>
+          <span class="home-skel-shape"></span>
+        </p>
+        <dl class="hero-dates" aria-hidden="true">
+          ${[0, 1].map(
+            () => html`<div class="hero-date home-skel-date">
+              <span class="home-skel-shape home-skel-date-label"></span>
+              <span class="home-skel-shape home-skel-date-value"></span>
+            </div>`,
+          )}
+        </dl>
+        <aside class="hero-countdown" aria-hidden="true">
+          <div class="hero-countdown-head">
+            <span class="home-skel-shape home-skel-countdown-label"></span>
+            <span class="home-skel-shape home-skel-countdown-date"></span>
+          </div>
+          <div class="home-skel-countdown">
+            ${[0, 1, 2, 3].map(
+              () => html`<span class="home-skel-shape"></span>`,
+            )}
+          </div>
+        </aside>
+        <div class="row hero-cta">
+          <span class="home-skel-shape home-skel-button"></span>
+        </div>
+      </div>
+    </section>
+    <section class="section section-alt home-loading" aria-hidden="true">
+      <div class="container">
+        <div class="section-head">
+          <span class="home-skel-shape home-skel-section-label"></span>
+          <span class="home-skel-shape home-skel-section-title"></span>
+          <span class="home-skel-shape home-skel-section-copy"></span>
+        </div>
+        <div class="home-skel-domain-list">
+          ${[0, 1, 2, 3].map(
+            () => html`<span class="home-skel-shape home-skel-domain"></span>`,
+          )}
+        </div>
+      </div>
+    </section>
+  `;
   const FAQS = [
     {
       q: "Who can participate in the hackathon?",
@@ -151,12 +205,10 @@
     /* Keep the key dates alongside the hero copy on small screens. */
     const dates = [
       [
-        icon("calendar", { size: 16 }),
         "Hackathon date",
         c.eventDate ? HX.fmt.date(c.eventDate) : "To be announced",
       ],
       [
-        icon("clock", { size: 16 }),
         "Registration deadline",
         c.registrationDeadline
           ? HX.fmt.dateTime(c.registrationDeadline)
@@ -216,9 +268,8 @@
               ${dates.map(
                 (d) =>
                   html`<div class="hero-date">
-                    ${d[0]}
-                    <dt>${d[1]}</dt>
-                    <dd>${d[2]}</dd>
+                    <dt>${d[0]}</dt>
+                    <dd>${d[1]}</dd>
                   </div>`,
               )}
             </dl>

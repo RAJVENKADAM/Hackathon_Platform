@@ -1216,6 +1216,17 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
     HX.root = b.dataset.root || "";
     HX.splash();
     const main = $("#main");
+    const pageSkeleton = () =>
+      HX.page === "home" && typeof HX.pages.homeSkeleton === "function"
+        ? HX.pages.homeSkeleton()
+        : HX.skeleton(4, "page-skel");
+    if (!main.dataset.retryBound) {
+      main.addEventListener("click", (event) => {
+        if (event.target.closest("[data-retry]")) main.__hxRetry();
+      });
+      main.dataset.retryBound = "true";
+    }
+    main.__hxRetry = () => HX.boot();
     const authScope = b.dataset.auth;
     const loginPath = (scope) =>
       HX.root +
@@ -1254,8 +1265,24 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
         );
         return;
       }
-      HX.mount(main, HX.skeleton(4, "page-skel"));
-      const site = await HX.api.get("/public/site");
+      HX.mount(main, pageSkeleton());
+      const siteStartedAt = Date.now();
+      let siteAttempt = 0;
+      let site;
+      while (true) {
+        try {
+          site = await HX.api.get("/public/site");
+          break;
+        } catch (error) {
+          const canRetry =
+            HX.page === "home" &&
+            (error.status === 0 || [502, 503, 504].includes(error.status)) &&
+            Date.now() - siteStartedAt < 120000;
+          if (!canRetry) throw error;
+          const delay = Math.min(8000, 1000 * 2 ** siteAttempt++);
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+      }
       HX.site = site;
       HX.setClock(site.serverTime);
       HX.ed = site.edition ? site.edition.cfg : null;
@@ -1266,7 +1293,7 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
       const fn = HX.pages[HX.page];
       const run = async () => {
         try {
-          HX.mount(main, HX.skeleton(4, "page-skel"));
+          HX.mount(main, pageSkeleton());
           await fn({ el: main, site });
           HX.reveal(main);
           HX.startTicker();
@@ -1280,9 +1307,7 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
           HX.mount(main, HX.errorState(e));
         }
       };
-      main.addEventListener("click", (e) => {
-        if (e.target.closest("[data-retry]")) run();
-      });
+      main.__hxRetry = run;
       if (fn) await run();
       HX.startTicker();
     } catch (e) {
