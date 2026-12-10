@@ -2126,19 +2126,24 @@
 }
 .contact-section {
   padding-top: clamp(24px, 4vw, 48px);
-  background:
-    radial-gradient(
-      ellipse at 50% 0,
-      color-mix(in srgb, var(--accent-soft) 62%, transparent),
-      transparent 68%
-    ),
-    var(--bg);
+  background: var(--bg);
+}
+.contact-page .page-intro .container {
+  justify-items: center;
+  text-align: center;
+}
+.contact-page .page-intro h1,
+.contact-page .page-intro .lede {
+  margin-inline: auto;
 }
 .contact-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
   justify-content: center;
   gap: clamp(16px, 2.4vw, 28px);
+}
+.contact-section .contact-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 360px));
 }
 .contact-card {
   position: relative;
@@ -2185,6 +2190,24 @@
   border-color: var(--accent-line);
   box-shadow: 0 24px 52px -34px color-mix(in srgb, var(--accent) 42%, transparent);
 }
+.contact-card--directory {
+  gap: 16px;
+  min-height: 104px;
+  padding: 18px 20px;
+  border-radius: 10px;
+  background: var(--bg-2);
+  box-shadow: none;
+  transition: border-color 0.2s ease;
+}
+.contact-card--directory::before {
+  display: none;
+}
+.contact-card--directory:hover,
+.contact-card--directory:focus-within {
+  transform: none;
+  border-color: var(--line);
+  box-shadow: none;
+}
 .contact-card-icon {
   flex: none;
   display: grid;
@@ -2215,6 +2238,34 @@
 .contact-card-line::-webkit-scrollbar,
 .contact-inline::-webkit-scrollbar {
   display: none;
+}
+.contact-card-content {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.contact-card--directory h2 {
+  font-size: 1rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.contact-card-phone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font: 500 0.95rem/1.3 var(--font-sans);
+}
+.contact-card--directory .contact-card-phone:hover {
+  border-color: transparent;
+  background: none;
+  color: var(--accent-2);
 }
 .contact-mobile {
   display: inline-flex;

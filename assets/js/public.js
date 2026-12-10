@@ -1140,7 +1140,8 @@
     const people = HX.contactPeople();
     HX.mount(
       el,
-      html`${pageHead(
+      html`<div class="contact-page">
+        ${pageHead(
           "Contact",
           "Contact the KQuest team",
           "Need help with registration, your team, or event details? Call one of our contacts below.",
@@ -1151,18 +1152,20 @@
               ? html`<div class="contact-grid" aria-label="KQuest phone contacts">
                   ${people.map(
                     (person) =>
-                      html`<article class="contact-card">
+                      html`<article class="contact-card contact-card--directory">
                         <span class="contact-card-icon" aria-hidden="true"
-                          >${icon("phone", { size: 20 })}</span
+                          >${icon("user", { size: 22 })}</span
                         >
-                        <div class="contact-card-line">
+                        <div class="contact-card-content">
                           <h2>${person.name}</h2>
                           <a
-                            class="contact-mobile"
+                            class="contact-mobile contact-card-phone"
                             href="tel:${person.mobile}"
                             aria-label="Call ${person.name} at ${person.mobile}"
-                            >${person.mobile}</a
                           >
+                            ${icon("phone", { size: 16 })}
+                            <span>${person.mobile}</span>
+                          </a>
                         </div>
                       </article>`,
                   )}
@@ -1173,7 +1176,8 @@
                   text: "The organisers have not published contact information yet.",
                 })}
           </div>
-        </section>`,
+        </section>
+      </div>`,
     );
   };
 })(window.HX);
