@@ -1160,7 +1160,6 @@
                             href="tel:${person.mobile}"
                             aria-label="Call ${person.name} at ${person.mobile}"
                           >
-                            ${icon("phone", { size: 16 })}
                             <span>${person.mobile}</span>
                           </a>
                         </div>
