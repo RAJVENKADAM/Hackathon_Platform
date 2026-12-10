@@ -33,6 +33,15 @@
 .fee { border: 1px solid var(--line-2); border-radius: var(--r-lg); overflow: hidden; margin-bottom: 24px; } .fee-row { display: flex; justify-content: space-between; padding: 12px 18px; border-bottom: 1px solid var(--line); font-size: .92rem; } .fee-row:last-child { border: 0; background: var(--ink); color: var(--bg); font-weight: 700; font-size: 1.1rem; } .fee-row .mono { font-weight: 600; }
 .pay-info { display: grid; gap: 0; border: 1px solid var(--line-2); border-radius: var(--r-lg); margin-bottom: 24px; } .pay-info > div { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--line); font-size: .9rem; } .pay-info > div:last-child { border: 0; } .pay-info small { color: var(--muted); display: block; font: 500 .68rem var(--font-mono); letter-spacing: .1em; text-transform: uppercase; } .pay-info b { font-family: var(--font-mono); font-size: .95rem; overflow-wrap: anywhere; }
 .member-row { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg-2); } .member-row h3 { grid-column: 1 / -1; font: 600 .78rem var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); } .member-row .field > label { font-size: .82rem; }
+.member-row .email-availability { color: var(--muted); font-size: .8rem; font-weight: 500; line-height: 1.4; }
+.member-row .email-availability:empty { display: none; }
+.member-row .email-availability.is-available { color: var(--ok); }
+.member-row .email-availability.is-available::before { content: '✓'; margin-right: .4em; font-weight: 700; }
+.member-row .email-availability.is-taken,
+.member-row .email-availability.is-duplicate,
+.member-row .email-availability.is-invalid,
+.member-row .email-availability.is-error { color: var(--err); }
+.member-row .field.has-ok .input { border-color: var(--ok); }
 @media (min-width: 901px) {
   .wiz { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .wiz-rail { position: static; grid-template-columns: minmax(0, 1fr); gap: 18px; }

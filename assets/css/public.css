@@ -2071,6 +2071,56 @@
 }
 
 /* ---------- contact / results ---------- */
+.pending-view {
+  max-width: 760px;
+  margin-inline: auto;
+  display: grid;
+  gap: clamp(24px, 4vw, 36px);
+}
+.pending-summary {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: clamp(20px, 4vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--bg-2);
+}
+.pending-summary h1 {
+  font-size: clamp(2rem, 5vw, 3.4rem);
+}
+.pending-steps {
+  counter-reset: pending-step;
+  display: grid;
+  border-top: 1px solid var(--line);
+}
+.pending-steps li {
+  counter-increment: pending-step;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pending-steps li::before {
+  content: counter(pending-step, decimal-leading-zero);
+  padding-top: 2px;
+  color: var(--accent);
+  font: 500 0.85rem var(--font-mono);
+}
+.pending-steps b {
+  display: block;
+}
+.pending-steps p {
+  color: var(--ink-2);
+  font-size: 0.92rem;
+}
+.pending-contact {
+  display: grid;
+  gap: 18px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
 .contact-wrap {
   max-width: 1120px;
 }

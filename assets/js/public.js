@@ -1137,26 +1137,7 @@
   /* =============================== CONTACT =============================== */
   P.contact = async ({ el }) => {
     HX.setTitle("Contact");
-    const c = (HX.ed && HX.ed.contact) || {};
-    const savedPeople = Array.isArray(c.people) ? c.people.slice(0, 3) : [];
-    const people = savedPeople
-      .map((savedPerson, index) => {
-        const person = savedPerson || {};
-        return {
-          name: person.name || (index === 0 ? c.name : ""),
-          mobile:
-            person.mobile ||
-            person.phone ||
-            (index === 0 ? c.mobile || c.phone : ""),
-        };
-      })
-      .filter((person) => person.name && person.mobile);
-    if (!people.length && (c.mobile || c.phone)) {
-      people.push({
-        name: c.name || "Event organiser",
-        mobile: c.mobile || c.phone,
-      });
-    }
+    const people = HX.contactPeople();
     HX.mount(
       el,
       html`${pageHead(

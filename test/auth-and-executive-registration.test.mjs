@@ -47,6 +47,16 @@ function findQuery(value) {
   return result;
 }
 
+function stubRegistrationEmailLookups({
+  account = null,
+  team = null,
+  executive = null,
+} = {}) {
+  vi.spyOn(models.Account, "findOne").mockReturnValue(query(account));
+  vi.spyOn(models.Team, "findOne").mockReturnValue(query(team));
+  vi.spyOn(models.Executive, "findOne").mockReturnValue(query(executive));
+}
+
 function stubApprovedExecutive() {
   vi.spyOn(models.Session, "findOne").mockReturnValue(
     query({ email: "alex@example.com", role: "executive" }),
@@ -78,7 +88,7 @@ async function request(method, path, body, cookie) {
   });
 }
 
-describe("session and executive registration", () => {
+describe("sessions, registrations, and admin team review", () => {
   it("validates restored admin sessions and disables API caching", async () => {
     vi.spyOn(models.Session, "findOne").mockReturnValue(
       query({ email: "admin@example.com", role: "admin" }),
@@ -618,6 +628,128 @@ describe("session and executive registration", () => {
     expect(createSession).not.toHaveBeenCalled();
   });
 
+  it("shows a pending team application without creating a participant session", async () => {
+    const password = "participant-password-123";
+    vi.spyOn(models.Account, "findOne").mockResolvedValue({
+      email: "leader@example.com",
+      role: "participant",
+      ownerId: "team-1",
+      passwordSalt: "test-salt",
+      passwordHash: crypto
+        .scryptSync(password, "test-salt", 64)
+        .toString("hex"),
+      save: vi.fn().mockResolvedValue(undefined),
+    });
+    vi.spyOn(models.Team, "findOne").mockReturnValue(
+      query({
+        id: "team-1",
+        name: "Example Team",
+        approvalStatus: "pending",
+      }),
+    );
+    const createSession = vi.spyOn(models.Session, "create");
+
+    const response = await request("POST", "/auth/login", {
+      role: "participant",
+      email: "leader@example.com",
+      password,
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      pending: true,
+      role: "participant",
+      status: "pending",
+      teamName: "Example Team",
+    });
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(createSession).not.toHaveBeenCalled();
+  });
+
+  it("shows domain names in the admin team review list", async () => {
+    vi.spyOn(models.Session, "findOne").mockReturnValue(
+      query({ email: "admin@example.com", role: "admin" }),
+    );
+    vi.spyOn(models.Config, "findOne").mockReturnValue(
+      query({ value: { edition: { cfg: { registrationFee: 500 } } } }),
+    );
+    const team = {
+      id: "team-1",
+      domainId: "dm_ai",
+      name: "Example Team",
+      members: [{ name: "Team Leader", email: "leader@example.com", role: "leader" }],
+      size: 1,
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    };
+    const teamQuery = {
+      sort: () => teamQuery,
+      skip: () => teamQuery,
+      limit: () => teamQuery,
+      lean: () => Promise.resolve([team]),
+    };
+    vi.spyOn(models.Team, "find").mockReturnValue(teamQuery);
+    vi.spyOn(models.Team, "countDocuments").mockResolvedValue(1);
+    const domainQuery = {
+      select: () => domainQuery,
+      lean: () => Promise.resolve([{ _id: "dm_ai", name: "Artificial Intelligence" }]),
+    };
+    const findDomains = vi
+      .spyOn(models.Domain, "find")
+      .mockReturnValue(domainQuery);
+
+    const response = await request(
+      "GET",
+      "/admin/teams",
+      undefined,
+      "kquest_admin=valid-admin-session",
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject([
+      { name: "Example Team", domainId: "dm_ai", domainName: "Artificial Intelligence" },
+    ]);
+    expect(findDomains).toHaveBeenCalledWith({ _id: { $in: ["dm_ai"] } });
+  });
+
+  it("does not generate a team ID when approving a registration", async () => {
+    vi.spyOn(models.Session, "findOne").mockReturnValue(
+      query({ email: "admin@example.com", role: "admin" }),
+    );
+    vi.spyOn(models.AuditEntry, "create").mockResolvedValue({});
+    vi.spyOn(models.Config, "findOne").mockReturnValue(
+      query({ value: { content: { registration: { requirePaymentBeforeApproval: true } } } }),
+    );
+    const team = {
+      id: "team-1",
+      ref: "APP-ABC123",
+      name: "Example Team",
+      domainId: "dm_ai",
+      approvalStatus: "pending",
+      paymentStatus: "not_required",
+      size: 1,
+      members: [{ id: "leader-1", name: "Team Leader", email: "leader@example.com", role: "leader" }],
+    };
+    vi.spyOn(models.Team, "findOne").mockResolvedValue(team);
+    const updateTeam = vi
+      .spyOn(models.Team, "findOneAndUpdate")
+      .mockReturnValue(
+        query(Object.assign({}, team, { approvalStatus: "approved" })),
+      );
+
+    const response = await request(
+      "POST",
+      "/admin/teams/team-1/approval",
+      { status: "approved" },
+      "kquest_admin=valid-admin-session",
+    );
+
+    expect(response.status).toBe(200);
+    expect(updateTeam.mock.calls[0][1].$set).toEqual({
+      approvalStatus: "approved",
+    });
+    expect(team.teamId).toBeUndefined();
+  });
+
   it("returns the latest executive approval status for status refreshes", async () => {
     vi.spyOn(models.Account, "findOne").mockReturnValue(
       query({ role: "executive" }),
@@ -637,6 +769,26 @@ describe("session and executive registration", () => {
       role: "executive",
       status: "approved",
     });
+  });
+
+  it("reports the configured administrator email as already registered", async () => {
+    const previousEmail = process.env.ADMIN_EMAIL;
+    process.env.ADMIN_EMAIL = "admin@example.com";
+    try {
+      const response = await request("POST", "/auth/registration-status", {
+        email: " ADMIN@example.com ",
+      });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        registered: true,
+        role: "admin",
+        status: "active",
+      });
+    } finally {
+      if (previousEmail === undefined) delete process.env.ADMIN_EMAIL;
+      else process.env.ADMIN_EMAIL = previousEmail;
+    }
   });
 
   it("returns the latest approved team and payment status for status refreshes", async () => {
@@ -771,6 +923,7 @@ describe("session and executive registration", () => {
   });
 
   it("creates password-protected accounts for executive applications", async () => {
+    stubRegistrationEmailLookups();
     vi.spyOn(models.Club, "findById").mockReturnValue(query({ _id: "club-1" }));
     vi.spyOn(models.Designation, "findById").mockReturnValue(
       query({ _id: "designation-1" }),
@@ -821,6 +974,66 @@ describe("session and executive registration", () => {
     );
   });
 
+  it("rejects executive registration when the email belongs to a participant account", async () => {
+    stubRegistrationEmailLookups({
+      account: { email: "leader@example.com", role: "participant" },
+    });
+    vi.spyOn(models.Club, "findById").mockReturnValue(
+      query({ _id: "club-1" }),
+    );
+    vi.spyOn(models.Designation, "findById").mockReturnValue(
+      query({ _id: "designation-1" }),
+    );
+    const createExecutive = vi.spyOn(models.Executive, "create");
+
+    const response = await request("POST", "/register/executive", {
+      name: "Alex Example",
+      email: "leader@example.com",
+      clubId: "club-1",
+      designationId: "designation-1",
+      year: "III",
+      password: "executive-password-123",
+    });
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).message).toContain(
+      "already registered or has an application",
+    );
+    expect(createExecutive).not.toHaveBeenCalled();
+  });
+
+  it("rejects registration with the configured administrator email", async () => {
+    const previousEmail = process.env.ADMIN_EMAIL;
+    process.env.ADMIN_EMAIL = "admin@example.com";
+    vi.spyOn(models.Club, "findById").mockReturnValue(
+      query({ _id: "club-1" }),
+    );
+    vi.spyOn(models.Designation, "findById").mockReturnValue(
+      query({ _id: "designation-1" }),
+    );
+    const createExecutive = vi.spyOn(models.Executive, "create");
+
+    try {
+      const response = await request("POST", "/register/executive", {
+        name: "Admin Example",
+        email: "admin@example.com",
+        clubId: "club-1",
+        designationId: "designation-1",
+        year: "III",
+        password: "executive-password-123",
+      });
+
+      expect(response.status).toBe(409);
+      expect((await response.json()).message).toContain(
+        "already registered or has an application",
+      );
+      expect(createExecutive).not.toHaveBeenCalled();
+    } finally {
+      if (previousEmail === undefined) delete process.env.ADMIN_EMAIL;
+      else process.env.ADMIN_EMAIL = previousEmail;
+    }
+  });
+
   it("rejects legacy photo uploads during executive registration", async () => {
     const createExecutive = vi.spyOn(models.Executive, "create");
 
@@ -839,6 +1052,7 @@ describe("session and executive registration", () => {
   });
 
   it("stores multiple valid clubs selected by an executive applicant", async () => {
+    stubRegistrationEmailLookups();
     vi.spyOn(models.Club, "findById").mockImplementation((id) =>
       query({ _id: id, name: id === "club-1" ? "Robotics" : "IEEE" }),
     );
@@ -870,6 +1084,7 @@ describe("session and executive registration", () => {
   });
 
   it("stores the selected designation separately for each club", async () => {
+    stubRegistrationEmailLookups();
     vi.spyOn(models.Club, "findById").mockImplementation((id) =>
       query({ _id: id }),
     );
@@ -952,6 +1167,7 @@ describe("session and executive registration", () => {
   });
 
   it("allows an executive application to omit the LinkedIn URL", async () => {
+    stubRegistrationEmailLookups();
     vi.spyOn(models.Club, "findById").mockReturnValue(query({ _id: "club-1" }));
     vi.spyOn(models.Designation, "findById").mockReturnValue(
       query({ _id: "designation-1" }),
@@ -1179,6 +1395,57 @@ describe("session and executive registration", () => {
     );
   });
 
+  it("rejects a roster email already used by an executive application", async () => {
+    vi.spyOn(models.Config, "findOne").mockReturnValue(
+      query({
+        value: {
+          edition: {
+            cfg: {
+              registrationStatus: "open",
+              registrationFee: 0,
+              teamSizeMin: 2,
+              teamSizeMax: 2,
+            },
+          },
+        },
+      }),
+    );
+    vi.spyOn(models.Domain, "findById").mockReturnValue(
+      query({ _id: "dm_ai" }),
+    );
+    stubRegistrationEmailLookups({
+      executive: { email: "member@example.com" },
+    });
+    const createTeam = vi.spyOn(models.Team, "create");
+
+    const response = await request("POST", "/register/leader", {
+      teamName: "New Team",
+      teamSize: 2,
+      domainId: "dm_ai",
+      name: "Team Leader",
+      email: "leader@example.com",
+      password: "A-long-test-password",
+      phone: "9876543210",
+      college: "KIOT",
+      department: "IT",
+      year: "1st year",
+      section: "A",
+      members: [
+        {
+          name: "Roster Member",
+          email: "member@example.com",
+          phone: "9876543211",
+        },
+      ],
+    });
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).message).toContain(
+      "already registered or has an application",
+    );
+    expect(createTeam).not.toHaveBeenCalled();
+  });
+
   it("rejects a payment reference already used by another team", async () => {
     vi.spyOn(models.Config, "findOne").mockReturnValue(
       query({
@@ -1245,6 +1512,8 @@ describe("session and executive registration", () => {
   });
 
   it("reports a duplicate transaction reference if concurrent registration wins the unique index", async () => {
+    vi.spyOn(models.Account, "findOne").mockReturnValue(query(null));
+    vi.spyOn(models.Executive, "findOne").mockReturnValue(query(null));
     vi.spyOn(models.Config, "findOne").mockReturnValue(
       query({
         value: {
@@ -1318,6 +1587,7 @@ describe("session and executive registration", () => {
   });
 
   it("atomically reserves a domain's final team spot", async () => {
+    stubRegistrationEmailLookups();
     const config = {
       edition: {
         cfg: {

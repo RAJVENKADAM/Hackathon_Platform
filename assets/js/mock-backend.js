@@ -319,8 +319,14 @@
 
   /* ---- registration ---- */
   const person = (b, extra) => Object.assign({ id: uid('pt'), name: b.name.trim(), email: b.email.toLowerCase(), phone: b.phone, college: b.college, department: b.department, year: b.year, section: b.section, idProof: b.idProof || null, joinedAt: now() }, extra);
-  const emailUsed = (ed, email) => allMembers(ed).some((m) => m.email === email) || teamsOf(ed).some((t) => (t.roster || []).some((r) => String(r.email).toLowerCase() === email));
-  /* ONE EMAIL = ONE TEAM: an email may appear in only one team (member or roster) per edition */
+  const emailUsed = (email) => {
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    return db.teams.some((team) =>
+      (team.members || []).some((member) => String(member.email || '').toLowerCase() === normalizedEmail) ||
+      (team.roster || []).some((member) => String(member.email || '').toLowerCase() === normalizedEmail)
+    ) || db.executives.some((executive) => String(executive.email || '').toLowerCase() === normalizedEmail);
+  };
+  /* ONE EMAIL = ONE REGISTRATION across the platform */
   R('POST', '/register/leader', (c) => {
     const ed = publicEd(); const b = c.body; if (!ed || !isOpen(ed.cfg)) throw E(403, 'Registration is closed.');
     req(b, ['teamName', 'teamSize', 'domainId', 'name', 'email', 'phone', 'college', 'department', 'year', 'section']);
@@ -342,8 +348,8 @@
     if (new Set(emails).size !== emails.length) throw E(409, 'Each team member needs a unique email — one email can belong to one team only.');
     roster.forEach((m, k) => { if (!emailRe.test(String(m.email || ''))) fl['m' + k + '_email'] = 'Enter a valid email'; if (!String(m.name || '').trim()) fl['m' + k + '_name'] = 'Required'; });
     if (Object.keys(fl).length) throw E(422, 'Please correct the highlighted member fields.', fl);
-    const taken = emails.find((e) => emailUsed(ed, e));
-    if (taken) throw E(409, 'One email can open only one team: ' + taken + ' is already used in this edition (leader or member).');
+    const taken = emails.find(emailUsed);
+    if (taken) throw E(409, 'This email is already registered or has an application on this platform: ' + taken);
     const t = { id: uid('tm'), editionId: ed.id, ref: 'APP-' + Math.random().toString(36).slice(2, 8).toUpperCase(), teamId: null, name: b.teamName.trim(), size, domainId: b.domainId, createdAt: now(),
       paymentStatus: total > 0 ? 'pending' : 'not_required', approvalStatus: 'pending', payment: total > 0 ? b.payment : null, correction: null, rejectionReason: null,
       members: [], roster: roster.map((m) => ({ name: m.name, email: m.email.toLowerCase(), phone: m.phone })), events: [], history: [], mentorExecId: null, problemId: null, customProblem: null, repoUrl: null, challenge: null, submission: null, membershipLocked: false };
@@ -367,7 +373,7 @@
     });
     if (b.linkedinUrl && !LINKEDIN_PROFILE_RE.test(String(b.linkedinUrl).trim())) fl.linkedinUrl = 'Enter a valid LinkedIn profile URL.';
     fail(fl); useToken(b.verificationToken, b.email, 'register');
-    if (db.executives.some((x) => x.email === b.email.toLowerCase() && x.status !== 'rejected')) throw E(409, 'An application already exists for this email.');
+    if (emailUsed(b.email)) throw E(409, 'This email is already registered or has an application on this platform.');
     const x = { id: uid('ex'), name: b.name.trim().toUpperCase(), email: b.email.toLowerCase(), linkedinUrl: String(b.linkedinUrl || '').trim().replace(/\/$/, ''), clubId: clubAssignments[0].clubId, clubIds, clubAssignments, designationId: clubAssignments[0].designationId, year: b.year, section: b.section, status: 'pending', visible: true, order: db.executives.length + 1, isMentor: false, createdAt: now() };
     db.executives.push(x); save(); return { status: 'pending', name: x.name };
   });
@@ -506,7 +512,6 @@
     }
     if (s === 'approved') {
       if (db.content.registration.requirePaymentBeforeApproval && !['verified', 'not_required'].includes(t.paymentStatus)) throw E(409, 'Verify the payment before approving this team (policy: requirePaymentBeforeApproval).');
-      if (!t.teamId) { db.seq++; t.teamId = 'T' + String(new Date().getFullYear()).slice(2) + '-' + String(db.seq).padStart(3, '0'); }
       push(t, 'approval', 'Team approved', 'Your team is approved. Sign in to open the workspace.');
     } else if (s === 'rejected') { t.rejectionReason = c.body.reason; push(t, 'approval', 'Application rejected', c.body.reason, 'err'); }
     else if (s === 'correction') { t.correction = c.body.reason; push(t, 'correction', 'Correction requested', c.body.reason, 'warn'); }

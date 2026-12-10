@@ -194,6 +194,25 @@
     const opts = await HX.api.get('/public/options'); const fee = Number(c.registrationFee) || 0;
     const sizes = []; for (let n = c.teamSizeMin || 1; n <= (c.teamSizeMax || 4); n++) sizes.push({ value: n, label: n + (n === 1 ? ' member' : ' members') });
     const st = { members: [] };
+    const memberEmailResults = new Map();
+    const getMemberEmailStatus = (email) => {
+      const normalizedEmail = String(email || '').trim().toLowerCase();
+      const cached = memberEmailResults.get(normalizedEmail);
+      if (cached && cached.result && Date.now() - cached.checkedAt < 60000)
+        return Promise.resolve(cached.result);
+      if (cached && cached.promise) return cached.promise;
+      const pending = HX.api.post('/auth/registration-status', { email: normalizedEmail })
+        .then((result) => {
+          memberEmailResults.set(normalizedEmail, { result, checkedAt: Date.now() });
+          return result;
+        })
+        .catch((error) => {
+          memberEmailResults.delete(normalizedEmail);
+          throw error;
+        });
+      memberEmailResults.set(normalizedEmail, { promise: pending });
+      return pending;
+    };
     const total = () => (Number(st.teamSize) || 0) * fee;
     const pay = c.payment || {};
     const teamFields = () => [
@@ -250,13 +269,134 @@
           return current.registered ? (current.message || 'An application already exists for this email.') : null;
         } },
       { title: 'Members', desc: 'Add the rest of the roster. Team members do not create accounts or sign in.',
-        fields: () => { const n = Number(st.teamSize) - 1, d = []; for (let k = 0; k < n; k++) d.push({ type: 'heading', label: 'Member ' + (k + 2) }, { name: 'm' + k + '_name', label: 'Full name', required: true, skip: false }, { name: 'm' + k + '_email', label: 'Email', type: 'email', required: true }, { name: 'm' + k + '_phone', label: 'Phone', type: 'tel', required: true }); return d; },
-        render: (s) => { const n = Number(s.teamSize) - 1; if (n < 1) return html`<p class="field-full muted" style="grid-column:1/-1">You are registering a one-person team. Continue to payment.</p>`; return html`${Array.from({ length: n }, (_, k) => html`<div class="member-row"><h3>Member ${k + 2}</h3>${HX.fields.render([{ name: 'm' + k + '_name', label: 'Full name', required: true }, { name: 'm' + k + '_email', label: 'Email', type: 'email', required: true }, { name: 'm' + k + '_phone', label: 'Phone', type: 'tel', required: true }], s)}</div>`)}`; },
-        check: (s) => { const n = Number(s.teamSize) - 1; s.members = Array.from({ length: n }, (_, k) => ({ name: s['m' + k + '_name'], email: s['m' + k + '_email'], phone: s['m' + k + '_phone'] })); const em = [s.email.toLowerCase()].concat(s.members.map((m) => m.email.toLowerCase())); return new Set(em).size !== em.length ? 'Each team member must have a unique email address.' : null; } },
+        fields: () => { const n = Number(st.teamSize) - 1, d = []; for (let k = 0; k < n; k++) d.push({ type: 'heading', label: 'Member ' + (k + 2) }, { name: 'm' + k + '_name', label: 'Full name', required: true, skip: false }, { name: 'm' + k + '_email', label: 'Email', type: 'email', required: true, hint: 'Availability is checked automatically.' }, { name: 'm' + k + '_phone', label: 'Phone', type: 'tel', required: true }); return d; },
+        render: (s) => { const n = Number(s.teamSize) - 1; if (n < 1) return html`<p class="field-full muted" style="grid-column:1/-1">You are registering a one-person team. Continue to payment.</p>`; return html`${Array.from({ length: n }, (_, k) => html`<div class="member-row"><h3>Member ${k + 2}</h3>${HX.fields.render([{ name: 'm' + k + '_name', label: 'Full name', required: true }, { name: 'm' + k + '_email', label: 'Email', type: 'email', required: true, hint: 'Availability is checked automatically.' }, { name: 'm' + k + '_phone', label: 'Phone', type: 'tel', required: true }], s)}</div>`)}`; },
+        bind: (form, state) => {
+          const inputs = Array.from(form.querySelectorAll('input[type="email"]'));
+          const checks = new Map();
+          const normalizeEmail = (value) => String(value || '').trim().toLowerCase();
+          const showEmailStatus = (input, message, kind) => {
+            const field = input.closest('[data-field]');
+            const status = field.querySelector('[data-member-email-availability]');
+            const problem = ['invalid', 'duplicate', 'taken', 'error'].includes(kind);
+            status.textContent = message;
+            status.className = 'email-availability' + (kind ? ' is-' + kind : '');
+            status.setAttribute('role', problem ? 'alert' : 'status');
+            status.setAttribute('aria-live', problem ? 'assertive' : 'polite');
+            field.classList.toggle('has-err', ['invalid', 'duplicate', 'taken'].includes(kind));
+            field.classList.toggle('has-ok', kind === 'available');
+            if (['invalid', 'duplicate', 'taken'].includes(kind))
+              input.setAttribute('aria-invalid', 'true');
+            else if (kind === 'available')
+              input.setAttribute('aria-invalid', 'false');
+            else input.removeAttribute('aria-invalid');
+          };
+          const refreshEmail = (input) => {
+            let check = checks.get(input);
+            if (!check) {
+              check = { value: '', status: 'idle', timer: null, request: 0 };
+              checks.set(input, check);
+            }
+            const email = normalizeEmail(input.value);
+            const changed = check.value !== email;
+            if (changed) {
+              clearTimeout(check.timer);
+              check.timer = null;
+              check.request++;
+              check.value = email;
+              check.status = 'idle';
+            }
+            if (!email) {
+              check.status = 'idle';
+              showEmailStatus(input, '', '');
+              return;
+            }
+            if (input.validity.typeMismatch || input.validity.valueMissing) {
+              check.status = 'invalid';
+              showEmailStatus(input, 'Enter a valid email address.', 'invalid');
+              return;
+            }
+            const matchesLeader = email === normalizeEmail(state.email);
+            const matchesMember = inputs.some((other) =>
+              other !== input && normalizeEmail(other.value) === email
+            );
+            if (matchesLeader || matchesMember) {
+              if (check.status !== 'duplicate') {
+                clearTimeout(check.timer);
+                check.timer = null;
+                check.request++;
+              }
+              check.status = 'duplicate';
+              showEmailStatus(
+                input,
+                matchesLeader
+                  ? 'This email is already used by the team leader.'
+                  : 'This email is already used by another team member.',
+                'duplicate'
+              );
+              return;
+            }
+            if (!changed && ['available', 'checking', 'invalid', 'taken'].includes(check.status))
+              return;
+            if (!changed && check.status === 'error') return;
+
+            check.status = 'checking';
+            showEmailStatus(input, 'Checking email availability...', 'checking');
+            const request = ++check.request;
+            check.timer = setTimeout(() => {
+              check.timer = null;
+              getMemberEmailStatus(email).then((result) => {
+                if (check.request !== request || normalizeEmail(input.value) !== email) return;
+                check.status = result.registered ? 'taken' : 'available';
+                showEmailStatus(
+                  input,
+                  result.registered
+                    ? result.message || 'This email is already registered or has an application on this platform.'
+                    : 'Email is available.',
+                  check.status
+                );
+              }).catch((error) => {
+                if (check.request !== request || normalizeEmail(input.value) !== email) return;
+                check.status = 'error';
+                showEmailStatus(input, 'Could not verify this email: ' + error.message, 'error');
+              });
+            }, 500);
+          };
+
+          inputs.forEach((input) => {
+            const field = input.closest('[data-field]');
+            const status = document.createElement('p');
+            status.dataset.memberEmailAvailability = '';
+            status.className = 'email-availability';
+            status.setAttribute('role', 'status');
+            status.setAttribute('aria-live', 'polite');
+            field.append(status);
+          });
+          form.addEventListener('input', (event) => {
+            if (event.target.matches('input[type="email"]'))
+              inputs.forEach(refreshEmail);
+          });
+          inputs.forEach(refreshEmail);
+        },
+        check: async (s) => {
+          const n = Number(s.teamSize) - 1;
+          s.members = Array.from({ length: n }, (_, k) => ({
+            name: s['m' + k + '_name'],
+            email: s['m' + k + '_email'],
+            phone: s['m' + k + '_phone']
+          }));
+          const em = [s.email].concat(s.members.map((m) => m.email)).map((email) => String(email || '').trim().toLowerCase());
+          if (new Set(em).size !== em.length) return 'Each team member must have a unique email address.';
+          const statuses = await Promise.all(s.members.map((member) => getMemberEmailStatus(member.email)));
+          const registeredIndex = statuses.findIndex((status) => status.registered);
+          return registeredIndex >= 0
+            ? 'Member ' + (registeredIndex + 2) + ': ' + (statuses[registeredIndex].message || 'This email is already registered or has an application on this platform.')
+            : null;
+        } },
       { title: 'Payment', desc: fee ? 'Pay outside this site and provide the transaction reference. Organisers verify payment manually.' : 'No registration fee is configured for this edition.',
-        fields: () => (total() ? [{ name: 'payerName', label: 'Payer name', required: true }, { name: 'payRef', label: 'Transaction / UTR reference', required: true }, { name: 'payAmount', label: 'Amount paid (₹)', type: 'number', required: true, default: total(), min: 0 }, { name: 'payDate', label: 'Payment date', type: 'date', required: true }] : []),
+        fields: () => (total() ? [{ name: 'payerName', label: 'Payer name (exactly as shown in bank account/transaction)', required: true, hint: 'Enter the name exactly as it appears on the bank account or transaction record.' }, { name: 'payRef', label: 'Transaction / UTR reference', required: true }, { name: 'payAmount', label: 'Amount paid (₹)', type: 'number', required: true, default: total(), min: 0 }, { name: 'payDate', label: 'Payment date', type: 'date', required: true }] : []),
         render: (s) => html`<div style="grid-column:1/-1"><div class="fee"><div class="fee-row"><span>Registered members</span><span class="mono">${s.teamSize}</span></div><div class="fee-row"><span>Fee per person</span><span class="mono">${fee ? HX.fmt.money(fee) : 'Not configured'}</span></div><div class="fee-row"><span>Total payable</span><span class="mono">${HX.fmt.money(total())}</span></div></div>
-          ${total() ? html`<div class="pay-info">${pay.payee ? html`<div><span><small>Payee</small><b>${pay.payee}</b></span></div>` : ''}${pay.upiId ? html`<div><span><small>UPI ID</small><b>${pay.upiId}</b></span><button type="button" class="btn btn-ghost btn-sm" data-copy="${pay.upiId}">${icon('copy', { size: 14 })} Copy</button></div>` : ''}${pay.bankDetails ? html`<div><span><small>Bank details</small><b style="white-space:pre-line">${pay.bankDetails}</b></span></div>` : ''}${pay.instructions ? html`<div><span><small>Instructions</small>${pay.instructions}</span></div>` : ''}${!pay.payee && !pay.upiId && !pay.bankDetails ? html`<div class="muted">Payment instructions have not been published yet. Contact the organisers before paying.</div>` : ''}</div>` : ''}</div>${HX.fields.render(total() ? [{ name: 'payerName', label: 'Payer name', required: true }, { name: 'payRef', label: 'Transaction / UTR reference', required: true }, { name: 'payAmount', label: 'Amount paid (₹)', type: 'number', required: true, default: total(), min: 0 }, { name: 'payDate', label: 'Payment date', type: 'date', required: true }] : [], Object.assign({ payAmount: total() }, s))}`,
+          ${total() ? html`<div class="pay-info">${pay.payee ? html`<div><span><small>Payee</small><b>${pay.payee}</b></span></div>` : ''}${pay.upiId ? html`<div><span><small>UPI ID</small><b>${pay.upiId}</b></span><button type="button" class="btn btn-ghost btn-sm" data-copy="${pay.upiId}">${icon('copy', { size: 14 })} Copy</button></div>` : ''}${pay.bankDetails ? html`<div><span><small>Bank details</small><b style="white-space:pre-line">${pay.bankDetails}</b></span></div>` : ''}${pay.instructions ? html`<div><span><small>Instructions</small>${pay.instructions}</span></div>` : ''}${!pay.payee && !pay.upiId && !pay.bankDetails ? html`<div class="muted">Payment instructions have not been published yet. Contact the organisers before paying.</div>` : ''}</div>` : ''}</div>${HX.fields.render(total() ? [{ name: 'payerName', label: 'Payer name (exactly as shown in bank account/transaction)', required: true, hint: 'Enter the name exactly as it appears on the bank account or transaction record.' }, { name: 'payRef', label: 'Transaction / UTR reference', required: true }, { name: 'payAmount', label: 'Amount paid (₹)', type: 'number', required: true, default: total(), min: 0 }, { name: 'payDate', label: 'Payment date', type: 'date', required: true }] : [], Object.assign({ payAmount: total() }, s))}`,
         bind: (form) => form.addEventListener('click', (e) => { const b = e.target.closest('[data-copy]'); if (b) HX.copy(b.dataset.copy); }),
         check: (s) => (total() && Number(s.payAmount) !== total() ? 'Amount paid must equal the total payable (' + HX.fmt.money(total()) + ').' : null) },
       { title: 'Review', confirm: 'I confirm the information is accurate and every team member listed is aware of this registration.', desc: 'Check everything. Your application goes to the organisers for review and approval.',
@@ -264,21 +404,8 @@
     ];
     wizard(el, { title: 'Team leader registration', steps, state: st, draftKey: 'kquest.registration.team-draft', sensitiveStep: 1, submitLabel: 'Submit application', needs: ['Name, email and phone of every member', 'Payment instructions are shown in the Payment step.'],
       submit: (s) => HX.api.post('/register/leader', { password: s.password, teamName: s.teamName, teamSize: s.teamSize, domainId: s.domainId, name: s.name, email: s.email, phone: s.phone, college: s.college, department: s.department, year: s.year, section: s.section, members: s.members, payment: total() ? { payerName: s.payerName, reference: s.payRef, amount: s.payAmount, date: s.payDate } : null }),
-      success: (host, r, state) => {
-        HX.mount(host, html`<section class="section"><div class="container success"><div class="success-mark">${icon('check', { size: 34, stroke: 2.5 })}</div><div><span class="eyebrow">Application submitted</span><h1 style="margin-top:14px">${r.teamName} is in the queue.</h1></div>
-        <div class="ref-box"><div><small class="muted">Application reference</small><br><b>${r.ref}</b></div><button class="btn btn-ghost btn-sm" data-copy="${r.ref}">${icon('copy', { size: 14 })} Copy</button></div>
-        <div class="row" data-application-status aria-live="polite"></div><p class="muted" data-status-message aria-live="polite"></p><p class="form-err" data-status-error role="alert" hidden></p><button type="button" class="btn btn-ghost btn-sm" data-refresh-status>Check status</button>
-        <div><h3 style="margin-bottom:12px">What happens next</h3>${nextSteps([['Application review', 'The organisers review the roster and any applicable payment.'], ['Approval notification', 'The team leader is notified when the application is approved.'], ['Mentor guidance', 'After approval and mentor assignment, your mentor will contact your team with the next steps.'], ['Workspace access', 'After approval, the leader signs in with the email and password created during registration.']])}</div>
-        <div class="row"><a class="btn btn-primary" href="${HX.url('participant/login.html')}">Open workspace ${icon('arrow-right', { size: 16 })}</a><a class="btn btn-ghost" href="${HX.url('index.html')}">Back to home</a></div></div></section>`);
-        const render = (status) => {
-          HX.mount($('[data-application-status]', host), html`${HX.status('payment', status.paymentStatus)}${HX.status('approval', status.status)}`);
-          $('[data-status-message]', host).textContent = status.status === 'approved'
-            ? 'Your team is approved. Your mentor will contact your team with next steps; sign in to open the workspace.'
-            : 'Your application status updates automatically when the organisers review it.';
-        };
-        const initialStatus = Object.assign({}, r, { status: r.approvalStatus });
-        render(initialStatus);
-        watchApprovalStatus(host, state.email, initialStatus, render, (status) => status.status === 'pending' || status.paymentStatus === 'pending');
+      success: (host, r) => {
+        HX.mount(host, HX.pendingApplicationView(r.teamName, false));
       } });
     HX.on(el, 'click', '[data-copy]', (e, b) => HX.copy(b.dataset.copy));
   };

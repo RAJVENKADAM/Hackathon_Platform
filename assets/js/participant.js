@@ -171,6 +171,14 @@
                 : "This page is for participant accounts. Executive and admin accounts must use their separate sign-in pages.",
           );
         }
+        if (result.pending && expectedRole === "participant") {
+          HX.mount(
+            el,
+            HX.pendingApplicationView(result.teamName, true),
+          );
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
         HX.session.set("role", result.role);
         HX.session.set(result.role);
         if (result.role === "admin") {

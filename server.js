@@ -505,6 +505,43 @@ function validateEmail(email) {
       email: "Enter a valid email address.",
     });
 }
+async function findExistingPlatformEmail(emails) {
+  const normalizedEmails = [
+    ...new Set(
+      emails
+        .map((email) => String(email || "").trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ];
+  if (!normalizedEmails.length) return "";
+  const configuredAdminEmail = String(process.env.ADMIN_EMAIL || "")
+    .trim()
+    .toLowerCase();
+  if (configuredAdminEmail && normalizedEmails.includes(configuredAdminEmail))
+    return configuredAdminEmail;
+
+  const [account, team, executive] = await Promise.all([
+    Account.findOne({ email: { $in: normalizedEmails } }, { email: 1 }).lean(),
+    Team.findOne(
+      { "members.email": { $in: normalizedEmails } },
+      { "members.email": 1 },
+    ).lean(),
+    Executive.findOne(
+      { email: { $in: normalizedEmails } },
+      { email: 1 },
+    ).lean(),
+  ]);
+  const existingEmails = new Set(
+    [
+      account && account.email,
+      executive && executive.email,
+      ...((team && team.members) || []).map((member) => member.email),
+    ]
+      .filter(Boolean)
+      .map((email) => String(email).trim().toLowerCase()),
+  );
+  return normalizedEmails.find((email) => existingEmails.has(email)) || "";
+}
 function normalizeLinkedinUrl(value) {
   const input = String(value || "").trim();
   if (!input) return "";
@@ -1876,6 +1913,16 @@ api.post(
         reference: paymentReference,
       });
     }
+    const existingEmail = await findExistingPlatformEmail(
+      people.map((person) => person.email),
+    );
+    if (existingEmail)
+      throw fail(
+        409,
+        "The email " +
+          existingEmail +
+          " is already registered or has an application on this platform.",
+      );
     const salt = crypto.randomBytes(16).toString("hex");
     let team;
     let reservationHeld = false;
@@ -2041,6 +2088,15 @@ api.post(
           "Select a valid designation for each club.";
       throw fail(422, "Select valid clubs and designations.", fields);
     }
+    const linkedinUrl = normalizeLinkedinUrl(body.linkedinUrl);
+    const existingEmail = await findExistingPlatformEmail([email]);
+    if (existingEmail)
+      throw fail(
+        409,
+        "The email " +
+          existingEmail +
+          " is already registered or has an application on this platform.",
+      );
     let application;
     try {
       application = await Executive.create({
@@ -2053,7 +2109,7 @@ api.post(
         designationId: clubAssignments[0].designationId,
         year,
         section,
-        linkedinUrl: normalizeLinkedinUrl(body.linkedinUrl),
+        linkedinUrl,
         status: "pending",
       });
       const passwordSalt = crypto.randomBytes(16).toString("hex");
@@ -2160,6 +2216,13 @@ api.post(
       );
     const team = await Team.findOne({ id: account.ownerId }).lean();
     if (!team) throw fail(403, "The team application is unavailable.");
+    if (team.approvalStatus === "pending")
+      return res.json({
+        pending: true,
+        role: "participant",
+        status: team.approvalStatus,
+        teamName: team.name,
+      });
     if (team.approvalStatus !== "approved")
       throw fail(403, "Your team application is " + team.approvalStatus + ".");
     setSessionCookie(
@@ -2206,6 +2269,17 @@ api.post(
       .trim()
       .toLowerCase();
     validateEmail(email);
+    const configuredAdminEmail = String(process.env.ADMIN_EMAIL || "")
+      .trim()
+      .toLowerCase();
+    if (configuredAdminEmail && email === configuredAdminEmail)
+      return res.json({
+        registered: true,
+        role: "admin",
+        status: "active",
+        message:
+          "This email is already registered for an administrator account.",
+      });
     const [account, team, executive] = await Promise.all([
       Account.findOne({ email }).lean(),
       Team.findOne({ "members.email": email }).lean(),
@@ -2898,6 +2972,15 @@ api.get(
       Team.find().sort({ createdAt: -1 }).skip(offset).limit(limit).lean(),
       Team.countDocuments(),
     ]);
+    const domainIds = [...new Set(teams.map((team) => team.domainId).filter(Boolean))];
+    const domains = domainIds.length
+      ? await Domain.find({ _id: { $in: domainIds } })
+          .select("_id name")
+          .lean()
+      : [];
+    const domainNames = new Map(
+      domains.map((domain) => [domain._id, domain.name]),
+    );
     res.set("X-Total-Count", String(total));
     res.set("X-Pagination-Limit", String(limit));
     res.set("X-Pagination-Offset", String(offset));
@@ -2906,7 +2989,7 @@ api.get(
       teams.map((team) =>
         Object.assign(team, {
           fee: (Number(cfg.registrationFee) || 0) * team.size,
-          domainName: team.domainId,
+          domainName: domainNames.get(team.domainId) || "Domain unavailable",
           challengeState: challenge.state,
         }),
       ),
@@ -2981,23 +3064,6 @@ api.post(
         !["verified", "not_required"].includes(team.paymentStatus)
       )
         throw fail(409, "Verify the payment before approving this team.");
-      if (!team.teamId) {
-        const counter = await mongoose.connection
-          .collection("counters")
-          .findOneAndUpdate(
-            { _id: "teamId" },
-            { $inc: { sequence: 1 } },
-            { upsert: true, returnDocument: "after" },
-          );
-        const sequence = counter.value
-          ? counter.value.sequence
-          : counter.sequence;
-        team.teamId =
-          "T" +
-          String(new Date().getFullYear()).slice(-2) +
-          "-" +
-          String(sequence).padStart(3, "0");
-      }
     }
     let reservationHeld = false;
     if (wasRejected && status !== "rejected") {
