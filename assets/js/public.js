@@ -202,16 +202,42 @@
     const faqs = FAQS;
     const st = HX.eventState(),
       year = HX.brand.year();
+    const formatEventDateRange = (value) => {
+      if (!value) return "To be announced";
+      const start = Date.parse(value);
+      if (!Number.isFinite(start)) return HX.fmt.date(value);
+      const end =
+        start + (Number(c.eventDuration) || 24) * 36e5;
+      const parts = (timestamp) =>
+        Object.fromEntries(
+          new Intl.DateTimeFormat("en-IN", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            timeZone: HX.cfg.timezone,
+          })
+            .formatToParts(timestamp)
+            .filter((part) => part.type !== "literal")
+            .map((part) => [part.type, part.value]),
+        );
+      const first = parts(start);
+      const last = parts(end);
+      if (first.month === last.month && first.year === last.year)
+        return `${first.day}–${last.day} ${first.month} ${first.year}`;
+      if (first.year === last.year)
+        return `${first.day} ${first.month} – ${last.day} ${last.month} ${last.year}`;
+      return `${first.day} ${first.month} ${first.year} – ${last.day} ${last.month} ${last.year}`;
+    };
     /* Keep the key dates alongside the hero copy on small screens. */
     const dates = [
       [
         "Hackathon date",
-        c.eventDate ? HX.fmt.date(c.eventDate) : "To be announced",
+        formatEventDateRange(c.eventDate),
       ],
       [
         "Registration deadline",
         c.registrationDeadline
-          ? HX.fmt.dateTime(c.registrationDeadline)
+          ? HX.fmt.dateTime(c.registrationDeadline, false)
           : "To be announced",
       ],
     ];
@@ -459,6 +485,7 @@
       milestoneLabel.textContent = next ? current.label : "Hackathon ended";
       milestoneDate.textContent = HX.fmt.dateTime(
         new Date(current.at).toISOString(),
+        false,
       );
       message.textContent = next
         ? ""
@@ -553,7 +580,7 @@
                                 )}${e.endTime
                                   ? " – " + HX.fmt.clock12(e.endTime)
                                   : ""}
-                                IST</span
+                                </span
                               >`
                             : ""}${e.venue
                             ? html`<span

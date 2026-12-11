@@ -143,7 +143,7 @@
       v
         ? dtf({ hour: "numeric", minute: "2-digit", hour12: true }).format(P(v))
         : "—",
-    dateTime: (v) =>
+    dateTime: (v, includeTimezone = true) =>
       v
         ? dtf({
             day: "numeric",
@@ -152,7 +152,7 @@
             hour: "numeric",
             minute: "2-digit",
             hour12: true,
-          }).format(P(v)) + " IST"
+          }).format(P(v)) + (includeTimezone ? " IST" : "")
         : "—",
     clock12(hhmm) {
       if (!hhmm) return "";
