@@ -384,6 +384,90 @@
         <section class="section prize-section" aria-label="Prizes">
           <div class="container">
             <div class="prize-banner reveal">
+              <div class="prize-banner-deco" aria-hidden="true">
+                <svg
+                  class="prize-float prize-float-trophy"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                  <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                  <path d="M4 22h16" />
+                  <path
+                    d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"
+                  />
+                  <path
+                    d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"
+                  />
+                  <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                </svg>
+                <svg
+                  class="prize-float prize-float-coin"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M8.5 9.5h7" />
+                  <path d="M8.5 12.5h7" />
+                  <path d="m9 15.5 5.5 6" />
+                  <path d="M9 15.5h2.5" />
+                  <path d="M11.5 15.5c5.5 0 5.5-7.5 0-7.5" />
+                </svg>
+                <svg
+                  class="prize-float prize-float-coin2"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M8.5 9.5h7" />
+                  <path d="M8.5 12.5h7" />
+                  <path d="m9 15.5 5.5 6" />
+                  <path d="M9 15.5h2.5" />
+                  <path d="M11.5 15.5c5.5 0 5.5-7.5 0-7.5" />
+                </svg>
+                <svg
+                  class="prize-float prize-float-spark"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"
+                  />
+                  <circle cx="12" cy="12" r="2.6" />
+                </svg>
+                <svg
+                  class="prize-float prize-float-laurel"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M4 20c0-7 3-13 8-16" />
+                  <path d="M20 20c0-7-3-13-8-16" />
+                  <path d="M4 20c2.5.5 5-.5 6-3" />
+                  <path d="M20 20c-2.5.5-5-.5-6-3" />
+                  <path d="M6.5 14.5C8 15 9.5 14.5 10.5 13" />
+                  <path d="M17.5 14.5C16 15 14.5 14.5 13.5 13" />
+                </svg>
+              </div>
               <div
                 class="prize-banner-amount"
                 role="img"

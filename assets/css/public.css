@@ -559,6 +559,7 @@
 /* ---------- prize banner ---------- */
 .prize-section {
   padding-top: 0;
+  padding-bottom: clamp(16px, 2.5vw, 28px);
 }
 .prize-banner {
   position: relative;
@@ -594,10 +595,125 @@
   );
   pointer-events: none;
 }
+.prize-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 32%,
+    rgba(255, 252, 235, 0.42) 48%,
+    transparent 62%
+  );
+  transform: translateX(-120%);
+  animation: prize-shimmer 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes prize-shimmer {
+  0%,
+  55% {
+    transform: translateX(-120%);
+  }
+  85%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+.prize-banner-deco {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: rgba(255, 244, 200, 0.5);
+}
+[data-theme="dark"] .prize-banner-deco {
+  color: rgba(255, 236, 170, 0.28);
+}
+.prize-float {
+  position: absolute;
+  opacity: 0.85;
+  filter: drop-shadow(0 4px 8px rgba(90, 60, 0, 0.35));
+  animation: prize-drift 7s ease-in-out infinite;
+}
+.prize-float-trophy {
+  width: clamp(80px, 12vw, 140px);
+  right: clamp(200px, 30vw, 460px);
+  top: 50%;
+  margin-top: calc(clamp(80px, 12vw, 140px) / -2);
+  color: rgba(255, 248, 215, 0.5);
+  animation-duration: 6.5s;
+}
+.prize-float-coin {
+  width: clamp(28px, 4vw, 46px);
+  right: clamp(120px, 19vw, 250px);
+  bottom: 16px;
+  color: rgba(255, 238, 170, 0.75);
+  animation-delay: -1.6s;
+}
+.prize-float-coin2 {
+  width: clamp(18px, 2.6vw, 30px);
+  right: clamp(40px, 8vw, 120px);
+  top: 18px;
+  color: rgba(255, 238, 170, 0.6);
+  animation-delay: -3.4s;
+  animation-duration: 8s;
+}
+.prize-float-spark {
+  width: clamp(16px, 2.4vw, 26px);
+  right: clamp(260px, 38vw, 560px);
+  top: 20px;
+  color: rgba(255, 248, 210, 0.85);
+  animation-delay: -0.8s;
+  animation-duration: 5.5s;
+}
+.prize-float-laurel {
+  width: clamp(60px, 9vw, 104px);
+  right: clamp(16px, 4vw, 60px);
+  bottom: 12px;
+  color: rgba(255, 244, 200, 0.45);
+  animation-delay: -2.5s;
+  animation-duration: 9s;
+}
+@keyframes prize-drift {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(-12px) rotate(5deg);
+  }
+}
+@media (max-width: 900px) {
+  .prize-float {
+    opacity: 0.45;
+  }
+  .prize-float-trophy {
+    right: 16px;
+    bottom: 8px;
+    top: auto;
+    margin-top: 0;
+  }
+  .prize-float-spark {
+    left: 12px;
+    right: auto;
+    top: 14px;
+  }
+  .prize-float-laurel {
+    left: 10px;
+    right: auto;
+    bottom: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prize-banner::after,
+  .prize-float {
+    animation: none;
+  }
+}
 .prize-banner > * {
   position: relative;
 }
 .prize-banner-amount {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
