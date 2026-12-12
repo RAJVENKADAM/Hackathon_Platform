@@ -389,10 +389,15 @@
                 role="img"
                 aria-label="3,000 rupees"
               >
-                <span aria-hidden="true"
-                  >${icon("indian-rupee", { size: 32 })}</span
+                <span class="prize-banner-amount-label"
+                  >Per winning team</span
                 >
-                <strong>3,000</strong>
+                <div class="prize-banner-amount-row">
+                  <span aria-hidden="true"
+                    >${icon("indian-rupee", { size: 56 })}</span
+                  >
+                  <strong>3,000</strong>
+                </div>
               </div>
               <div class="prize-banner-copy">
                 <span class="prize-banner-label"
@@ -400,6 +405,12 @@
                 >
                 <h2>Prizes</h2>
                 <p>₹3,000 for the winning team in each domain.</p>
+                <div class="prize-tags" aria-hidden="true">
+                  <span class="prize-tag">🏆 Winner per domain</span>
+                  <span class="prize-tag">🎓 Certificates for all</span>
+                  <span class="prize-tag">⚡ 24-hour build</span>
+                  <span class="prize-tag">🌟 Showcase &amp; win</span>
+                </div>
                 <span class="prize-banner-hook"
                   >Build boldly. Your idea could be the next winning
                   solution.</span
