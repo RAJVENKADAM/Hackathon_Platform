@@ -1238,8 +1238,10 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
     if (HX.page === "p-admin-login" || authScope === "admin") {
       const apiOrigin = new URL(HX.cfg.apiBaseUrl, location.origin).origin;
       if (apiOrigin !== location.origin) {
-        const apiUrl = new URL(location.href);
-        apiUrl.origin = apiOrigin;
+        const apiUrl = new URL(
+          location.pathname + location.search + location.hash,
+          apiOrigin,
+        );
         location.replace(apiUrl.href);
         return;
       }
