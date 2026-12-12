@@ -1235,6 +1235,15 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
         : scope === "executive"
           ? "executive/login.html"
           : "participant/login.html");
+    if (HX.page === "p-admin-login" || authScope === "admin") {
+      const apiOrigin = new URL(HX.cfg.apiBaseUrl, location.origin).origin;
+      if (apiOrigin !== location.origin) {
+        const apiUrl = new URL(location.href);
+        apiUrl.origin = apiOrigin;
+        location.replace(apiUrl.href);
+        return;
+      }
+    }
     if (authScope) {
       window.addEventListener("pageshow", async (event) => {
         if (!event.persisted) return;
