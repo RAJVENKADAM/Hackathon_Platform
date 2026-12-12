@@ -9,7 +9,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: SESSION_SAMESITE
-        value: lax
+        value: none
       - key: CORS_ALLOWED_ORIGINS
         value: https://hackathon-platform-frontend-cqpu.onrender.com
       - key: API_REQUESTS_PER_MINUTE
