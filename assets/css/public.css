@@ -2837,293 +2837,402 @@
   }
 }
 /* =========================================================
-   KQuest Minted Gold Championship Plaque (kq-gold-*)
+   KQuest Championship Ticket & Stacked Bullion (kq-ticket-*)
    ========================================================= */
-.kq-gold-section {
-  --g-surface: linear-gradient(
-    135deg,
-    #ffeaa0 0%,
-    #e9bd42 30%,
-    #c99218 62%,
-    #f5d875 100%
-  );
-  --g-foil-text: linear-gradient(180deg, #60420a 0%, #805609 100%);
-  --g-border: rgba(119, 78, 4, 0.58);
-  --g-hairline: rgba(119, 78, 4, 0.28);
-  --g-tick: #714a05;
-  --g-text: #342305;
-  --g-muted: #563d0b;
-  --g-accent: #694707;
-  --g-stamp-bg: rgba(255, 247, 211, 0.34);
-  --g-shadow:
-    0 28px 60px -24px rgba(91, 58, 0, 0.48),
-    inset 0 1px 0 rgba(255, 250, 220, 0.75),
-    0 0 0 1px rgba(119, 78, 4, 0.18);
+.kq-ticket-section {
+  --kt-bg: #121417;
+  --kt-border: rgba(235, 195, 92, 0.24);
+  --kt-shadow: 0 28px 64px -20px rgba(0, 0, 0, 0.78);
+  --kt-grid: rgba(255, 255, 255, 0.028);
+  --kt-header-line: rgba(255, 255, 255, 0.07);
+  --kt-notch-cutout: #0b0c0e;
+  --kt-perf-dash: rgba(235, 195, 92, 0.34);
+
+  --kt-gold-text: #e8c266;
+  --kt-title: #ffffff;
+  --kt-desc: #a3a9b5;
+
+  --kt-cert-bg: rgba(255, 255, 255, 0.025);
+  --kt-cert-border: rgba(235, 195, 92, 0.22);
+  --kt-cert-icon-bg: linear-gradient(145deg, #f7df8b 0%, #d49e2a 100%);
+  --kt-cert-icon-fg: #261a04;
 }
 
-/* Light Mode — brighter champagne gold */
-:root[data-theme="light"] .kq-gold-section,
-body[data-theme="light"] .kq-gold-section,
-[data-theme="light"] .kq-gold-section,
-.light-mode .kq-gold-section,
-.theme-light .kq-gold-section {
-  --g-surface: linear-gradient(
-    135deg,
-    #fff1b8 0%,
-    #f0d47a 48%,
-    #dfb94b 100%
-  );
-  --g-foil-text: linear-gradient(180deg, #60420a 0%, #805609 100%);
-  --g-border: rgba(119, 78, 4, 0.42);
-  --g-hairline: rgba(119, 78, 4, 0.24);
-  --g-tick: #714a05;
-  --g-text: #342305;
-  --g-muted: #563d0b;
-  --g-accent: #694707;
-  --g-stamp-bg: rgba(255, 255, 255, 0.32);
-  --g-shadow:
-    0 22px 48px -20px rgba(92, 62, 3, 0.24),
-    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+/* Light Mode Theme Adaptation */
+:root[data-theme="light"] .kq-ticket-section,
+body[data-theme="light"] .kq-ticket-section,
+[data-theme="light"] .kq-ticket-section,
+.light-mode .kq-ticket-section,
+.theme-light .kq-ticket-section {
+  --kt-bg: #ffffff;
+  --kt-border: rgba(182, 132, 24, 0.3);
+  --kt-shadow:
+    0 22px 50px -18px rgba(32, 24, 8, 0.12), 0 2px 8px rgba(0, 0, 0, 0.04);
+  --kt-grid: rgba(20, 22, 26, 0.032);
+  --kt-header-line: rgba(20, 22, 26, 0.08);
+  --kt-notch-cutout: #fcfbf8;
+  --kt-perf-dash: rgba(182, 132, 24, 0.35);
+
+  --kt-gold-text: #9e6e0a;
+  --kt-title: #14161a;
+  --kt-desc: #4e5563;
+
+  --kt-cert-bg: #faf7ef;
+  --kt-cert-border: rgba(182, 132, 24, 0.25);
+  --kt-cert-icon-bg: linear-gradient(145deg, #f3d26b 0%, #c8911d 100%);
+  --kt-cert-icon-fg: #1f1503;
 }
 
-.kq-gold-plaque {
+/* Outer Ticket Container */
+.kq-ticket-card {
   position: relative;
   overflow: hidden;
-  background: var(--g-surface);
-  border: 1px solid var(--g-border);
-  box-shadow: var(--g-shadow);
-  padding: clamp(1.5rem, 3.5vw, 2.75rem);
-  color: var(--g-text);
-  border-radius: 14px;
+  border-radius: 16px;
+  background: var(--kt-bg);
+  border: 1px solid var(--kt-border);
+  box-shadow: var(--kt-shadow);
+  color: var(--kt-title);
+  transition:
+    background 0.3s ease,
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
 }
 
-.kq-gold-plaque::before {
-  content: "";
-  position: absolute;
-  inset: 7px;
-  border: 1px solid var(--g-hairline);
-  pointer-events: none;
-  z-index: 0;
-}
-
-.kq-gold-plaque::after {
-  content: "";
+/* Subtle Architectural Grid Overlay */
+.kq-ticket-grid {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    110deg,
-    transparent 30%,
-    rgba(255, 255, 255, 0.34) 48%,
-    transparent 66%
-  );
-  transform: translateX(-120%);
-  animation: kq-gold-shimmer 7s ease-in-out infinite;
+  background-image:
+    linear-gradient(to right, var(--kt-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--kt-grid) 1px, transparent 1px);
+  background-size: 64px 64px;
   pointer-events: none;
   z-index: 0;
 }
 
-.kq-gold-plaque > :not(.kq-gold-tick) {
+/* Top Header Bar */
+.kq-ticket-header {
   position: relative;
   z-index: 1;
-}
-
-@keyframes kq-gold-shimmer {
-  0%,
-  68% {
-    transform: translateX(-120%);
-  }
-  92%,
-  100% {
-    transform: translateX(120%);
-  }
-}
-
-.kq-gold-tick {
-  position: absolute;
-  z-index: 2;
-  width: 11px;
-  height: 11px;
-  border-color: var(--g-tick);
-  border-style: solid;
-  pointer-events: none;
-}
-.kq-gold-tick--tl {
-  top: 4px;
-  left: 4px;
-  border-width: 2px 0 0 2px;
-}
-.kq-gold-tick--tr {
-  top: 4px;
-  right: 4px;
-  border-width: 2px 2px 0 0;
-}
-.kq-gold-tick--bl {
-  bottom: 4px;
-  left: 4px;
-  border-width: 0 0 2px 2px;
-}
-.kq-gold-tick--br {
-  bottom: 4px;
-  right: 4px;
-  border-width: 0 2px 2px 0;
-}
-
-/* Top Ledger Bar */
-.kq-gold-ledger {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
-  padding-bottom: 1.15rem;
-  border-bottom: 1px solid var(--g-hairline);
-  font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--g-accent);
-}
-
-/* Centerpiece Split */
-.kq-gold-center {
-  display: grid;
-  grid-template-columns: auto 1px 1fr;
-  gap: clamp(1.5rem, 4vw, 3rem);
-  align-items: center;
-  padding: clamp(1.75rem, 3.5vw, 2.5rem) 0;
-}
-
-.kq-gold-amount-block {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.kq-gold-currency-row {
-  display: flex;
-  align-items: baseline;
-  gap: 0.25rem;
-}
-
-.kq-gold-rupee {
-  color: var(--g-accent);
-  transform: translateY(-6px);
-  display: inline-flex;
-}
-
-.kq-gold-digits {
-  font-size: clamp(3.4rem, 6.5vw, 5rem);
-  font-weight: 800;
-  line-height: 0.95;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-  background: var(--g-foil-text);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.kq-gold-stamp {
-  margin-top: 0.85rem;
-  padding: 0.32rem 0.75rem;
-  background: var(--g-stamp-bg);
-  border-left: 2px solid var(--g-accent);
-  font-size: 0.72rem;
+  padding: 1.1rem 2.25rem;
+  border-bottom: 1px solid var(--kt-header-line);
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.14em;
-  color: var(--g-accent);
+  text-transform: uppercase;
+  color: var(--kt-gold-text);
 }
 
-.kq-gold-divider-v {
+.kq-ticket-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.kq-ticket-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e8c266;
+  box-shadow: 0 0 8px rgba(232, 194, 102, 0.6);
+}
+
+/* Main Two-Column Body */
+.kq-ticket-body {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) 1px 1fr;
+  gap: 2.5rem;
+  align-items: center;
+  padding: 2.25rem;
+}
+
+/* =========================================================
+   Left Stacked Money Cards (Isolated Hover — Zero Layout Shift)
+   ========================================================= */
+.kq-stack-stage {
+  position: relative;
+  width: 100%;
+  /* Fixed padding inside stage reserves exact travel room so nothing outside shifts */
+  padding: 10px 0 14px;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Hidden Underlying Money Stack Cards (Revealed Only on Hover) */
+.kq-bullion-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 10px;
+  bottom: 14px;
+  border-radius: 14px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(0) scale(0.98);
+  transition:
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.28s ease;
+}
+
+.kq-bullion-layer--back1 {
+  z-index: 1;
+  background: linear-gradient(135deg, #d8ad42 0%, #a97b16 100%);
+  border: 1px solid rgba(255, 236, 179, 0.45);
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0.45rem 1rem;
+}
+
+.kq-layer-hint {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: rgba(34, 22, 3, 0.85);
+}
+
+.kq-bullion-layer--back2 {
+  z-index: 0;
+  background: linear-gradient(135deg, #b88b24 0%, #865e0b 100%);
+  border: 1px solid rgba(255, 225, 150, 0.3);
+}
+
+/* Front Metallic Gold Bullion Card */
+.kq-bullion-front {
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: 14px;
+  padding: 1.55rem 1.75rem;
+  background: linear-gradient(135deg, #f8e49c 0%, #dfb144 48%, #b9851b 100%);
+  border: 1.5px solid rgba(255, 244, 204, 0.72);
+  color: #362406;
+  box-shadow:
+    0 18px 36px -14px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  transform: translateY(0);
+  transition:
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.36s ease;
+}
+
+/* Diagonal Metallic Sheen */
+.kq-bullion-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.36) 46%,
+    transparent 68%
+  );
+  transform: translateX(-25%);
+  transition: transform 0.6s ease;
+  pointer-events: none;
+}
+
+/* Hover Interaction: Top Card Lifts Up, Stacked Notes Fan Out Beneath */
+.kq-stack-stage:hover .kq-bullion-front,
+.kq-stack-stage:focus-within .kq-bullion-front {
+  transform: translateY(-10px);
+  box-shadow:
+    0 24px 42px -12px rgba(218, 165, 32, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.kq-stack-stage:hover .kq-bullion-sheen {
+  transform: translateX(35%);
+}
+
+.kq-stack-stage:hover .kq-bullion-layer--back1,
+.kq-stack-stage:focus-within .kq-bullion-layer--back1 {
+  opacity: 1;
+  transform: translateY(5px) scale(0.965);
+}
+
+.kq-stack-stage:hover .kq-bullion-layer--back2,
+.kq-stack-stage:focus-within .kq-bullion-layer--back2 {
+  opacity: 0.92;
+  transform: translateY(14px) scale(0.93);
+}
+
+.kq-bullion-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #4a330a;
+  margin-bottom: 1.05rem;
+}
+
+.kq-bullion-amount {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  margin-bottom: 1.25rem;
+}
+
+.kq-bullion-rs {
+  font-size: clamp(2.1rem, 3.5vw, 2.65rem);
+  font-weight: 700;
+  color: #5c400d;
+  transform: translateY(-3px);
+}
+
+.kq-bullion-amount strong {
+  font-size: clamp(3.15rem, 5vw, 4rem);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  color: #362406;
+  font-variant-numeric: tabular-nums;
+}
+
+.kq-bullion-bottom {
+  padding-top: 0.85rem;
+  border-top: 1px solid rgba(54, 36, 6, 0.18);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #4a330a;
+}
+
+/* =========================================================
+   Perforated Ticket Divider & Cutout Notches
+   ========================================================= */
+.kq-ticket-divider {
+  position: relative;
   width: 1px;
   height: 100%;
-  min-height: 110px;
-  background: var(--g-hairline);
+  min-height: 195px;
+  border-left: 2px dashed var(--kt-perf-dash);
 }
 
-.kq-gold-editorial h2 {
+.kq-ticket-divider::before,
+.kq-ticket-divider::after {
+  content: "";
+  position: absolute;
+  left: -13px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--kt-notch-cutout);
+  border: 1px solid var(--kt-border);
+}
+
+.kq-ticket-divider::before {
+  top: -49px;
+}
+
+.kq-ticket-divider::after {
+  bottom: -49px;
+}
+
+/* =========================================================
+   Right Column: Editorial Headline & Certificate Strip
+   ========================================================= */
+.kq-ticket-title {
   margin: 0 0 0.75rem;
-  font-size: clamp(1.65rem, 3vw, 2.35rem);
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
   font-weight: 800;
-  line-height: 1.14;
+  line-height: 1.15;
   letter-spacing: -0.02em;
-  color: var(--g-text);
+  color: var(--kt-title);
 }
 
-.kq-gold-editorial p {
-  margin: 0;
+.kq-ticket-desc {
+  margin: 0 0 1.65rem;
   font-size: 1rem;
   line-height: 1.65;
-  color: var(--g-muted);
-  max-width: 48ch;
+  color: var(--kt-desc);
+  max-width: 52ch;
 }
 
-/* Bottom Engraved Footer */
-.kq-gold-footer {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--g-hairline);
-}
-
-.kq-gold-item {
+.kq-ticket-cert {
   display: flex;
-  align-items: flex-start;
-  gap: 0.9rem;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.95rem 1.2rem;
+  border-radius: 12px;
+  background: var(--kt-cert-bg);
+  border: 1px solid var(--kt-cert-border);
 }
 
-.kq-gold-item--certificate {
-  grid-column: 1 / -1;
-  justify-self: center;
-  width: min(100%, 30rem);
-}
-
-.kq-gold-icon {
+.kq-ticket-cert-badge {
   flex-shrink: 0;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--g-border);
-  background: var(--g-stamp-bg);
-  color: var(--g-accent);
-  border-radius: 4px;
+  background: var(--kt-cert-icon-bg);
+  color: var(--kt-cert-icon-fg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
-.kq-gold-item strong {
+.kq-ticket-cert-copy strong {
   display: block;
-  font-size: 0.95rem;
+  font-size: 0.98rem;
   font-weight: 700;
-  color: var(--g-text);
-  margin-bottom: 0.2rem;
+  color: var(--kt-title);
+  margin-bottom: 0.18rem;
 }
 
-.kq-gold-item span {
+.kq-ticket-cert-copy span {
   display: block;
-  font-size: 0.85rem;
-  line-height: 1.5;
-  color: var(--g-muted);
+  font-size: 0.86rem;
+  color: var(--kt-desc);
 }
 
-/* Responsive */
-@media (max-width: 820px) {
-  .kq-gold-center {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
+/* =========================================================
+   Responsive Breakpoints
+   ========================================================= */
+@media (max-width: 860px) {
+  .kq-ticket-header {
+    padding: 0.95rem 1.35rem;
   }
 
-  .kq-gold-divider-v {
+  .kq-ticket-body {
+    grid-template-columns: 1fr;
+    gap: 1.75rem;
+    padding: 1.5rem 1.35rem 1.75rem;
+  }
+
+  .kq-stack-stage {
+    max-width: 400px;
+  }
+
+  .kq-ticket-divider {
     width: 100%;
     height: 1px;
     min-height: 1px;
+    border-left: none;
+    border-top: 2px dashed var(--kt-perf-dash);
   }
 
-  .kq-gold-footer {
-    grid-template-columns: 1fr;
+  .kq-ticket-divider::before,
+  .kq-ticket-divider::after {
+    display: none;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .kq-gold-plaque::after {
-    animation: none;
+@media (max-width: 480px) {
+  .kq-ticket-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+  }
+
+  .kq-ticket-cert {
+    align-items: flex-start;
   }
 }

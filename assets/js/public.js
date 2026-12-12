@@ -381,104 +381,119 @@
           </div>
         </section>
 
-        <section class="section kq-gold-section" aria-label="Prizes">
+        <section class="section kq-ticket-section" aria-label="Prizes">
           <div class="container">
-            <div class="kq-gold-plaque reveal">
-              <!-- Architectural Corner Ticks -->
-              <span
-                class="kq-gold-tick kq-gold-tick--tl"
-                aria-hidden="true"
-              ></span>
-              <span
-                class="kq-gold-tick kq-gold-tick--tr"
-                aria-hidden="true"
-              ></span>
-              <span
-                class="kq-gold-tick kq-gold-tick--bl"
-                aria-hidden="true"
-              ></span>
-              <span
-                class="kq-gold-tick kq-gold-tick--br"
-                aria-hidden="true"
-              ></span>
+            <div class="kq-ticket-card reveal">
+              <!-- Subtle Architectural Grid Background -->
+              <div class="kq-ticket-grid" aria-hidden="true"></div>
 
-              <header class="kq-gold-ledger">
-                <span class="kq-gold-kicker">PRIZES &amp; CERTIFICATES</span>
-                <span class="kq-gold-edition">ONE WINNER PER DOMAIN</span>
+              <!-- Top Header Bar -->
+              <header class="kq-ticket-header">
+                <div class="kq-ticket-label">
+                  <span class="kq-ticket-dot" aria-hidden="true"></span>
+                  <span>PRIZES &amp; RECOGNITION</span>
+                </div>
+                <span class="kq-ticket-track">1 WINNER PER DOMAIN</span>
               </header>
 
-              <div class="kq-gold-center">
+              <!-- Main Split Content -->
+              <div class="kq-ticket-body">
+                <!-- Left: Stacked Gold Bullion Cards (Hover Animation) -->
                 <div
-                  class="kq-gold-amount-block"
+                  class="kq-stack-stage"
                   role="img"
-                  aria-label="3,000 rupees cash prize for the winning team in each domain"
+                  aria-label="3,000 rupees cash prize per domain"
                 >
-                  <div class="kq-gold-currency-row">
-                    <span class="kq-gold-rupee" aria-hidden="true"
-                      >${icon("indian-rupee", { size: 38 })}</span
-                    >
-                    <strong class="kq-gold-digits">3,000</strong>
+                  <!-- Back Stack Card 2 (Deepest) -->
+                  <div
+                    class="kq-bullion-layer kq-bullion-layer--back2"
+                    aria-hidden="true"
+                  ></div>
+                  <!-- Back Stack Card 1 (Middle) -->
+                  <div
+                    class="kq-bullion-layer kq-bullion-layer--back1"
+                    aria-hidden="true"
+                  >
+                    <span class="kq-layer-hint">DOMAIN TRACK</span>
                   </div>
-                  <div class="kq-gold-stamp">CASH PRIZE</div>
+
+                  <!-- Front Primary Bullion Card -->
+                  <div class="kq-bullion-front">
+                    <div class="kq-bullion-sheen" aria-hidden="true"></div>
+                    <div class="kq-bullion-top">
+                      <span>GRAND PURSE</span>
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="21"
+                        height="21"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.75"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                        <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                        <path d="M4 22h16" />
+                        <path
+                          d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"
+                        />
+                        <path
+                          d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"
+                        />
+                        <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                      </svg>
+                    </div>
+
+                    <div class="kq-bullion-amount">
+                      <span class="kq-bullion-rs" aria-hidden="true">₹</span>
+                      <strong>3,000</strong>
+                    </div>
+
+                    <div class="kq-bullion-bottom">
+                      <span>CASH PRIZE · EACH DOMAIN</span>
+                    </div>
+                  </div>
                 </div>
 
-                <div class="kq-gold-divider-v" aria-hidden="true"></div>
+                <!-- Perforated Divider with Top & Bottom Notches -->
+                <div class="kq-ticket-divider" aria-hidden="true"></div>
 
-                <div class="kq-gold-editorial">
-                  <h2>One winner in every domain</h2>
-                  <p>
-                    The winning team in each domain receives this cash prize.
+                <!-- Right: Editorial Copy & Certificate Strip -->
+                <div class="kq-ticket-info">
+                  <h2 class="kq-ticket-title">One winner in every domain</h2>
+                  <p class="kq-ticket-desc">
+                    Compete strictly within your chosen track. The top-ranked
+                    team in each domain walks away with the ₹3,000 cash reward.
                   </p>
+
+                  <div class="kq-ticket-cert">
+                    <div class="kq-ticket-cert-badge" aria-hidden="true">
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="22"
+                        height="22"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <circle cx="12" cy="8" r="6" />
+                        <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+                      </svg>
+                    </div>
+                    <div class="kq-ticket-cert-copy">
+                      <strong>Participant certificate for all</strong>
+                      <span
+                        >Every participant receives an official KQuest
+                        certificate.</span
+                      >
+                    </div>
+                  </div>
                 </div>
               </div>
-
-              <footer class="kq-gold-footer">
-                <div class="kq-gold-item kq-gold-item--certificate">
-                  <span class="kq-gold-icon" aria-hidden="true"
-                    >${icon("award", { size: 20 })}</span
-                  >
-                  <div>
-                    <strong>Participant certificate</strong>
-                    <span>Every participant receives a certificate.</span>
-                  </div>
-                </div>
-              </footer>
-            </div>
-          </div>
-        </section>
-
-        <section class="section">
-          <div class="container">
-            <div class="section-head reveal">
-              <span class="eyebrow">How the challenge works</span>
-              <h2>Your four steps from idea to impact</h2>
-            </div>
-            <div class="track track-four reveal">
-              ${[
-                [
-                  "Take your place",
-                  "Register your team through the team leader. Once approved, you'll get workspace access and your mentor will contact you for further processes.",
-                ],
-                [
-                  "Claim your challenge",
-                  "Choose a released problem statement in your approved workspace and make it your team's focus.",
-                ],
-                [
-                  "Build the solution",
-                  "Collaborate during the 24-hour challenge and document your progress in your public repository.",
-                ],
-                [
-                  "Showcase & win",
-                  "Present your working build, explain your decisions, and compete for the published prizes.",
-                ],
-              ].map(
-                (s, i) =>
-                  html`<div class="step">
-                    <div class="step-n">0${i + 1}</div>
-                    <h3>${s[0]}</h3>
-                    <p>${s[1]}</p>
-                  </div>`,
-              )}
             </div>
           </div>
         </section>
