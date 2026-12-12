@@ -2840,64 +2840,107 @@
    KQuest Minted Gold Championship Plaque (kq-gold-*)
    ========================================================= */
 .kq-gold-section {
-  --g-bg: #110f0a;
-  --g-surface: linear-gradient(160deg, #19150d 0%, #0f0d09 100%);
-  --g-foil: linear-gradient(135deg, #f6e299 0%, #d4af37 45%, #aa7c11 100%);
-  --g-foil-text: linear-gradient(180deg, #fff6d1 0%, #e5be53 55%, #b8891e 100%);
-  --g-border: rgba(212, 175, 55, 0.32);
-  --g-hairline: rgba(212, 175, 55, 0.16);
-  --g-tick: #d4af37;
-  --g-text: #f7f3e8;
-  --g-muted: rgba(247, 243, 232, 0.68);
-  --g-accent: #e5be53;
-  --g-stamp-bg: rgba(212, 175, 55, 0.12);
+  --g-surface: linear-gradient(
+    135deg,
+    #ffeaa0 0%,
+    #e9bd42 30%,
+    #c99218 62%,
+    #f5d875 100%
+  );
+  --g-foil-text: linear-gradient(180deg, #60420a 0%, #805609 100%);
+  --g-border: rgba(119, 78, 4, 0.58);
+  --g-hairline: rgba(119, 78, 4, 0.28);
+  --g-tick: #714a05;
+  --g-text: #342305;
+  --g-muted: #563d0b;
+  --g-accent: #694707;
+  --g-stamp-bg: rgba(255, 247, 211, 0.34);
   --g-shadow:
-    0 28px 60px -24px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(212, 175, 55, 0.12);
+    0 28px 60px -24px rgba(91, 58, 0, 0.48),
+    inset 0 1px 0 rgba(255, 250, 220, 0.75),
+    0 0 0 1px rgba(119, 78, 4, 0.18);
 }
 
-/* Light Mode — Warm Champagne & Antique Brass */
+/* Light Mode — brighter champagne gold */
 :root[data-theme="light"] .kq-gold-section,
 body[data-theme="light"] .kq-gold-section,
 [data-theme="light"] .kq-gold-section,
 .light-mode .kq-gold-section,
 .theme-light .kq-gold-section {
-  --g-bg: #fcfaf3;
-  --g-surface: linear-gradient(160deg, #fffdf7 0%, #f7f1e1 100%);
-  --g-foil: linear-gradient(135deg, #c99b26 0%, #9e7312 100%);
-  --g-foil-text: linear-gradient(180deg, #8c620a 0%, #5c3e03 100%);
-  --g-border: rgba(168, 124, 24, 0.35);
-  --g-hairline: rgba(168, 124, 24, 0.18);
-  --g-tick: #9e7312;
-  --g-text: #1c1810;
-  --g-muted: #574e3c;
-  --g-accent: #9e7312;
-  --g-stamp-bg: rgba(180, 134, 28, 0.11);
+  --g-surface: linear-gradient(
+    135deg,
+    #fff1b8 0%,
+    #f0d47a 48%,
+    #dfb94b 100%
+  );
+  --g-foil-text: linear-gradient(180deg, #60420a 0%, #805609 100%);
+  --g-border: rgba(119, 78, 4, 0.42);
+  --g-hairline: rgba(119, 78, 4, 0.24);
+  --g-tick: #714a05;
+  --g-text: #342305;
+  --g-muted: #563d0b;
+  --g-accent: #694707;
+  --g-stamp-bg: rgba(255, 255, 255, 0.32);
   --g-shadow:
-    0 22px 48px -20px rgba(92, 62, 3, 0.14), 0 0 0 1px rgba(168, 124, 24, 0.15);
+    0 22px 48px -20px rgba(92, 62, 3, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 .kq-gold-plaque {
   position: relative;
+  overflow: hidden;
   background: var(--g-surface);
   border: 1px solid var(--g-border);
   box-shadow: var(--g-shadow);
   padding: clamp(1.5rem, 3.5vw, 2.75rem);
   color: var(--g-text);
-  border-radius: 6px; /* Crisp architectural corners instead of bubbly SaaS radius */
+  border-radius: 14px;
 }
 
-/* Inset Hairline Frame */
 .kq-gold-plaque::before {
   content: "";
   position: absolute;
   inset: 7px;
   border: 1px solid var(--g-hairline);
   pointer-events: none;
+  z-index: 0;
 }
 
-/* Corner Registration Crosshairs */
+.kq-gold-plaque::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.34) 48%,
+    transparent 66%
+  );
+  transform: translateX(-120%);
+  animation: kq-gold-shimmer 7s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.kq-gold-plaque > :not(.kq-gold-tick) {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes kq-gold-shimmer {
+  0%,
+  68% {
+    transform: translateX(-120%);
+  }
+  92%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+
 .kq-gold-tick {
   position: absolute;
+  z-index: 2;
   width: 11px;
   height: 11px;
   border-color: var(--g-tick);
@@ -3028,6 +3071,12 @@ body[data-theme="light"] .kq-gold-section,
   gap: 0.9rem;
 }
 
+.kq-gold-item--certificate {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(100%, 30rem);
+}
+
 .kq-gold-icon {
   flex-shrink: 0;
   width: 38px;
@@ -3070,5 +3119,11 @@ body[data-theme="light"] .kq-gold-section,
 
   .kq-gold-footer {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kq-gold-plaque::after {
+    animation: none;
   }
 }

@@ -402,18 +402,16 @@
                 aria-hidden="true"
               ></span>
 
-              <!-- Top Ledger Header -->
               <header class="kq-gold-ledger">
-                <span class="kq-gold-kicker">KQUEST CHAMPIONSHIP PURSE</span>
-                <span class="kq-gold-edition">ALL DOMAINS ELIGIBLE</span>
+                <span class="kq-gold-kicker">PRIZES &amp; CERTIFICATES</span>
+                <span class="kq-gold-edition">ONE WINNER PER DOMAIN</span>
               </header>
 
-              <!-- Centerpiece Split -->
               <div class="kq-gold-center">
                 <div
                   class="kq-gold-amount-block"
                   role="img"
-                  aria-label="3,000 rupees per domain"
+                  aria-label="3,000 rupees cash prize for the winning team in each domain"
                 >
                   <div class="kq-gold-currency-row">
                     <span class="kq-gold-rupee" aria-hidden="true"
@@ -421,46 +419,27 @@
                     >
                     <strong class="kq-gold-digits">3,000</strong>
                   </div>
-                  <div class="kq-gold-stamp">CASH PRIZE · PER DOMAIN</div>
+                  <div class="kq-gold-stamp">CASH PRIZE</div>
                 </div>
 
                 <div class="kq-gold-divider-v" aria-hidden="true"></div>
 
                 <div class="kq-gold-editorial">
-                  <h2>Win Your Track.<br />Claim the Purse.</h2>
+                  <h2>One winner in every domain</h2>
                   <p>
-                    Every domain crowns its own champion. Build the sharpest
-                    working prototype in your track to take home the ₹3,000 cash
-                    reward.
+                    The winning team in each domain receives this cash prize.
                   </p>
                 </div>
               </div>
 
-              <!-- Bottom Engraved Perks Row -->
               <footer class="kq-gold-footer">
-                <div class="kq-gold-item">
-                  <span class="kq-gold-icon" aria-hidden="true"
-                    >${icon("trophy", { size: 20 })}</span
-                  >
-                  <div>
-                    <strong>₹3,000 Domain Winner Award</strong>
-                    <span
-                      >Presented directly to the #1 winning team in every
-                      domain.</span
-                    >
-                  </div>
-                </div>
-
-                <div class="kq-gold-item">
+                <div class="kq-gold-item kq-gold-item--certificate">
                   <span class="kq-gold-icon" aria-hidden="true"
                     >${icon("award", { size: 20 })}</span
                   >
                   <div>
-                    <strong>Official Participant Certificate</strong>
-                    <span
-                      >Issued to every registered participant who builds and
-                      submits.</span
-                    >
+                    <strong>Participant certificate</strong>
+                    <span>Every participant receives a certificate.</span>
                   </div>
                 </div>
               </footer>
