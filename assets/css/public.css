@@ -2893,6 +2893,7 @@ body[data-theme="light"] .kq-fan-section,
 .kq-fan-wrapper {
   position: relative;
   padding: 16px 8px 22px;
+  font-family: var(--font-ui);
 }
 
 /* Bottom-Left Stacked Card (Hidden at rest, V-fans on hover) */
@@ -3142,6 +3143,7 @@ body[data-theme="light"] .kq-fan-section,
 /* Right Column: Editorial Headline & Certificate Strip */
 .kq-ticket-title {
   margin: 0 0 0.75rem;
+  font-family: var(--font-ui);
   font-size: clamp(1.65rem, 3vw, 2.25rem);
   font-weight: 800;
   line-height: 1.15;
