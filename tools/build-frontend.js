@@ -13,6 +13,7 @@ const frontendEntries = [
   "organisers.html",
   "problem-statements.html",
   "timeline.html",
+  "manage_portal_kquest",
   "assets",
   "executive",
   "participant",
@@ -39,12 +40,6 @@ function buildFrontend(outputDir = path.join(root, "dist")) {
       throw new Error("Required frontend entry is missing: " + entry);
     fs.cpSync(source, path.join(output, entry), { recursive: true });
   }
-  const adminSource = path.join(root, "admin");
-  if (!fs.existsSync(adminSource))
-    throw new Error("Required frontend entry is missing: admin");
-  fs.cpSync(adminSource, path.join(output, "manage_portal_kquest"), {
-    recursive: true,
-  });
   finalizeSeoUrls(output, publicSiteOrigin(process.env));
   finalizeApiBaseUrls(output, apiBaseUrl(process.env));
   return output;

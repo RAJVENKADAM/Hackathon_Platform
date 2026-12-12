@@ -448,6 +448,28 @@ describe("authentication rate limiting", () => {
 });
 
 describe("secure session cookie policy", () => {
+  it("uses browser-session cookies for admins and persistent cookies for users", () => {
+    const headers = [];
+    const response = {
+      append(name, value) {
+        headers.push([name, value]);
+      },
+    };
+
+    server.setSessionCookie(response, "admin-token", "admin");
+    server.setSessionCookie(response, "participant-token", "participant");
+
+    const adminCookie = headers.find(
+      ([, value]) => value.startsWith("kquest_admin="),
+    )[1];
+    const participantCookie = headers.find(
+      ([, value]) => value.startsWith("kquest_participant="),
+    )[1];
+    expect(adminCookie).toContain("HttpOnly");
+    expect(adminCookie).not.toContain("Max-Age=");
+    expect(participantCookie).toContain("Max-Age=2592000");
+  });
+
   it("uses HttpOnly session cookies with explicit Secure and valid SameSite", () => {
     const policy = config.sessionCookiePolicy({
       NODE_ENV: "production",

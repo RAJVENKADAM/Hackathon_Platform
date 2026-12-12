@@ -976,8 +976,8 @@ function setSessionCookie(res, token, role) {
     "Path=/api/v1",
     "HttpOnly",
     `SameSite=${policy.sameSite}`,
-    "Max-Age=2592000",
   ];
+  if (role !== "admin") flags.push("Max-Age=2592000");
   if (policy.secure) flags.push("Secure");
   res.append(
     "Set-Cookie",
@@ -3996,23 +3996,15 @@ app.get(
 );
 app.use(
   "/manage_portal_kquest",
-  express.static(
-    path.join(
-      frontendRoot,
-      fs.existsSync(path.join(frontendRoot, "manage_portal_kquest"))
-        ? "manage_portal_kquest"
-        : "admin",
-    ),
-    {
-      dotfiles: "deny",
-      index: false,
-      setHeaders(res, filePath) {
-        if (path.extname(filePath) === ".html")
-          res.setHeader("Cache-Control", "no-store, private");
-        else res.setHeader("Cache-Control", "public, max-age=300");
-      },
+  express.static(path.join(frontendRoot, "manage_portal_kquest"), {
+    dotfiles: "deny",
+    index: false,
+    setHeaders(res, filePath) {
+      if (path.extname(filePath) === ".html")
+        res.setHeader("Cache-Control", "no-store, private");
+      else res.setHeader("Cache-Control", "public, max-age=300");
     },
-  ),
+  }),
 );
 app.use("/admin", (_req, res) =>
   res.status(404).json({ message: "Not found." }),
