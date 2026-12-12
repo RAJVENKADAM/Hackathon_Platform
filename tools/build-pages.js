@@ -8,7 +8,6 @@ const pub = [
   ["timeline", "timeline", "Timeline"],
   ["problem-statements", "problems", "Problem statements"],
   ["about", "about", "About"],
-  ["organisers", "organisers", "Organisers"],
   ["faq", "faq", "FAQ"],
   ["contact", "contact", "Contact"],
 ];
@@ -16,7 +15,6 @@ const reg = [
   ["index", "reg-index", "Register"],
   ["leader", "reg-leader", "Team leader registration"],
   ["member", "reg-member", "Join a team"],
-  ["executive", "reg-executive", "Executive registration"],
 ];
 const par = [
   ["login", "p-login", "Sign in", "auth"],
@@ -26,25 +24,17 @@ const par = [
   ["timeline", "timeline", "Timeline"],
   ["github-activity", "github-activity", "GitHub activity"],
   ["challenge", "challenge", "Challenge"],
-  ["members-dashboard", "members-dashboard", "Members Dashboard", "", "executive"],
 ];
 const adm = [
   "dashboard",
-  "editions",
   "event-editor",
   "registrations",
   "teams",
   "domains",
   "problems",
   "timeline",
-  "executives",
-  "committees",
-  "mentors",
-  "github-review",
-  "reviews",
   "content",
   "settings",
-  "audit",
 ].map((p) => [
   p,
   p,
@@ -86,15 +76,6 @@ const SEO = {
     heading: "About the KQuest KIOT Hackathon",
     intro:
       "KQuest brings students together to explore real-world challenges and build working solutions through collaboration, creativity and hands-on learning.",
-  },
-  organisers: {
-    title: "KQuest Organisers | Knowledge Institute of Technology Hackathon",
-    description:
-      "Meet the faculty and committees organising KQuest, the student hackathon hosted by Knowledge Institute of Technology (KIOT).",
-    canonical: "/organisers.html",
-    heading: "KQuest Hackathon Organisers",
-    intro:
-      "Meet the organisers and committees supporting the KQuest student hackathon at Knowledge Institute of Technology.",
   },
   faq: {
     title: "KQuest Hackathon FAQs | KIOT Registration and Rules",
@@ -257,6 +238,4 @@ adm.forEach(([file, key, title, kind]) =>
   write("admin", file, page("admin", key, title, kind, "admin")),
 );
 write("admin", "login", page("admin", "p-admin-login", "Admin sign in", "auth", "participant"));
-write("executive", "login", page("executive", "p-executive-login", "Executive sign in", "auth", "participant"));
-write("executive", "register", page("executive", "reg-executive", "Executive registration", "", "register"));
-console.log("pages:", pub.length + reg.length + par.length + adm.length + 3);
+console.log("pages:", pub.length + reg.length + par.length + adm.length + 1);

@@ -1,4 +1,4 @@
-/* registration.js — entry paths + reusable multi-step wizard (leader / member / executive) */
+/* registration.js — leader registration wizard */
 (function (HX) {
   'use strict';
   const { html, raw, icon, $, $$ } = HX;
@@ -111,7 +111,7 @@
     const defsOf = (s) => (s.fields ? s.fields(st) : []).concat(s.confirm ? [{ name: 'confirm', type: 'checkbox', label: s.confirm, required: true }] : []);
     function draw() {
       const s = steps[i], last = i === steps.length - 1;
-      HX.mount(el, html`<section class="section" style="padding-top:clamp(32px,5vw,64px)"><div class="container wiz"><aside class="wiz-rail"><div><a class="wiz-back" href="${HX.url(HX.page === 'reg-executive' ? 'executive/login.html' : 'register/index.html')}">${icon('arrow-left', { size: 13 })} ${HX.page === 'reg-executive' ? 'Executive sign in' : 'All entry paths'}</a><h1 style="margin-top:12px">${cfg.title}</h1></div>
+      HX.mount(el, html`<section class="section" style="padding-top:clamp(32px,5vw,64px)"><div class="container wiz"><aside class="wiz-rail"><div><a class="wiz-back" href="${HX.url('register/index.html')}">${icon('arrow-left', { size: 13 })} All entry paths</a><h1 style="margin-top:12px">${cfg.title}</h1></div>
         <div class="wiz-mob"><span>Step ${i + 1} of ${steps.length}</span><span>${s.title}</span></div>
         <ol class="wiz-steps">${steps.map((x, k) => html`<li class="${k === i ? 'on' : k < i ? 'done' : ''}" ${k === i ? raw('aria-current="step"') : ''}>${x.title}</li>`)}</ol>
         ${cfg.needs ? html`<div class="wiz-need"><h4>Keep ready</h4><ul>${cfg.needs.map((n) => html`<li>${n}</li>`)}</ul></div>` : ''}</aside>
@@ -424,36 +424,4 @@
     HX.mount(el, html`<section class="section"><div class="container closed">${HX.empty({ icon: 'users', title: 'Members do not register here', text: 'Your team leader adds every member during team registration. Once the team is approved, sign in with your email instead.', action: '<a class="btn btn-primary" href="' + HX.url('participant/login.html') + '">Sign in</a>' })}</div></section>`);
   };
 
-  /* ============================= EXECUTIVE ============================= */
-  P['reg-executive'] = async ({ el }) => {
-    HX.setTitle('Executive registration'); const o = await HX.api.get('/public/options'); const st = {};
-    if (!o.clubs.length || !o.designations.length) { HX.mount(el, html`<section class="section"><div class="container closed">${HX.empty({ icon: 'users', title: 'Executive registration is not set up yet', text: 'The admin must create at least one club and one designation first.' })}</div></section>`); return; }
-    const assignmentSummary = (assignments) => (assignments || []).map((assignment) => {
-      const club = o.clubs.find((item) => item.id === assignment.clubId);
-      const designation = o.designations.find((item) => item.id === assignment.designationId);
-      return (club && club.name || 'Club') + ' — ' + (designation && designation.name || 'Designation');
-    }).join(', ');
-    const steps = [
-      { title: 'Your details', desc: 'Submit your application for administrator review. Your account becomes available after approval.', fields: () => [{ name: 'name', label: 'Full name', required: true, autocomplete: 'name', hint: 'Will be saved in UPPERCASE.' }, { name: 'email', label: 'Email address', type: 'email', required: true }, { name: 'password', label: 'Password', type: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password', hint: 'Use at least 12 characters.' }, { name: 'confirmPassword', label: 'Confirm password', type: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password' }, { name: 'clubAssignments', label: 'Clubs and designations', type: 'clubassignments', required: true, options: o.clubs.map((c) => ({ value: c.id, label: c.name })), designationOptions: o.designations.map((d) => ({ value: d.id, label: d.name })), hint: 'Select each club and choose its designation.' }, { name: 'year', label: 'Year / education', type: 'suggest', required: true, maxlength: 80, options: yr(), hint: 'Choose a suggestion or type your education.' }, { name: 'section', label: 'Section', maxlength: 6, optional: true }, { name: 'linkedinUrl', label: 'LinkedIn profile URL (optional)', type: 'url', maxlength: 300, hint: 'Link to your professional profile on the Our Team page.', validate: (value) => value && !/^https:\/\/(?:www\.)?linkedin\.com\/in\/[A-Za-z0-9_%.-]+\/?$/i.test(value) ? 'Enter a LinkedIn profile URL such as https://www.linkedin.com/in/your-name.' : null }],
-        check: async (s) => {
-          if (s.password !== s.confirmPassword) return 'Passwords do not match.';
-          const current = await HX.api.post('/auth/registration-status', { email: s.email });
-          return current.registered ? (current.message || 'An application already exists for this email.') : null;
-        } },
-      { title: 'Review', confirm: 'I confirm the information is accurate.', desc: 'Your application stays pending until an admin approves it. Only approved executives appear on the public Our Team page.', render: (s) => html`${review([['Application', [['Name', (s.name || '').toUpperCase()], ['Email', s.email], ['Club and designation', assignmentSummary(s.clubAssignments)], ['Year', s.year], ['Section', s.section]]]])}` }
-    ];
-    wizard(el, { title: 'Executive registration', steps, state: st, draftKey: 'kquest.registration.executive-draft', sensitiveStep: 0, submitLabel: 'Submit application', needs: ['Your club and designation'],
-      submit: (s) => HX.api.post('/register/executive', { name: s.name, email: s.email, password: s.password, clubAssignments: s.clubAssignments, year: s.year, section: s.section, linkedinUrl: s.linkedinUrl || '' }),
-      success: (host, r, state) => {
-        HX.mount(host, html`<section class="section"><div class="container success"><div class="success-mark">${icon('check', { size: 34, stroke: 2.5 })}</div><div><span class="eyebrow">Application received</span><h1 style="margin-top:14px">Thanks, ${r.name}.</h1></div><div class="row" data-application-status aria-live="polite"></div><p class="muted" data-status-message aria-live="polite"></p><p class="form-err" data-status-error role="alert" hidden></p><button type="button" class="btn btn-ghost btn-sm" data-refresh-status>Check status</button>${nextSteps([['Admin review', 'Your password-protected account becomes active when an admin approves your application.'], ['Members Dashboard', 'After approval, sign in from the executive login page to open your committee and mentor workspace.']])}<div class="row"><a class="btn btn-primary" href="${HX.url('executive/login.html')}">Executive sign in</a><a class="btn btn-ghost" href="${HX.url('index.html')}">Back to home</a></div></div></section>`);
-        const render = (status) => {
-          HX.mount($('[data-application-status]', host), HX.status('exec', status.status));
-          $('[data-status-message]', host).textContent = status.status === 'approved'
-            ? 'Your application is approved. Sign in to open your workspace.'
-            : 'Your application status updates automatically when the admin reviews it.';
-        };
-        render(r);
-        watchApprovalStatus(host, r.statusToken, r, render, (status) => status.status === 'pending');
-      } });
-  };
 })(window.HX);

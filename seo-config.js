@@ -3,7 +3,6 @@
 const PUBLIC_SITEMAP_PATHS = [
   "/",
   "/about.html",
-  "/organisers.html",
   "/faq.html",
   "/contact.html",
   "/register/",

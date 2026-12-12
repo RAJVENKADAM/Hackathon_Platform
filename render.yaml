@@ -38,8 +38,6 @@ services:
         value: "120000"
       - key: KEEP_ALIVE_TIMEOUT_MS
         value: "5000"
-      - key: GROQ_MODEL
-        value: openai/gpt-oss-120b
       - key: MONGO_URI
         sync: false
       - key: PUBLIC_SITE_URL
@@ -47,6 +45,4 @@ services:
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD
-        sync: false
-      - key: GROQ_API_KEY
         sync: false

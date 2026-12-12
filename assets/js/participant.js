@@ -50,7 +50,7 @@
   };
   /* -------------------- login -------------------- */
   async function login(el, expectedRole) {
-    HX.setTitle(expectedRole === "executive" ? "Executive sign in" : "Sign in");
+    HX.setTitle(expectedRole === "admin" ? "Admin sign in" : "Sign in");
     let activeSession = false;
     let sessionError = "";
     try {
@@ -59,7 +59,7 @@
       });
       activeSession = session.role === expectedRole;
       if (activeSession) {
-        ["admin", "participant", "executive"].forEach((role) => {
+        ["admin", "participant"].forEach((role) => {
           HX.session.clear(role);
         });
         HX.session.set("role", expectedRole);
@@ -78,7 +78,6 @@
     }
     const destinations = {
       admin: "manage_portal_kquest/dashboard.html",
-      executive: "participant/members-dashboard.html",
       participant: "participant/dashboard.html",
     };
     if (activeSession) {
@@ -107,19 +106,13 @@
         <div>
           <span class="eyebrow"
             ><i class="brand-k">K</i>Quest ${HX.brand.year()} ·
-            ${expectedRole === "executive"
-              ? "Executive"
-              : expectedRole === "admin"
-                ? "Admin"
-                : "Participant"} login</span
+            ${expectedRole === "admin" ? "Admin" : "Participant"} login</span
           >
           <h1 style="margin-top:14px">Sign in</h1>
           <p class="muted" style="margin-top:8px">
-            ${expectedRole === "executive"
-              ? "Sign in with your approved executive account."
-              : expectedRole === "admin"
-                ? "Sign in with the administrator credentials configured on the server."
-                : "Sign in with your participant account credentials."}
+            ${expectedRole === "admin"
+              ? "Sign in with the administrator credentials configured on the server."
+              : "Sign in with your participant account credentials."}
           </p>
         </div>
         <form novalidate>
@@ -134,11 +127,8 @@
         </form>
         ${expectedRole !== "admin"
           ? html`<p class="muted" style="font-size:.88rem">
-              ${expectedRole === "executive"
-                ? html`Applying to join the executive team?
-                    <a class="link" href="${HX.url("executive/register.html")}">Register</a>`
-                : html`New team application?
-                    <a class="link" href="${HX.url("register/leader.html")}">Register</a>`}
+              New team application?
+              <a class="link" href="${HX.url("register/leader.html")}">Register</a>
             </p>`
           : ""}
       </div>`,
@@ -164,11 +154,9 @@
         if (result.role !== expectedRole) {
           await HX.api.post("/auth/logout");
           throw new Error(
-            expectedRole === "executive"
-              ? "This page is for executive accounts. Use your executive account to sign in."
-              : expectedRole === "admin"
-                ? "This page is for administrator accounts."
-                : "This page is for participant accounts. Executive and admin accounts must use their separate sign-in pages.",
+            expectedRole === "admin"
+              ? "This page is for administrator accounts."
+              : "This page is for participant accounts. Administrators must use their separate sign-in page.",
           );
         }
         if (result.pending && expectedRole === "participant") {
@@ -185,10 +173,6 @@
           location.href = HX.url("manage_portal_kquest/dashboard.html");
           return;
         }
-        if (result.role === "executive") {
-          location.href = HX.url("participant/members-dashboard.html");
-          return;
-        }
         const next = HX.params().get("next");
         location.href =
           next && /^participant\//.test(next)
@@ -203,10 +187,8 @@
       }
     });
   }
-  P["p-login"] = async ({ el }) =>
-    login(el, HX.scope === "admin" ? "admin" : "participant");
+  P["p-login"] = async ({ el }) => login(el, "participant");
   P["p-admin-login"] = async ({ el }) => login(el, "admin");
-  P["p-executive-login"] = async ({ el }) => login(el, "executive");
 
   /* -------------------- dashboard -------------------- */
   P.dashboard = async ({ el }) => {
@@ -669,16 +651,8 @@
                 <dt>Mentor</dt>
                 <dd>
                   ${ME.mentor
-                    ? html`${ME.mentor.name}<br /><span class="muted"
-                          >${ME.mentor.clubAssignments &&
-                          ME.mentor.clubAssignments.length
-                            ? ME.mentor.clubAssignments
-                                .map(
-                                  (assignment) =>
-                                    `${assignment.club} — ${assignment.designation}`,
-                                )
-                                .join(", ")
-                            : `${ME.mentor.designation || ""} · ${ME.mentor.club || ""}`}</span
+                    ? html`${ME.mentor.name}<br /><a class="link" href="tel:${ME.mentor.phone}"
+                          >${ME.mentor.phone}</a
                         ><br /><a class="link" href="mailto:${ME.mentor.email}"
                           >${ME.mentor.email}</a
                         >`

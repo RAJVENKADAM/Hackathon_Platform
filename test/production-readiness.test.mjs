@@ -118,17 +118,24 @@ describe("production static frontend package", () => {
     try {
       const output = buildFrontend(path.join(temporaryRoot, "dist"));
       expect(fs.existsSync(path.join(output, "index.html"))).toBe(true);
-      expect(
-        fs.existsSync(
-          path.join(output, "manage_portal_kquest", "reviews.html"),
-        ),
-      ).toBe(true);
+      for (const retiredPage of [
+        "audit.html",
+        "editions.html",
+        "reviews.html",
+        "executives.html",
+        "committees.html",
+        "mentors.html",
+        "github-review.html",
+      ]) {
+        expect(
+          fs.existsSync(path.join(output, "manage_portal_kquest", retiredPage)),
+        ).toBe(false);
+      }
       expect(fs.existsSync(path.join(output, "admin"))).toBe(false);
+      expect(fs.existsSync(path.join(output, "executive"))).toBe(false);
       expect(
-        fs.existsSync(
-          path.join(output, "participant", "members-dashboard.html"),
-        ),
-      ).toBe(true);
+        fs.existsSync(path.join(output, "participant", "members-dashboard.html")),
+      ).toBe(false);
       for (const workspacePage of ["timeline.html", "problems.html"]) {
         const html = fs.readFileSync(
           path.join(output, "participant", workspacePage),
@@ -138,17 +145,6 @@ describe("production static frontend package", () => {
         expect(html).toContain("assets/js/public.js");
         expect(html).toContain("assets/css/public.css");
       }
-      expect(fs.existsSync(path.join(output, "executive", "login.html"))).toBe(
-        true,
-      );
-      expect(
-        fs.existsSync(path.join(output, "executive", "register.html")),
-      ).toBe(true);
-      const executiveDashboard = fs.readFileSync(
-        path.join(output, "participant", "members-dashboard.html"),
-        "utf8",
-      );
-      expect(executiveDashboard).toContain('data-auth="executive"');
       const sharedAdminLogin = fs.readFileSync(
         path.join(output, "manage_portal_kquest", "login.html"),
         "utf8",
@@ -159,16 +155,6 @@ describe("production static frontend package", () => {
       expect(sharedAdminLogin).toContain(
         'type="image/png" href="../assets/images/branding/logo.png"',
       );
-      const executiveLogin = fs.readFileSync(
-        path.join(output, "executive", "login.html"),
-        "utf8",
-      );
-      expect(executiveLogin).toContain('data-page="p-executive-login"');
-      const executiveRegistration = fs.readFileSync(
-        path.join(output, "executive", "register.html"),
-        "utf8",
-      );
-      expect(executiveRegistration).toContain('data-page="reg-executive"');
       expect(
         fs.existsSync(
           path.join(output, "assets", "images", "branding", "logo.png"),
@@ -197,7 +183,6 @@ describe("production static frontend package", () => {
         "about.html",
         "timeline.html",
         "problem-statements.html",
-        "organisers.html",
         "faq.html",
         "contact.html",
         path.join("register", "index.html"),
@@ -216,13 +201,18 @@ describe("production static frontend package", () => {
       }
       expect(new Set(canonicalUrls).size).toBe(publicPages.length);
       expect(fs.existsSync(path.join(output, "our-team.html"))).toBe(false);
+      expect(fs.existsSync(path.join(output, "organisers.html"))).toBe(false);
       const navigation = fs.readFileSync(
         path.join(output, "assets", "js", "navigation.js"),
         "utf8",
       );
       expect(navigation).not.toContain("our-team.html");
       expect(navigation).not.toContain("nav-more");
-      expect(executiveDashboard).toContain(
+      const teamWorkspace = fs.readFileSync(
+        path.join(output, "participant", "team.html"),
+        "utf8",
+      );
+      expect(teamWorkspace).toContain(
         '<meta name="robots" content="noindex,nofollow">',
       );
       const registrationForm = fs.readFileSync(
@@ -649,28 +639,7 @@ describe("HTTP readiness and CORS runtime", () => {
     else process.env.CORS_ALLOWED_ORIGINS = oldOrigins;
   });
 
-  it("returns persisted audit entries in newest-first paginated order", async () => {
-    const entries = [
-      {
-        actor: "admin@example.com",
-        action: "Updated",
-        target: "content",
-        detail: "Updated content configuration.",
-        at: new Date("2026-12-04T07:00:00.000Z"),
-      },
-    ];
-    vi.spyOn(Session, "findOne").mockReturnValue({
-      lean: () =>
-        Promise.resolve({ email: "admin@example.com", role: "admin" }),
-    });
-    const query = {
-      sort: vi.fn().mockReturnThis(),
-      skip: vi.fn().mockReturnThis(),
-      limit: vi.fn().mockReturnThis(),
-      lean: vi.fn().mockResolvedValue(entries),
-    };
-    vi.spyOn(AuditEntry, "find").mockReturnValue(query);
-    vi.spyOn(AuditEntry, "countDocuments").mockResolvedValue(1);
+  it("does not expose persisted audit history", async () => {
     httpServer = server.app.listen(0);
     await new Promise((resolve) => httpServer.once("listening", resolve));
     const { port } = httpServer.address();
@@ -679,19 +648,10 @@ describe("HTTP readiness and CORS runtime", () => {
       { headers: { Cookie: "kquest_admin=test-admin-session" } },
     );
 
-    expect(response.status).toBe(200);
-    expect(response.headers.get("x-total-count")).toBe("1");
-    expect(await response.json()).toMatchObject([
-      {
-        ...entries[0],
-        at: entries[0].at.toISOString(),
-      },
-    ]);
-    expect(query.sort).toHaveBeenCalledWith({ at: -1 });
-    expect(query.limit).toHaveBeenCalledWith(20);
+    expect(response.status).toBe(404);
   });
 
-  it("writes a body-free audit entry before confirming an admin change", async () => {
+  it("does not write audit entries when an administrator changes a domain", async () => {
     vi.spyOn(Session, "findOne").mockReturnValue({
       lean: () =>
         Promise.resolve({ email: "admin@example.com", role: "admin" }),
@@ -720,19 +680,10 @@ describe("HTTP readiness and CORS runtime", () => {
     });
 
     expect(response.status).toBe(201);
-    expect(createAudit).toHaveBeenCalledOnce();
-    expect(createAudit.mock.calls[0][0]).toMatchObject({
-      actor: "admin@example.com",
-      action: "Created",
-      target: "domains",
-      detail: "Created domains configuration.",
-    });
-    expect(JSON.stringify(createAudit.mock.calls[0][0])).not.toContain(
-      "Never store request content",
-    );
+    expect(createAudit).not.toHaveBeenCalled();
   });
 
-  it("reports audit persistence failure after an administrator change", async () => {
+  it("does not make domain changes depend on retired audit persistence", async () => {
     vi.spyOn(Session, "findOne").mockReturnValue({
       lean: () =>
         Promise.resolve({ email: "admin@example.com", role: "admin" }),
@@ -760,10 +711,7 @@ describe("HTTP readiness and CORS runtime", () => {
       body: JSON.stringify({ name: "Robotics" }),
     });
 
-    expect(response.status).toBe(500);
-    expect(await response.json()).toMatchObject({
-      message: expect.stringContaining("audit entry could not be recorded"),
-    });
+    expect(response.status).toBe(201);
   });
 
   it("serves a canonical-host sitemap without listing private pages", async () => {

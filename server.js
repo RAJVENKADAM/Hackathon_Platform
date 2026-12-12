@@ -178,6 +178,14 @@ const memberSchema = new mongoose.Schema(
   },
   { _id: false },
 );
+const mentorSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    phone: { type: String, required: true, trim: true },
+    email: { type: String, required: true, lowercase: true, trim: true },
+  },
+  { _id: false },
+);
 const teamSchema = new mongoose.Schema(
   {
     id: { type: String, unique: true, required: true },
@@ -187,7 +195,7 @@ const teamSchema = new mongoose.Schema(
     nameCanonical: { type: String, required: true },
     size: { type: Number, required: true },
     domainId: { type: String, required: true },
-    mentorExecId: { type: String, default: "" },
+    mentor: { type: mentorSchema, default: null },
     repoUrl: { type: String, default: "" },
     problemId: { type: String, default: "" },
     customProblem: { type: mongoose.Schema.Types.Mixed, default: null },
@@ -488,6 +496,57 @@ const resourceSchema = new mongoose.Schema(
 resourceSchema.index({ bucket: 1, id: 1 }, { unique: true });
 const Resource = mongoose.model("Resource", resourceSchema);
 
+async function removeRetiredFeatureData() {
+  const migrationKey = "retired-features-removed-v1";
+  if (await Config.exists({ key: migrationKey })) return;
+
+  const executiveEmails = await Executive.distinct("email");
+  await Team.collection.updateMany(
+    { $or: [{ mentorExecId: { $exists: true } }, { mentor: { $exists: true } }] },
+    { $unset: { mentorExecId: "", mentor: "" } },
+  );
+  await Promise.all([
+    Executive.deleteMany({}),
+    Account.deleteMany({ role: "executive" }),
+    Session.deleteMany({ role: "executive" }),
+    Otp.deleteMany({ email: { $in: executiveEmails } }),
+    Verification.deleteMany({ email: { $in: executiveEmails } }),
+    AuditEntry.deleteMany({}),
+    ReviewForm.deleteMany({}),
+    TeamReview.deleteMany({}),
+    RepositoryAnalysis.deleteMany({}),
+    Club.deleteMany({}),
+    Designation.deleteMany({}),
+    Resource.deleteMany({
+      bucket: {
+        $in: ["organisers", "faculty", "committees", "executive-rows"],
+      },
+    }),
+  ]);
+
+  for (const model of [
+    Executive,
+    AuditEntry,
+    ReviewForm,
+    TeamReview,
+    RepositoryAnalysis,
+    Club,
+    Designation,
+  ]) {
+    try {
+      await model.collection.drop();
+    } catch (error) {
+      if (error.code !== 26 && error.codeName !== "NamespaceNotFound")
+        throw error;
+    }
+  }
+  await Config.updateOne(
+    { key: migrationKey },
+    { $setOnInsert: { value: true } },
+    { upsert: true },
+  );
+}
+
 function asyncRoute(handler) {
   return (req, res, next) =>
     Promise.resolve(handler(req, res, next)).catch(next);
@@ -506,6 +565,25 @@ function validateEmail(email) {
     throw fail(422, "Enter a valid email address.", {
       email: "Enter a valid email address.",
     });
+}
+function validateMentor(value) {
+  const mentor = value && typeof value === "object" ? value : {};
+  const name = String(mentor.name || "").trim();
+  const phone = String(mentor.phone || "").trim();
+  const email = String(mentor.email || "").trim().toLowerCase();
+  const fields = {};
+  if (!name || name.length > 120) fields.name = "Enter the mentor's name.";
+  if (
+    !/^\+?[0-9][0-9\s().-]{5,19}$/.test(phone) ||
+    phone.replace(/\D/g, "").length < 7 ||
+    phone.replace(/\D/g, "").length > 15
+  )
+    fields.phone = "Enter a valid mentor contact number.";
+  if (!emailPattern.test(email))
+    fields.email = "Enter a valid mentor email address.";
+  if (Object.keys(fields).length)
+    throw fail(422, "Enter complete mentor details before approval.", fields);
+  return { name, phone, email };
 }
 async function findExistingPlatformEmail(emails) {
   const normalizedEmails = [
@@ -645,55 +723,37 @@ api.use(limitConcurrentUploads);
 api.use(upload.any());
 api.use(parsePayload);
 api.use((req, res, next) => {
-  if (
-    !req.path.startsWith("/admin/") ||
-    !["POST", "PUT", "PATCH", "DELETE"].includes(req.method)
-  )
-    return next();
-
-  const send = res.send;
-  let auditAttempted = false;
-  res.send = function (body) {
-    if (
-      auditAttempted ||
-      !req.auth ||
-      req.auth.role !== "admin" ||
-      res.statusCode < 200 ||
-      res.statusCode >= 300
-    )
-      return send.call(this, body);
-
-    auditAttempted = true;
-    const action = {
-      POST: "Created",
-      PUT: "Updated",
-      PATCH: "Updated",
-      DELETE: "Deleted",
-    }[req.method];
-    const target = req.path.split("/")[2] || "platform";
-    AuditEntry.create({
-      actor: req.auth.email,
-      action,
-      target,
-      detail:
-        action +
-        " " +
-        target.replace(/-/g, " ") +
-        " configuration.",
-      at: now(),
-    })
-      .then(() => send.call(res, body))
-      .catch((error) => {
-        console.error("Could not persist administrator audit entry.", error);
-        if (res.headersSent) return;
-        res.status(500);
-        res.json({
-          message:
-            "The change may have been saved, but its audit entry could not be recorded. Refresh before retrying.",
-        });
-      });
-    return this;
-  };
+  const path = req.path;
+  const collection = path.split("/")[2];
+  const retiredCollections = new Set([
+    "clubs",
+    "committees",
+    "designations",
+    "executive-rows",
+    "executives",
+    "faculty",
+    "organisers",
+  ]);
+  const retired =
+    path === "/admin/audit" ||
+    path.startsWith("/admin/editions") ||
+    path.startsWith("/admin/review-forms") ||
+    path.startsWith("/admin/reviews") ||
+    path.startsWith("/admin/review-sheets") ||
+    path.startsWith("/admin/executives") ||
+    path.startsWith("/admin/executive-rows") ||
+    path.startsWith("/admin/committees") ||
+    path.startsWith("/admin/mentors") ||
+    path.startsWith("/admin/github") ||
+    path.endsWith("/mentor") && path.startsWith("/admin/teams/") ||
+    path === "/register/executive" ||
+    path.startsWith("/executive/") ||
+    path === "/public/team" ||
+    path === "/auth/login" && req.body.role === "executive" ||
+    path === "/auth/session" && req.query.role === "executive" ||
+    path === "/notifications" && req.query.scope === "executive" ||
+    path.startsWith("/admin/") && retiredCollections.has(collection);
+  if (retired) return res.status(404).json({ message: "Not found." });
   next();
 });
 
@@ -811,13 +871,9 @@ const resourceCollections = new Set([
   "problems",
   "timeline",
   "faqs",
-  "organisers",
   "sponsors",
-  "faculty",
-  "committees",
-  "executive-rows",
 ]);
-const catalogCollections = new Set(["clubs", "designations"]);
+const catalogCollections = new Set();
 function mapDomain(row) {
   const data = Object.assign({}, row);
   delete data.reservationsInitialized;
@@ -1365,9 +1421,8 @@ api.post(
 api.get(
   "/public/site",
   asyncRoute(async (req, res) => {
-    const [site, organisers, domains, problems] = await Promise.all([
+    const [site, domains, problems] = await Promise.all([
       siteValue(),
-      resourceRows("organisers"),
       Domain.find().sort({ order: 1 }).lean(),
       resourceRows("problems"),
     ]);
@@ -1375,7 +1430,6 @@ api.get(
     res.json({
       serverTime: Date.now(),
       edition,
-      organisers,
       sponsors: await resourceRows("sponsors"),
       content: site.content || { footer: {}, social: {} },
       counts: {
@@ -1468,21 +1522,11 @@ api.get(
 api.get(
   "/public/options",
   asyncRoute(async (req, res) => {
-    const [clubs, designations, domainRows] = await Promise.all([
-      Club.find().sort({ name: 1 }).lean(),
-      Designation.find().sort({ priority: 1 }).lean(),
-      Domain.find().sort({ order: 1 }).lean(),
-    ]);
+    const domainRows = await Domain.find().sort({ order: 1 }).lean();
     const domains = await Promise.all(
       domainRows.map(ensureDomainReservationsInitialized),
     );
     res.json({
-      clubs: clubs.map((item) => ({ id: item._id, name: item.name })),
-      designations: designations.map((item) => ({
-        id: item._id,
-        name: item.name,
-        priority: item.priority,
-      })),
       domains: domains.map(mapDomain),
     });
   }),
@@ -1567,7 +1611,7 @@ api.get(
   "/notifications",
   asyncRoute(async (req, res) => {
     const scope = String(req.query.scope || "public");
-    if (!["public", "participant", "executive", "admin"].includes(scope))
+    if (!["public", "participant", "admin"].includes(scope))
       throw fail(400, "Choose a valid notification scope.");
     const items = [];
     const add = (id, type, title, body, at, level) =>
@@ -1711,18 +1755,11 @@ api.get(
         expiresAt: { $gt: now() },
       }).lean();
       if (session) {
-        const [pendingTeams, pendingExecutives] = await Promise.all([
-          Team.find({ approvalStatus: "pending" })
-            .select({ createdAt: 1 })
-            .sort({ createdAt: -1 })
-            .limit(1)
-            .lean(),
-          Executive.find({ status: "pending" })
-            .select({ createdAt: 1 })
-            .sort({ createdAt: -1 })
-            .limit(1)
-            .lean(),
-        ]);
+        const pendingTeams = await Team.find({ approvalStatus: "pending" })
+          .select({ createdAt: 1 })
+          .sort({ createdAt: -1 })
+          .limit(1)
+          .lean();
         if (pendingTeams.length) {
           const at = pendingTeams[0].createdAt || now();
           add(
@@ -1730,17 +1767,6 @@ api.get(
             "approval",
             "Team applications need review",
             "There are pending team applications in Registrations.",
-            at,
-            "warn",
-          );
-        }
-        if (pendingExecutives.length) {
-          const at = pendingExecutives[0].createdAt || now();
-          add(
-            "admin-executives-" + new Date(at).getTime(),
-            "approval",
-            "Executive applications need review",
-            "There are pending executive applications to review.",
             at,
             "warn",
           );
@@ -2406,61 +2432,13 @@ api.get(
     const cfg =
       (cfgDoc && cfgDoc.value.edition && cfgDoc.value.edition.cfg) || {};
     const challenge = globalChallenge(cfg);
-    const [domain, problems, problem, mentorExecutive] = await Promise.all([
+    const [domain, problems, problem] = await Promise.all([
       Domain.findById(team.domainId).lean(),
       resourceRows("problems"),
       team.problemId
         ? Resource.findOne({ bucket: "problems", id: team.problemId }).lean()
         : Promise.resolve(null),
-      team.mentorExecId
-        ? Executive.findOne({
-            id: team.mentorExecId,
-            status: "approved",
-            isMentor: true,
-          }).lean()
-        : Promise.resolve(null),
     ]);
-    const mentorAssignments = mentorExecutive
-      ? executiveClubAssignments(mentorExecutive)
-      : [];
-    const mentorDesignationIds = [
-      ...new Set(
-        mentorAssignments
-          .map((assignment) => assignment.designationId)
-          .filter(Boolean),
-      ),
-    ];
-    const [mentorClubs, mentorDesignations] = mentorExecutive
-      ? await Promise.all([
-          Club.find({
-            _id: { $in: executiveClubIds(mentorExecutive) },
-          }).lean(),
-          Promise.all(
-            mentorDesignationIds.map((id) =>
-              Designation.findById(id).lean(),
-            ),
-          ),
-        ])
-      : [null, []];
-    const mentorClubNames = Array.isArray(mentorClubs)
-      ? new Map(mentorClubs.map((club) => [club._id, club.name]))
-      : new Map();
-    const mentorDesignationNames = new Map(
-      mentorDesignations.filter(Boolean).map((designation) => [
-        designation._id,
-        designation.name,
-      ]),
-    );
-    const mentorClubAssignments = mentorAssignments.map((assignment) => ({
-      ...assignment,
-      club: mentorClubNames.get(assignment.clubId) || "",
-      designation:
-        mentorDesignationNames.get(assignment.designationId) || "",
-    }));
-    const mentorClub = mentorClubAssignments
-      .map((assignment) => assignment.club)
-      .filter(Boolean)
-      .join(", ");
     const currentTime = Date.now();
     res.json({
       serverTime: Date.now(),
@@ -2475,18 +2453,7 @@ api.get(
         challenge: challenge.challenge,
         challengeState: challenge.state,
       }),
-      mentor: mentorExecutive
-        ? {
-            name: mentorExecutive.name,
-            email: mentorExecutive.email,
-            club: mentorClub,
-            designation:
-              (mentorClubAssignments[0] &&
-                mentorClubAssignments[0].designation) ||
-              "",
-            clubAssignments: mentorClubAssignments,
-          }
-        : null,
+      mentor: team.mentor || null,
       domain,
       problem:
         problem &&
@@ -2889,29 +2856,22 @@ api.get(
     const site = await siteValue();
     const edition = canonicalEdition(site.edition);
     const challenge = globalChallenge((edition && edition.cfg) || {});
-    const [applications, pendingApproval, approved, pendingExecutives] =
-      await Promise.all([
-        Team.countDocuments(),
-        Team.countDocuments({ approvalStatus: "pending" }),
-        Team.countDocuments({ approvalStatus: "approved" }),
-        Executive.countDocuments({ status: "pending" }),
-      ]);
+    const [applications, pendingApproval, approved] = await Promise.all([
+      Team.countDocuments(),
+      Team.countDocuments({ approvalStatus: "pending" }),
+      Team.countDocuments({ approvalStatus: "approved" }),
+    ]);
     res.json({
       applications,
       pendingApproval,
       approved,
       pendingPayment: await Team.countDocuments({ paymentStatus: "pending" }),
-      pendingExecutives,
       visitors: await SiteVisitor.countDocuments(),
       participants: (await Team.aggregate([
         { $unwind: "$members" },
         { $count: "count" },
       ]))[0]?.count || 0,
       activeChallenges: challenge.state === "running" ? approved : 0,
-      edition: {
-        name: "KQuest " + ((edition && edition.cfg.edition) || "2027"),
-        status: (edition && edition.status) || "unpublished",
-      },
     });
   }),
 );
@@ -2952,30 +2912,6 @@ api.get(
   }),
 );
 api.post(
-  "/admin/teams/:id/mentor",
-  asyncRoute(async (req, res) => {
-    await requireRole(req, "admin");
-    const team = await Team.findOne({
-      id: req.params.id,
-      approvalStatus: "approved",
-    });
-    if (!team) throw fail(404, "Approved team not found.");
-    const execId = req.body.execId ? String(req.body.execId) : "";
-    if (execId) {
-      const executive = await Executive.findOne({
-        id: execId,
-        status: "approved",
-        isMentor: true,
-      }).lean();
-      if (!executive)
-        throw fail(422, "Choose an approved executive who is a mentor.");
-    }
-    team.mentorExecId = execId;
-    await team.save();
-    res.json({ teamId: team.id, mentorExecId: team.mentorExecId });
-  }),
-);
-api.post(
   "/admin/teams/:id/payment",
   asyncRoute(async (req, res) => {
     await requireRole(req, "admin");
@@ -3002,6 +2938,7 @@ api.post(
       !String(req.body.reason || "").trim()
     )
       throw fail(422, "A reason is required.");
+    const mentor = status === "approved" ? validateMentor(req.body.mentor) : null;
     const previousStatus = team.approvalStatus;
     const wasRejected = previousStatus === "rejected";
     const cfgDoc = await Config.findOne({ key: "site" }).lean();
@@ -3030,6 +2967,7 @@ api.post(
       );
     }
     const update = { approvalStatus: status };
+    if (mentor) update.mentor = mentor;
     if (status === "rejected") update.rejectionReason = req.body.reason;
     if (team.teamId) update.teamId = team.teamId;
     const filter = Object.assign(
@@ -3634,52 +3572,22 @@ api.get(
   }),
 );
 api.get(
-  "/admin/editions",
+  "/admin/event",
   asyncRoute(async (req, res) => {
     await requireRole(req, "admin");
     const site = await siteValue(),
       edition = canonicalEdition(site.edition);
-    res.json({
-      current: (edition && edition.id) || null,
-      items: edition ? [edition] : [],
-    });
-  }),
-);
-api.post(
-  "/admin/editions",
-  asyncRoute(async (req, res) => {
-    await requireRole(req, "admin");
-    const year = Number(req.body.edition);
-    if (!Number.isInteger(year) || year < 2027 || year > 9999)
-      throw fail(422, "Enter a valid KQuest edition year.", {
-        edition: "Enter a year from 2027 onwards.",
-      });
-    const site = await siteValue();
-    const edition = {
-      id: randomId("ed"),
-      status: "draft",
-      cfg: Object.assign({}, (site.edition && site.edition.cfg) || {}, {
-        eventName: "KQuest",
-        eventShortName: "KQuest",
-        edition: String(year),
-      }),
-    };
-    site.edition = edition;
-    await Config.updateOne(
-      { key: "site" },
-      { $set: { value: site } },
-      { upsert: true },
-    );
-    res.status(201).json(edition);
+    if (!edition) throw fail(503, "Event settings are not configured.");
+    res.json(edition);
   }),
 );
 api.put(
-  "/admin/editions/:id",
+  "/admin/event",
   asyncRoute(async (req, res) => {
     await requireRole(req, "admin");
     const site = await siteValue();
-    if (!site.edition || site.edition.id !== req.params.id)
-      throw fail(404, "Edition not found.");
+    if (!site.edition)
+      throw fail(503, "Event settings are not configured.");
     site.edition.cfg = Object.assign({}, site.edition.cfg, req.body.cfg || {});
     const year = Number(site.edition.cfg.edition);
     if (!Number.isInteger(year) || year < 2027 || year > 9999)
@@ -3694,22 +3602,6 @@ api.put(
     delete site.edition.cfg.heroHeadline;
     delete site.edition.cfg.heroCTA;
     delete site.edition.cfg.secondaryCTA;
-    await Config.updateOne({ key: "site" }, { $set: { value: site } });
-    res.json(site.edition);
-  }),
-);
-api.post(
-  "/admin/editions/:id/:action",
-  asyncRoute(async (req, res) => {
-    await requireRole(req, "admin");
-    const site = await siteValue();
-    if (!site.edition || site.edition.id !== req.params.id)
-      throw fail(404, "Edition not found.");
-    if (req.params.action === "publish") site.edition.status = "published";
-    else if (req.params.action === "complete") {
-      site.edition.status = "completed";
-      site.edition.cfg.registrationStatus = "closed";
-    } else throw fail(400, "Invalid edition action.");
     await Config.updateOne({ key: "site" }, { $set: { value: site } });
     res.json(site.edition);
   }),
@@ -4073,10 +3965,6 @@ async function start() {
   });
   await Promise.all([
     Team.init(),
-    ReviewForm.init(),
-    TeamReview.init(),
-    RepositoryAnalysis.init(),
-    Executive.init(),
     Account.init(),
     Resource.init(),
     Otp.init(),
@@ -4085,7 +3973,7 @@ async function start() {
     Config.init(),
   ]);
   await backfillPaymentReferenceCanonical();
-  await clearLegacyProfilePhotos();
+  await removeRetiredFeatureData();
   await Config.updateOne(
     { key: "site" },
     {
@@ -4167,24 +4055,6 @@ async function start() {
       { upsert: true },
     ),
   ]);
-  await Promise.all([
-    Club.updateOne(
-      { _id: "cl_tt" },
-      { $setOnInsert: { name: "TechTastic Club" } },
-      { upsert: true },
-    ),
-    Club.updateOne(
-      { _id: "cl_ieee" },
-      { $setOnInsert: { name: "IEEE CIS Student Chapter" } },
-      { upsert: true },
-    ),
-    Designation.updateOne(
-      { _id: "ds_exec" },
-      { $setOnInsert: { name: "Executive Member", priority: 1 } },
-      { upsert: true },
-    ),
-  ]);
-  await initializeExecutiveRows();
   httpServer = app.listen(port, () =>
     console.info(
       "KQuest server listening at http://localhost:" + port,

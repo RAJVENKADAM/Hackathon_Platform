@@ -119,43 +119,12 @@ describe("administrator account deletion", () => {
     );
   });
 
-  it("deletes executive credentials and clears committee and mentor references", async () => {
-    const executive = {
-      id: "exec-1",
-      email: "executive@example.com",
-    };
-    stubAdminSession();
-    vi.spyOn(models.AuditEntry, "create").mockResolvedValue({});
-    vi.spyOn(models.Executive, "findOne").mockReturnValue(query(executive));
-    vi.spyOn(models.Account, "deleteMany").mockResolvedValue({});
-    vi.spyOn(models.Session, "deleteMany").mockResolvedValue({});
-    vi.spyOn(models.Otp, "deleteMany").mockResolvedValue({});
-    vi.spyOn(models.Verification, "deleteMany").mockResolvedValue({});
-    vi.spyOn(models.Team.collection, "updateMany").mockResolvedValue({});
-    vi.spyOn(models.Resource.collection, "updateMany").mockResolvedValue({});
-    vi.spyOn(models.Executive, "deleteOne").mockResolvedValue({});
+  it("does not expose executive-account deletion after retiring the executive portal", async () => {
+    const accountDeletion = vi.spyOn(models.Account, "deleteMany");
 
     const response = await deleteRequest("/admin/executives/exec-1");
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ deleted: true });
-    expect(models.Account.deleteMany).toHaveBeenCalledWith({
-      $or: [
-        { ownerId: "exec-1" },
-        { email: "executive@example.com" },
-      ],
-    });
-    expect(models.Session.deleteMany).toHaveBeenCalledWith({
-      email: "executive@example.com",
-    });
-    expect(models.Team.collection.updateMany).toHaveBeenCalledWith(
-      { mentorExecId: "exec-1" },
-      { $unset: { mentorExecId: "" } },
-    );
-    expect(models.Resource.collection.updateMany).toHaveBeenCalledWith(
-      { bucket: "committees" },
-      { $pull: { "data.members": { execId: "exec-1" } } },
-    );
-    expect(models.Executive.deleteOne).toHaveBeenCalledWith({ id: "exec-1" });
+    expect(response.status).toBe(404);
+    expect(accountDeletion).not.toHaveBeenCalled();
   });
 });

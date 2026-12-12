@@ -2,14 +2,12 @@
 (function (HX) {
   'use strict';
   const { html, raw, icon, $, $$ } = HX;
-  const NAV = [['about.html', 'About', 'about'], ['organisers.html', 'Organisers', 'organisers'], ['faq.html', 'FAQ', 'faq'], ['contact.html', 'Contact', 'contact']];
+  const NAV = [['about.html', 'About', 'about'], ['faq.html', 'FAQ', 'faq'], ['contact.html', 'Contact', 'contact']];
   const PNAV = [['dashboard.html', 'Dashboard', 'layout-dashboard', 'dashboard'], ['team.html', 'Team workspace', 'users', 'team'], ['problems.html', 'Problem statements', 'file-text', 'problems'], ['timeline.html', 'Timeline', 'calendar', 'timeline'], ['challenge.html', 'Challenge', 'timer', 'challenge'], ['github-activity.html', 'GitHub activity', 'github', 'github-activity']];
-  const ENAV = [['members-dashboard.html', 'Members Dashboard', 'layout-dashboard', 'members-dashboard']];
   const ANAV = [
-    ['Overview', [['dashboard.html', 'Dashboard', 'layout-dashboard', 'dashboard'], ['audit.html', 'Audit log', 'history', 'audit']]],
-    ['Event', [['editions.html', 'Editions', 'layers', 'editions'], ['event-editor.html', 'Event editor', 'pencil', 'event-editor'], ['domains.html', 'Domains', 'target', 'domains'], ['problems.html', 'Problems', 'file-text', 'problems'], ['timeline.html', 'Timeline', 'calendar', 'timeline']]],
-    ['People', [['registrations.html', 'Registrations', 'shield-check', 'registrations'], ['teams.html', 'Teams', 'users', 'teams'], ['executives.html', 'Executives', 'user', 'executives'], ['committees.html', 'Committees', 'briefcase', 'committees'], ['mentors.html', 'Mentors', 'graduation-cap', 'mentors']]],
-    ['Review', [['github-review.html', 'GitHub activity', 'github', 'github-review'], ['reviews.html', 'Reviews', 'clipboard-check', 'reviews']]],
+    ['Overview', [['dashboard.html', 'Dashboard', 'layout-dashboard', 'dashboard']]],
+    ['Event', [['event-editor.html', 'Event settings', 'pencil', 'event-editor'], ['domains.html', 'Domains', 'target', 'domains'], ['problems.html', 'Problems', 'file-text', 'problems'], ['timeline.html', 'Timeline', 'calendar', 'timeline']]],
+    ['People', [['registrations.html', 'Registrations', 'shield-check', 'registrations'], ['teams.html', 'Teams', 'users', 'teams']]],
     ['Site', [['content.html', 'Content', 'megaphone', 'content'], ['settings.html', 'Settings', 'sliders', 'settings']]]
   ];
 
@@ -95,7 +93,7 @@
   function bell() { return html`<div class="notif"><button class="btn btn-icon btn-ghost" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="notif-panel" aria-label="Notifications">${icon('bell')}<i class="notif-n" hidden></i></button><div class="notif-panel" id="notif-panel" hidden><header><b>Notifications</b><button class="link-btn" data-readall>Mark all read</button></header><div class="notif-list" aria-live="polite"></div></div></div>`; }
   async function initNotifs() {
     const btn = $('#bell'); if (!btn) return; const panel = $('#notif-panel'), list = $('.notif-list', panel), dot = $('.notif-n', btn);
-    const scope = HX.scope === 'admin' ? 'admin' : HX.scope === 'participant' ? (HX.session.get('role') === 'executive' ? 'executive' : 'participant') : 'public';
+    const scope = HX.scope === 'admin' ? 'admin' : HX.scope === 'participant' ? 'participant' : 'public';
     const readKey = RK + '.' + scope, dismissedKey = 'hx.announce.dismissed.' + scope;
     let items = [];
     const read = () => new Set(HX.store.get(readKey, []));
@@ -153,22 +151,20 @@
   }
 
   function footer() {
-    const f = $('#hx-footer'); if (!f) return; const soc = (HX.site.content || {}).social || {}, orgs = HX.site.organisers || [];
+    const f = $('#hx-footer'); if (!f) return; const soc = (HX.site.content || {}).social || {};
     const socials = Object.keys(soc).filter((k) => soc[k]);
     HX.mount(f, html`<div class="container foot-top"><div class="foot-brand"><div class="foot-word"><i class="brand-k">K</i>Quest ${HX.brand.year()}</div>${(HX.site.content.footer || {}).blurb ? html`<p class="foot-blurb">${HX.site.content.footer.blurb}</p>` : ''}</div>
-      <div class="foot-cols"><div><h4>Event</h4>${NAV.filter((n) => n[2] === 'about' || n[2] === 'organisers').map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div><div><h4>Participate</h4><a href="${HX.url('participant/login.html')}">Login</a>${NAV.filter((n) => n[2] === 'faq').map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div>
+      <div class="foot-cols"><div><h4>Event</h4>${NAV.filter((n) => n[2] === 'about').map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div><div><h4>Participate</h4><a href="${HX.url('participant/login.html')}">Login</a>${NAV.filter((n) => n[2] === 'faq').map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div>
       ${socials.length ? html`<div class="foot-social"><h4>Follow</h4>${socials.map((k) => html`<a href="${soc[k]}" rel="noopener" target="_blank">${k[0].toUpperCase() + k.slice(1)}</a>`)}</div>` : ''}</div></div>
-      <div class="container foot-org"><span class="eyebrow">Organised by</span><ul>${orgs.length ? orgs.map((o) => html`<li>${o.name}</li>`) : html`<li class="muted">Organisers to be announced</li>`}</ul></div>
-      <div class="container foot-bot"><span>© ${new Date().getFullYear()} ${HX.brand.name()}</span><span><a href="${HX.url('organisers.html')}">Organisers</a></span></div>`);
+      <div class="container foot-bot"><span>© ${new Date().getFullYear()} ${HX.brand.name()}</span></div>`);
   }
 
   /* -------- participant shell -------- */
   async function participantShell() {
-    const page = HX.page, executive = HX.session.get('role') === 'executive';
-    const nav = executive ? ENAV : PNAV;
-    HX.mount($('#hx-side'), html`<div class="side-brand">${brandLink(HX.url('index.html'))}</div><nav aria-label="Workspace">${nav.map((n) => html`<a href="${n[0]}" ${page === n[3] ? raw('aria-current="page"') : ''}>${icon(n[2], { size: 18 })}<span>${n[1]}</span></a>`)}</nav><div class="side-foot"><a href="${HX.url('index.html')}">${icon('arrow-left', { size: 14 })} Public site</a></div>`);
-    HX.mount($('#hx-header'), html`<div class="app-top-in"><span class="eyebrow" id="top-team">${executive ? 'Executive workspace' : 'Team workspace'}</span><div class="nav-tools">${bell()}${themeBtn()}<button class="btn btn-ghost btn-sm" data-logout>${icon('log-out', { size: 15 })}<span class="hide-sm">Sign out</span></button></div></div>`);
-    $('[data-logout]').addEventListener('click', async () => { const loginPath = HX.session.get('role') === 'executive' ? 'executive/login.html' : 'participant/login.html'; try { await HX.api.post('/auth/logout'); } catch (e) { HX.toast(e.message, 'err'); return; } HX.session.clear('participant'); HX.session.clear('executive'); HX.session.clear('role'); location.replace(HX.url(loginPath)); });
+    const page = HX.page;
+    HX.mount($('#hx-side'), html`<div class="side-brand">${brandLink(HX.url('index.html'))}</div><nav aria-label="Workspace">${PNAV.map((n) => html`<a href="${n[0]}" ${page === n[3] ? raw('aria-current="page"') : ''}>${icon(n[2], { size: 18 })}<span>${n[1]}</span></a>`)}</nav><div class="side-foot"><a href="${HX.url('index.html')}">${icon('arrow-left', { size: 14 })} Public site</a></div>`);
+    HX.mount($('#hx-header'), html`<div class="app-top-in"><span class="eyebrow" id="top-team">Team workspace</span><div class="nav-tools">${bell()}${themeBtn()}<button class="btn btn-ghost btn-sm" data-logout>${icon('log-out', { size: 15 })}<span class="hide-sm">Sign out</span></button></div></div>`);
+    $('[data-logout]').addEventListener('click', async () => { try { await HX.api.post('/auth/logout'); } catch (e) { HX.toast(e.message, 'err'); return; } HX.session.clear('participant'); HX.session.clear('role'); location.replace(HX.url('participant/login.html')); });
     initNotifs();
   }
 

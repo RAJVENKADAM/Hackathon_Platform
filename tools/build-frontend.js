@@ -10,12 +10,10 @@ const frontendEntries = [
   "contact.html",
   "faq.html",
   "index.html",
-  "organisers.html",
   "problem-statements.html",
   "timeline.html",
   "manage_portal_kquest",
   "assets",
-  "executive",
   "participant",
   "register",
 ];

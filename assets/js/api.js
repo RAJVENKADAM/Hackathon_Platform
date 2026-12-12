@@ -39,35 +39,24 @@
   }
   function mongoPath(path) {
     return path === '/otp/send' || path === '/otp/verify' ||
-      path === '/register/leader' || path === '/register/executive' ||
+      path === '/register/leader' ||
       path === '/auth/registration-status' ||
       path === '/public/site' || path === '/public/domains' || path === '/public/problems' ||
-      path === '/public/visit' || path === '/public/timeline' || path === '/public/faqs' || path === '/public/options' || path === '/public/team' ||
+      path === '/public/visit' || path === '/public/timeline' || path === '/public/faqs' ||
       path === '/notifications' ||
       path.startsWith('/auth/participant/') || path === '/auth/admin/login' ||
       path === '/auth/login' ||
       path === '/auth/logout' || path === '/participant/me' ||
       path === '/auth/session' ||
       path === '/participant/problem' ||
-      path === '/executive/me' || path === '/executive/profile' ||
-      path.startsWith('/executive/github/') ||
-      path === '/admin/stats' || path === '/admin/audit' || path === '/admin/editions' ||
-      path.startsWith('/admin/editions/') || path === '/admin/content' ||
+      path === '/admin/stats' || path === '/admin/event' || path === '/admin/content' ||
       path === '/admin/teams' ||
-      path === '/admin/review-forms' || path.startsWith('/admin/review-forms/') ||
-      path.startsWith('/admin/teams/') || path === '/admin/executives' ||
-      path.startsWith('/admin/executives/') || path.startsWith('/admin/github/') ||
-      path === '/admin/executive-rows' || path.startsWith('/admin/executive-rows/') ||
+      path.startsWith('/admin/teams/') ||
       path === '/admin/domains' || path.startsWith('/admin/domains/') ||
       path === '/admin/problems' || path.startsWith('/admin/problems/') ||
       path === '/admin/timeline' || path.startsWith('/admin/timeline/') ||
       path === '/admin/faqs' || path.startsWith('/admin/faqs/') ||
-      path === '/admin/organisers' || path.startsWith('/admin/organisers/') ||
       path === '/admin/sponsors' || path.startsWith('/admin/sponsors/') ||
-      path === '/admin/faculty' || path.startsWith('/admin/faculty/') ||
-      path === '/admin/clubs' || path.startsWith('/admin/clubs/') ||
-      path === '/admin/designations' || path.startsWith('/admin/designations/') ||
-      path === '/admin/committees' || path.startsWith('/admin/committees/') ||
       path === '/participant/repo' || path === '/participant/github';
   }
 

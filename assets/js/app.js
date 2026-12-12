@@ -1232,9 +1232,7 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
       HX.root +
       (scope === "admin"
         ? "manage_portal_kquest/login.html"
-        : scope === "executive"
-          ? "executive/login.html"
-          : "participant/login.html");
+        : "participant/login.html");
     if (HX.page === "p-admin-login" || authScope === "admin") {
       const apiOrigin = new URL(HX.cfg.apiBaseUrl, location.origin).origin;
       if (apiOrigin !== location.origin) {
