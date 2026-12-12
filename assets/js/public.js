@@ -28,7 +28,11 @@
   const reg = () => HX.url("register/leader.html");
   const dur = () => 24;
   P.homeSkeleton = () => html`
-    <section class="hero home-loading" aria-label="Loading homepage" aria-busy="true">
+    <section
+      class="hero home-loading"
+      aria-label="Loading homepage"
+      aria-busy="true"
+    >
       <div class="hero-grid grid-bg" aria-hidden="true"></div>
       <div class="container hero-in">
         <div class="hero-meta">
@@ -44,10 +48,11 @@
         </p>
         <dl class="hero-dates" aria-hidden="true">
           ${[0, 1].map(
-            () => html`<div class="hero-date home-skel-date">
-              <span class="home-skel-shape home-skel-date-label"></span>
-              <span class="home-skel-shape home-skel-date-value"></span>
-            </div>`,
+            () =>
+              html`<div class="hero-date home-skel-date">
+                <span class="home-skel-shape home-skel-date-label"></span>
+                <span class="home-skel-shape home-skel-date-value"></span>
+              </div>`,
           )}
         </dl>
         <aside class="hero-countdown" aria-hidden="true">
@@ -206,8 +211,7 @@
       if (!value) return "To be announced";
       const start = Date.parse(value);
       if (!Number.isFinite(start)) return HX.fmt.date(value);
-      const end =
-        start + (Number(c.eventDuration) || 24) * 36e5;
+      const end = start + (Number(c.eventDuration) || 24) * 36e5;
       const parts = (timestamp) =>
         Object.fromEntries(
           new Intl.DateTimeFormat("en-IN", {
@@ -230,10 +234,7 @@
     };
     /* Keep the key dates alongside the hero copy on small screens. */
     const dates = [
-      [
-        "Hackathon date",
-        formatEventDateRange(c.eventDate),
-      ],
+      ["Hackathon date", formatEventDateRange(c.eventDate)],
       [
         "Registration deadline",
         c.registrationDeadline
@@ -343,17 +344,23 @@
                           >${String(i + 1).padStart(2, "0")}</span
                         >
                         <span class="domain-entry-copy">
-                        <span class="domain-entry-head">
-                          <span class="domain-entry-label">DOMAIN</span>
-                          <span class="domain-capacity-tag ${d.isFull ? "is-full" : "is-available"}">
-                            ${d.isFull
-                              ? "Full"
-                              : d.availableTeams == null
-                                ? "Available"
-                                : d.availableTeams +
-                                  (d.availableTeams === 1 ? " spot available" : " spots available")}
+                          <span class="domain-entry-head">
+                            <span class="domain-entry-label">DOMAIN</span>
+                            <span
+                              class="domain-capacity-tag ${d.isFull
+                                ? "is-full"
+                                : "is-available"}"
+                            >
+                              ${d.isFull
+                                ? "Full"
+                                : d.availableTeams == null
+                                  ? "Available"
+                                  : d.availableTeams +
+                                    (d.availableTeams === 1
+                                      ? " spot available"
+                                      : " spots available")}
+                            </span>
                           </span>
-                        </span>
                           <strong>${d.name}</strong>
                           <span class="domain-entry-description"
                             >${d.description ||
@@ -388,12 +395,41 @@
                 <strong>3,000</strong>
               </div>
               <div class="prize-banner-copy">
-                <span class="prize-banner-label">A reward for every domain</span>
-                <h2>Prizes</h2>
-                <p>Rupees 3,000 for the winning team in each domain.</p>
-                <span class="prize-banner-hook"
-                  >Build boldly. Your idea could be the next winning solution.</span
+                <span class="prize-banner-label"
+                  >A reward for every domain</span
                 >
+                <h2>Prizes</h2>
+                <p>₹3,000 for the winning team in each domain.</p>
+                <span class="prize-banner-hook"
+                  >Build boldly. Your idea could be the next winning
+                  solution.</span
+                >
+              </div>
+            </div>
+            <div class="prize-perks reveal">
+              <div class="prize-perk">
+                <span class="prize-perk-icon"
+                  >${icon("award", { size: 22 })}</span
+                >
+                <div>
+                  <b>Participant certificate for all</b>
+                  <span
+                    >Every team member receives an official KQuest
+                    certificate.</span
+                  >
+                </div>
+              </div>
+              <div class="prize-perk">
+                <span class="prize-perk-icon"
+                  >${icon("trophy", { size: 22 })}</span
+                >
+                <div>
+                  <b>₹3,000 prize per domain</b>
+                  <span
+                    >The winning team of each domain takes home the cash
+                    prize.</span
+                  >
+                </div>
               </div>
             </div>
           </div>
@@ -605,8 +641,7 @@
                                 )}${e.endTime
                                   ? " – " + HX.fmt.clock12(e.endTime)
                                   : ""}
-                                </span
-                              >`
+                              </span>`
                             : ""}${e.venue
                             ? html`<span
                                 >${icon("map-pin", {
@@ -925,7 +960,9 @@
                 Use branches and pull requests to organise and review team
                 contributions.
               </li>
-              <li>Keep the repository and demonstration resources accessible.</li>
+              <li>
+                Keep the repository and demonstration resources accessible.
+              </li>
               <li>
                 Never expose passwords, API keys, credentials, or sensitive
                 personal information in repositories.
@@ -1252,13 +1289,20 @@
         <section class="section contact-section">
           <div class="container contact-wrap">
             ${people.length
-              ? html`<div class="contact-grid" aria-label="KQuest phone contacts">
+              ? html`<div
+                  class="contact-grid"
+                  aria-label="KQuest phone contacts"
+                >
                   ${people.map(
                     (person) =>
-                      html`<article class="contact-card contact-card--directory">
+                      html`<article
+                        class="contact-card contact-card--directory"
+                      >
                         <div class="contact-card-content">
                           <div class="contact-card-heading">
-                            <span class="contact-card-icon">${icon("user", { size: 20 })}</span>
+                            <span class="contact-card-icon"
+                              >${icon("user", { size: 20 })}</span
+                            >
                             <h2>${person.name}</h2>
                           </div>
                           <a
