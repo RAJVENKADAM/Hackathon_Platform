@@ -8,6 +8,7 @@
     ['Overview', [['dashboard.html', 'Dashboard', 'layout-dashboard', 'dashboard']]],
     ['Event', [['event-editor.html', 'Event settings', 'pencil', 'event-editor'], ['domains.html', 'Domains', 'target', 'domains'], ['problems.html', 'Problems', 'file-text', 'problems'], ['timeline.html', 'Timeline', 'calendar', 'timeline']]],
     ['People', [['registrations.html', 'Registrations', 'shield-check', 'registrations'], ['teams.html', 'Teams', 'users', 'teams']]],
+    ['Monitor', [['github-monitor.html', 'GitHub monitor', 'github', 'github-monitor']]],
     ['Site', [['content.html', 'Content', 'megaphone', 'content'], ['settings.html', 'Settings', 'sliders', 'settings']]]
   ];
 

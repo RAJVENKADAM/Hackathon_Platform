@@ -29,6 +29,8 @@ Before approving a team, an administrator must provide the assigned mentor's nam
 
 The global challenge clock uses the admin-published start time and ends 24 hours later for every team. Team leaders connect a public GitHub repository from their workspace; teams do not submit a separate project form.
 
+The admin GitHub monitor lists every team, supports an on-demand AI summary of repository consistency and inferred system design, and reports exact source-file hash matches against previously scanned team repositories. Source code, README contents, team names, usernames, and commit messages are not sent to the AI provider. Exact matches are human-review leads, not proof of plagiarism; AI-generated authorship cannot be reliably determined. Configure `GROQ_API_KEY` on the server to enable summaries; `GROQ_MODEL` defaults to `openai/gpt-oss-120b`.
+
 ## Project layout
 
 - Root HTML pages are public; `register/` contains the team registration flow, `participant/` contains the team workspace and leader login, and `manage_portal_kquest/` contains the admin console.
@@ -66,7 +68,7 @@ The API in `server.js` backs application/authentication, public content, team ap
 
 ## Render deployment
 
-The recommended deployment is one Render **Web Service** serving both the API and frontend on the same origin. `render.yaml` configures the service, readiness health check, and non-secret defaults; Render prompts for `MONGO_URI`, `PUBLIC_SITE_URL`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD`. Set `PUBLIC_SITE_URL` to the official custom domain when available; the service URL is used for the runtime sitemap if it is omitted. Keep secret values in Render's environment settings, not in Git.
+The recommended deployment is one Render **Web Service** serving both the API and frontend on the same origin. `render.yaml` configures the service, readiness health check, and non-secret defaults; Render prompts for `MONGO_URI`, `PUBLIC_SITE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `GROQ_API_KEY`. Set `PUBLIC_SITE_URL` to the official custom domain when available; the service URL is used for the runtime sitemap if it is omitted. Keep secret values in Render's environment settings, not in Git.
 
 The build command creates an allowlisted `dist/` containing only website pages and assets. The production server serves only this directory, not the repository root. The default frontend API path stays `/api/v1`, session cookies use `SameSite=Lax` and `Secure` in production, and no cross-origin cookie configuration is required for the single-service setup.
 
@@ -76,7 +78,7 @@ For public traffic, proxy the service through a managed WAF/CDN (for example Clo
 
 In the Render dashboard, choose a paid instance and scaling range appropriate to measured traffic, attach the Atlas network access rules to Render's outbound IPs where available, and monitor memory, CPU, response latency, 429/503 rates, and Atlas connections before increasing the maximum instance count. Each instance can use up to the configured MongoDB pool size, so size Atlas capacity for the maximum replica count. A realistic load test against the deployed service and Atlas is still required before an event.
 
-To deploy, push the reviewed source to the configured GitHub repository, then create a Render Blueprint from `render.yaml` or create a Web Service with the same build/start/health-check settings. Select a production plan, enter the four secret environment values in Render, and confirm the `/api/v1/health/ready` check is healthy. Do not deploy the QA screenshots, browser logs, or local probe scripts.
+To deploy, push the reviewed source to the configured GitHub repository, then create a Render Blueprint from `render.yaml` or create a Web Service with the same build/start/health-check settings. Select a production plan, enter the required secret environment values in Render, and confirm the `/api/v1/health/ready` check is healthy. Do not deploy the QA screenshots, browser logs, or local probe scripts.
 
 ## Notes
 - Legacy mock-backed workflows remain available for development but should not be treated as persistent production data.

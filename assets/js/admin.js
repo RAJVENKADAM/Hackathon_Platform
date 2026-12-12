@@ -442,39 +442,64 @@
     await load();
   };
 
-  /* ======================= GitHub Activity ======================= */
-  P['github-review'] = async ({ el }) => {
-    HX.setTitle('GitHub Activity');
-    const teams = (await api.get('/admin/teams', { query: { limit: 200 } })).filter((team) => team.repoUrl);
-    const show = async (id) => {
-      const box = $('#gr', el);
-      HX.mount(box, HX.skeleton(3));
-      const g = await api.get('/admin/github/' + id);
-      const authors = g.commits ? [...new Set(g.commits.map((commit) => commit.author))] : [];
-      const report = g.analysis;
-      HX.mount(box, html`<div class="tiles" style="margin-bottom:20px">${[['Repository', html`<a class="link" href="${g.repo.url}" target="_blank" rel="noopener">${g.repo.fullName}</a>`], ['Default branch', g.repo.defaultBranch], ['Language', g.repo.language || '—'], ['Created', HX.fmt.date(g.repo.createdAt)], ['Last pushed', HX.fmt.dateTime(g.repo.pushedAt)], ['Authors', authors.join(', ') || '—']].map((item) => html`<div class="tile"><span class="l">${item[0]}</span><span class="v" style="font-size:1rem">${item[1]}</span></div>`)}</div>
-        <div class="diff"><section class="panel"><div class="panel-h"><h3>Commit history</h3></div>${g.commits.length ? g.commits.map((commit) => html`<div class="commit">${icon('git-commit', { size: 18 })}<div><b>${commit.message}</b><br><code>${commit.sha.slice(0, 7)}</code> · ${commit.author}</div><small>${HX.fmt.dateTime(commit.date)}</small></div>`) : html`<p class="muted panel-pad">No commits.</p>`}</section>
-        <div class="stack" style="--gap:16px"><section class="panel"><div class="panel-h"><h3>Pushes & branches</h3></div><div class="panel-pad">${g.pushes.map((push) => html`<p style="font-size:.85rem">${push.actor} → <b>${push.branch}</b> · ${push.commits} commit(s) · ${HX.fmt.rel(push.at)}</p>`)}<div class="row" style="margin-top:8px">${g.branches.map((branch) => html`<span class="chip">${branch}</span>`)}</div></div></section><section class="panel"><div class="panel-h"><h3>Latest file changes</h3></div><ul class="list-rows">${g.latestFiles.map((file) => html`<li><span class="mono" style="font-size:.78rem;overflow-wrap:anywhere">${file.name}</span><span class="sub mono">+${file.additions} −${file.deletions}</span></li>`)}</ul></section></div></div>
-        <section class="panel" style="margin-top:20px"><div class="panel-h"><div><h3>Groq judge-style summary</h3><p class="muted">Qualitative and admin-only; no scores, rankings, or team-facing publication.</p></div><button class="btn btn-primary btn-sm" data-analyze-repo="${id}">${icon('sparkles', { size: 14 })} ${report ? 'Analyze again' : 'Analyze repository'}</button></div>
-          ${report ? html`<div class="panel-pad"><div class="row" style="justify-content:space-between"><b>Summary</b><time class="muted">${HX.fmt.dateTime(report.analyzedAt)}</time></div><p style="margin-top:8px">${report.summary}</p><div class="diff" style="margin-top:18px"><div><h4>Strengths observed</h4><ul class="fact-list">${report.strengths.map((item) => html`<li>${item}</li>`)}</ul></div><div><h4>Improvement areas</h4><ul class="fact-list">${report.improvements.map((item) => html`<li>${item}</li>`)}</ul></div></div><ul class="fact-list lim" style="margin-top:16px">${report.limitations.map((item) => html`<li>${item}</li>`)}</ul></div>` : html`<p class="muted panel-pad">Generate an on-demand summary for this repository. The model receives anonymized GitHub metadata only; repository source files are not included.</p>`}
-        </section>`);
+  /* ======================= GitHub monitor ======================= */
+  P['github-monitor'] = async ({ el }) => {
+    HX.setTitle('GitHub monitor');
+    let teams = [], total = 0, selectedId = '', offset = 0;
+    const section = (title, data) => html`<section class="panel"><div class="panel-h"><h3>${title}</h3></div><div class="panel-pad"><p>${data.summary}</p>${data.evidence.length ? html`<ul class="fact-list" style="margin-top:12px">${data.evidence.map((item) => html`<li>${item}</li>`)}</ul>` : ''}</div></section>`;
+    const draw = () => {
+      const selected = teams.find((team) => team.id === selectedId);
+      const report = selected && selected.analysis;
+      HX.mount(el, html`${head('GitHub monitor', 'Monitor every team repository and generate qualitative consistency, code-similarity, and system-design summaries.', html`<button class="btn btn-ghost btn-sm" data-prev ${offset <= 0 ? 'disabled' : ''}>Previous</button><button class="btn btn-ghost btn-sm" data-next ${offset + teams.length >= total ? 'disabled' : ''}>Next</button><button class="btn btn-ghost btn-sm" data-refresh>${icon('refresh-cw', { size: 14 })} Refresh</button>`)}
+        <p class="muted" style="margin:-8px 0 16px">Showing ${total ? offset + 1 : 0}–${offset + teams.length} of ${total} teams. Analyze each connected repository to include it in later cross-team similarity comparisons.</p>
+        ${table([
+          { label: 'Team', render: (team) => html`<span class="cell-main">${team.name}</span><br><span class="cell-sub">${HX.badge(team.approvalStatus, team.approvalStatus === 'approved' ? 'ok' : 'neutral')}</span>` },
+          { label: 'Repository', render: (team) => team.repoUrl ? html`<a class="link" href="${team.repoUrl}" target="_blank" rel="noopener">${team.repoUrl.replace('https://github.com/', '')}</a>` : html`<span class="muted">Not connected</span>` },
+          { label: 'AI summary', render: (team) => team.analysis ? html`<span>${HX.badge('Ready', 'ok')}</span><br><span class="cell-sub">${HX.fmt.dateTime(team.analysis.analyzedAt)}</span>` : html`<span class="muted">Not analyzed</span>` },
+          { label: '', cls: 'actions', render: (team) => html`${team.analysis ? html`<button class="btn btn-ghost btn-sm" data-view="${team.id}">View summary</button>` : ''}<button class="btn btn-primary btn-sm" data-analyze="${team.id}" ${team.repoUrl ? '' : 'disabled'}>${icon('sparkles', { size: 14 })} ${team.analysis ? 'Analyze again' : 'Analyze'}</button>` },
+        ], teams, { icon: 'github', emptyTitle: 'No teams yet', emptyText: 'Registered teams will appear here.' })}
+        ${report ? html`<section class="panel" style="margin-top:20px"><div class="panel-h"><div><h2>${selected.name}</h2><p class="muted">AI summary · ${HX.fmt.dateTime(report.analyzedAt)}</p></div></div><div class="panel-pad"><p>${report.summary}</p>
+          ${report.repositorySignals ? html`<div class="tiles" style="margin:18px 0">${[['Language', report.repositorySignals.primaryLanguage], ['Source files', report.repositorySignals.sourceFileCount], ['Test files', report.repositorySignals.testFileCount], ['Recent commits', report.repositorySignals.recentCommitCount], ['Contributors', report.repositorySignals.contributorCount]].map((item) => html`<div class="tile"><span class="l">${item[0]}</span><span class="v">${item[1]}</span></div>`)}</div>` : ''}
+          <div class="diff" style="margin-top:16px">${section('Code consistency', report.consistency)}${section('Plagiarism / similarity indicators', report.plagiarism)}${section('System design', report.systemDesign)}</div>
+          <section class="panel" style="margin-top:16px"><div class="panel-h"><h3>Exact source-file matches</h3></div><div class="panel-pad"><p class="muted">Exact matches are comparison leads only, not a plagiarism finding. AI-generated authorship cannot be reliably determined.</p>${report.exactMatches && report.exactMatches.length ? html`<ul class="fact-list" style="margin-top:12px">${report.exactMatches.map((match) => html`<li><b>${match.teamName}</b> — ${match.fileCount} matching file(s)${match.examples.map((example) => html`<br><code>${example.targetPath}</code> ↔ <code>${example.otherPath}</code>`)}</li>`)}</ul>` : html`<p style="margin-top:12px">No exact matches found in the previously scanned repositories.</p>`}
+          ${report.comparisonCoverage ? html`<p class="muted" style="margin-top:12px">Compared ${report.comparisonCoverage.scannedRepositories} of ${report.comparisonCoverage.connectedRepositories} other connected repositories. ${report.comparisonCoverage.unscannedRepositories} have not been analyzed yet.</p>` : ''}</div></section>
+          <ul class="fact-list lim" style="margin-top:16px">${report.limitations.map((item) => html`<li>${item}</li>`)}</ul></div></section>` : selected ? html`<div class="panel panel-pad" style="margin-top:20px"><h3>${selected.name}</h3><p class="muted">${selected.repoUrl ? 'Run an AI summary to inspect repository signals.' : 'This team has not connected a GitHub repository.'}</p></div>` : ''}
+      `);
     };
-    HX.mount(el, html`${head('GitHub Activity', 'Inspect repository activity and generate a qualitative judge-style summary for administrators.')}${teams.length ? html`<div class="toolbar"><select class="input" id="gt" aria-label="Team"><option value="">Select a team…</option>${teams.map((team) => html`<option value="${team.id}">${team.name} — ${team.repoUrl.replace('https://github.com/', '')}</option>`)}</select></div><div id="gr">${HX.empty({ icon: 'github', title: 'Select a team', text: 'Choose a team to inspect its public repository.' })}</div>` : HX.empty({ icon: 'github', title: 'No repositories connected', text: 'Teams connect public repositories from their workspace.' })}`);
-    const select = $('#gt', el);
-    if (select) select.addEventListener('change', guard(async () => { if (select.value) await show(select.value); }));
-    HX.on(el, 'click', '[data-analyze-repo]', guard(async (event, button) => {
-      const teamId = button.dataset.analyzeRepo;
-      button.disabled = true;
-      button.classList.add('is-loading');
-      try {
-        await api.post('/admin/github/' + teamId + '/analyze', {});
-        await show(teamId);
-        HX.toast('Repository summary generated', 'ok');
-      } finally {
-        button.disabled = false;
-        button.classList.remove('is-loading');
+    const load = async () => {
+      const result = await api.get('/admin/github-monitor', { query: { limit: 200, offset } });
+      teams = result.teams;
+      total = result.total;
+      if (selectedId && !teams.some((team) => team.id === selectedId))
+        selectedId = '';
+      draw();
+    };
+    HX.on(el, 'click', '[data-refresh]', guard(load));
+    HX.on(el, 'click', '[data-prev]', guard(async () => {
+      offset = Math.max(0, offset - 200);
+      await load();
+    }));
+    HX.on(el, 'click', '[data-next]', guard(async () => {
+      if (offset + teams.length < total) {
+        offset += teams.length;
+        await load();
       }
     }));
+    HX.on(el, 'click', '[data-view]', (event, button) => {
+      selectedId = button.dataset.view;
+      draw();
+    });
+    HX.on(el, 'click', '[data-analyze]', guard(async (event, button) => {
+      await withButtonLoading(button, async () => {
+        const report = await api.post('/admin/github/' + button.dataset.analyze + '/analyze', {});
+        const team = teams.find((item) => item.id === button.dataset.analyze);
+        if (team) team.analysis = report;
+        selectedId = button.dataset.analyze;
+        draw();
+        HX.toast('Repository summary generated', 'ok');
+      });
+    }));
+    await load();
   };
 
   /* ======================= team reviews ======================= */

@@ -30,6 +30,8 @@ services:
         value: "5000"
       - key: GITHUB_REQUEST_TIMEOUT_MS
         value: "10000"
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
       - key: SHUTDOWN_TIMEOUT_MS
         value: "10000"
       - key: HEADERS_TIMEOUT_MS
@@ -45,4 +47,6 @@ services:
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD
+        sync: false
+      - key: GROQ_API_KEY
         sync: false

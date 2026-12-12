@@ -35,10 +35,13 @@ const adm = [
   "timeline",
   "content",
   "settings",
+  "github-monitor",
 ].map((p) => [
   p,
   p,
-  p.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()),
+  p === "github-monitor"
+    ? "GitHub monitor"
+    : p.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()),
 ]);
 const SEO = {
   home: {
@@ -235,7 +238,7 @@ par.forEach(([file, key, title, kind, authRole]) =>
   ),
 );
 adm.forEach(([file, key, title, kind]) =>
-  write("admin", file, page("admin", key, title, kind, "admin")),
+  write("manage_portal_kquest", file, page("admin", key, title, kind, "admin")),
 );
-write("admin", "login", page("admin", "p-admin-login", "Admin sign in", "auth", "participant"));
+write("manage_portal_kquest", "login", page("admin", "p-admin-login", "Admin sign in", "auth", "participant"));
 console.log("pages:", pub.length + reg.length + par.length + adm.length + 1);

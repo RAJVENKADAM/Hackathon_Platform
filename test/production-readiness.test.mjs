@@ -131,6 +131,11 @@ describe("production static frontend package", () => {
           fs.existsSync(path.join(output, "manage_portal_kquest", retiredPage)),
         ).toBe(false);
       }
+      expect(
+        fs.existsSync(
+          path.join(output, "manage_portal_kquest", "github-monitor.html"),
+        ),
+      ).toBe(true);
       expect(fs.existsSync(path.join(output, "admin"))).toBe(false);
       expect(fs.existsSync(path.join(output, "executive"))).toBe(false);
       expect(
@@ -206,6 +211,7 @@ describe("production static frontend package", () => {
         path.join(output, "assets", "js", "navigation.js"),
         "utf8",
       );
+      expect(navigation).toContain("GitHub monitor");
       expect(navigation).not.toContain("our-team.html");
       expect(navigation).not.toContain("nav-more");
       const teamWorkspace = fs.readFileSync(

@@ -26,9 +26,11 @@ const {
 } = require("./production-config");
 const { renderSitemap } = require("./seo-config");
 const {
+  codeFingerprints,
+  exactCodeMatches,
   groqUpstreamFailure,
   normalizeRepoAnalysis,
-  repoReviewSignals,
+  repositoryStructureSignals,
   reviewScores,
 } = require("./review-utils");
 
@@ -265,6 +267,7 @@ const repositoryAnalysisSchema = new mongoose.Schema(
     teamId: { type: String, unique: true, required: true },
     repoUrl: { type: String, required: true },
     report: { type: mongoose.Schema.Types.Mixed, required: true },
+    fingerprints: { type: [mongoose.Schema.Types.Mixed], default: [] },
     updatedAt: { type: Date, default: now },
   },
   { versionKey: false },
@@ -744,7 +747,6 @@ api.use((req, res, next) => {
     path.startsWith("/admin/executive-rows") ||
     path.startsWith("/admin/committees") ||
     path.startsWith("/admin/mentors") ||
-    path.startsWith("/admin/github") ||
     path.endsWith("/mentor") && path.startsWith("/admin/teams/") ||
     path === "/register/executive" ||
     path.startsWith("/executive/") ||
@@ -1288,11 +1290,49 @@ async function githubData(url) {
     latestFiles: [],
   };
 }
-async function groqRepositoryAnalysis(data) {
+async function githubTree(url, branch) {
+  const { owner, repo } = githubCoordinates(url);
+  if (!branch) return { tree: [], truncated: false };
+  const endpoint =
+    "https://api.github.com/repos/" +
+    encodeURIComponent(owner) +
+    "/" +
+    encodeURIComponent(repo) +
+    "/git/trees/" +
+    encodeURIComponent(branch) +
+    "?recursive=1";
+  const upstream = new AbortController();
+  const timeout = setTimeout(() => upstream.abort(), githubTimeoutMs);
+  let response;
+  try {
+    response = await fetch(endpoint, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        "User-Agent": "KQuest-2027",
+      },
+      signal: upstream.signal,
+    });
+  } catch (error) {
+    if (upstream.signal.aborted)
+      throw fail(504, "GitHub did not respond before the configured timeout.");
+    throw fail(502, "GitHub could not provide the repository file tree.");
+  } finally {
+    clearTimeout(timeout);
+  }
+  if (response.status === 404)
+    throw fail(422, "The repository's default branch or file tree was not found.");
+  if (!response.ok)
+    throw fail(502, "GitHub could not provide the repository file tree.");
+  const payload = await response.json();
+  return {
+    tree: Array.isArray(payload.tree) ? payload.tree : [],
+    truncated: payload.truncated === true,
+  };
+}
+async function groqRepositoryAnalysis(evidence) {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey)
     throw fail(503, "Groq analysis is unavailable: GROQ_API_KEY is not configured.");
-  const repositoryActivity = repoReviewSignals(data);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25000);
   let response;
@@ -1307,17 +1347,17 @@ async function groqRepositoryAnalysis(data) {
       body: JSON.stringify({
         model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
         temperature: 0.15,
-        max_tokens: 900,
+        max_tokens: 1200,
         response_format: { type: "json_object" },
         messages: [
           {
             role: "system",
             content:
-              "Act as a neutral hackathon judging assistant. Use only the supplied anonymized GitHub repository metadata to write a concise qualitative summary, 2 to 4 evidence-based strengths, and 2 to 4 constructive improvement areas. Repository activity is not proof of code quality, functionality, project impact, or individual contribution. Do not claim to have inspected source files. Do not score, rate, rank, compare teams, recommend a winner, or mention marks or placements. Return only JSON with string fields summary and arrays strengths and improvements.",
+              "Act as a neutral hackathon repository monitor. The input contains only anonymized aggregate repository structure, activity counts, and exact file-hash match counts. Source code, README contents, team names, usernames, and commit messages are not supplied. Return JSON with string summary and objects consistency, plagiarism, and systemDesign, each containing string summary and string[] evidence. Discuss consistency using only structural/activity signals. For plagiarism, describe exact-file matches only as leads for human review, never as proof; state when comparisons are incomplete. Do not claim to detect AI-generated code because that cannot be reliably determined from these signals. Discuss system design only as tentative inferences from file organization and configuration markers. Do not score, rate, rank, compare overall quality, recommend a winner, or mention marks or placements.",
           },
           {
             role: "user",
-            content: JSON.stringify({ repositoryActivity }),
+            content: JSON.stringify(evidence),
           },
         ],
       }),
@@ -1361,13 +1401,7 @@ async function groqRepositoryAnalysis(data) {
   } catch (error) {
     throw fail(502, "Groq returned a summary in an invalid format.");
   }
-  return Object.assign(normalizeRepoAnalysis(parsed), {
-    analyzedAt: now(),
-    limitations: [
-      "This qualitative summary uses repository metadata only; source files were not sent to Groq or inspected.",
-      "Repository activity alone cannot establish code quality, project functionality, or individual contribution.",
-    ],
-  });
+  return normalizeRepoAnalysis(parsed);
 }
 function publicTeam(team, config) {
   const members = team.members.map((member) => ({
@@ -3361,6 +3395,55 @@ api.delete(
   }),
 );
 api.get(
+  "/admin/github-monitor",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const { limit, offset } = parsePagination(req.query);
+    const [teams, total] = await Promise.all([
+      Team.find()
+        .select({
+          id: 1,
+          name: 1,
+          domainId: 1,
+          repoUrl: 1,
+          approvalStatus: 1,
+          createdAt: 1,
+        })
+        .sort({ createdAt: -1 })
+        .skip(offset)
+        .limit(limit)
+        .lean(),
+      Team.countDocuments(),
+    ]);
+    const teamIds = teams.map((team) => team.id);
+    const analyses = teamIds.length
+      ? await RepositoryAnalysis.find({ teamId: { $in: teamIds } })
+          .select({ teamId: 1, repoUrl: 1, report: 1, updatedAt: 1 })
+          .lean()
+      : [];
+    const analysisByTeam = new Map(
+      analyses.map((analysis) => [analysis.teamId, analysis]),
+    );
+    res.json({
+      total,
+      teams: teams.map((team) => {
+        const analysis = analysisByTeam.get(team.id);
+        return {
+          id: team.id,
+          name: team.name,
+          domainId: team.domainId,
+          repoUrl: team.repoUrl || "",
+          approvalStatus: team.approvalStatus,
+          analysis:
+            analysis && analysis.repoUrl === team.repoUrl
+              ? analysis.report
+              : null,
+        };
+      }),
+    });
+  }),
+);
+api.get(
   "/admin/github/:id",
   asyncRoute(async (req, res) => {
     await requireRole(req, "admin");
@@ -3395,11 +3478,88 @@ api.post(
     if (!team.repoUrl)
       throw fail(409, "Connect a public GitHub repository before analysis.");
     const repository = await githubData(team.repoUrl);
-    const report = await groqRepositoryAnalysis(repository);
+    const treeData = await githubTree(
+      team.repoUrl,
+      repository.repo.defaultBranch,
+    );
+    const fingerprints = codeFingerprints(treeData.tree);
+    const [connectedTeams, storedAnalyses] = await Promise.all([
+      Team.find({
+        id: { $ne: team.id },
+        repoUrl: { $type: "string", $ne: "" },
+      })
+        .select({ id: 1, name: 1, repoUrl: 1 })
+        .limit(200)
+        .lean(),
+      RepositoryAnalysis.find({ teamId: { $ne: team.id } })
+        .select({ teamId: 1, repoUrl: 1, fingerprints: 1 })
+        .sort({ updatedAt: -1 })
+        .limit(100)
+        .lean(),
+    ]);
+    const connectedById = new Map(
+      connectedTeams.map((item) => [item.id, item]),
+    );
+    const comparisons = storedAnalyses
+      .filter(
+        (analysis) =>
+          connectedById.has(analysis.teamId) &&
+          connectedById.get(analysis.teamId).repoUrl === analysis.repoUrl,
+      )
+      .map((analysis) => ({
+        teamId: analysis.teamId,
+        teamName: connectedById.get(analysis.teamId).name,
+        fingerprints: analysis.fingerprints || [],
+      }));
+    const exactMatches = exactCodeMatches(fingerprints, comparisons);
+    const evidence = {
+      repository: Object.assign(
+        repositoryStructureSignals(
+          repository.repo,
+          repository.commits,
+          treeData.tree,
+        ),
+        { treeTruncated: treeData.truncated },
+      ),
+      comparison: {
+        scannedRepositoryCount: comparisons.length,
+        connectedRepositoryCount: connectedTeams.length,
+        exactMatchTeamCount: exactMatches.length,
+        exactMatchFileCount: exactMatches.reduce(
+          (total, match) => total + match.fileCount,
+          0,
+        ),
+      },
+    };
+    const report = Object.assign(await groqRepositoryAnalysis(evidence), {
+      analyzedAt: now(),
+      comparisonCoverage: {
+        scannedRepositories: comparisons.length,
+        connectedRepositories: connectedTeams.length,
+        unscannedRepositories: Math.max(
+          0,
+          connectedTeams.length - comparisons.length,
+        ),
+      },
+      exactMatches,
+      limitations: [
+        "The AI receives repository structure and aggregate activity signals only; source code, README contents, team names, usernames, and commit messages are not sent.",
+        "Exact matching source-file hashes are only review leads, not proof of plagiarism. AI-generated code authorship cannot be reliably determined.",
+        "Cross-team matching covers only other repositories that have already been analyzed and whose repository URL has not changed.",
+        treeData.truncated
+          ? "GitHub truncated the repository file tree, so some files may be missing from the structural and exact-match analysis."
+          : "Repository tree and commit metadata do not establish software quality, functionality, or individual contribution.",
+      ],
+    });
     await RepositoryAnalysis.findOneAndUpdate(
       { teamId: team.id },
       {
-        $set: { repoUrl: team.repoUrl, report, updatedAt: report.analyzedAt },
+        $set: {
+          repoUrl: team.repoUrl,
+          report,
+          fingerprints,
+          updatedAt: report.analyzedAt,
+        },
       },
       { upsert: true, new: true, runValidators: true },
     );

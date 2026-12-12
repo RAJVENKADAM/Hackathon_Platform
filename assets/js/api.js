@@ -52,6 +52,7 @@
       path === '/admin/stats' || path === '/admin/event' || path === '/admin/content' ||
       path === '/admin/teams' ||
       path.startsWith('/admin/teams/') ||
+      path === '/admin/github-monitor' || path.startsWith('/admin/github/') ||
       path === '/admin/domains' || path.startsWith('/admin/domains/') ||
       path === '/admin/problems' || path.startsWith('/admin/problems/') ||
       path === '/admin/timeline' || path.startsWith('/admin/timeline/') ||

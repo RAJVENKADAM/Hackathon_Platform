@@ -5,8 +5,11 @@ import { describe, expect, it } from "vitest";
 const require = createRequire(import.meta.url);
 const {
   containsEvaluationResultLanguage,
+  codeFingerprints,
+  exactCodeMatches,
   groqUpstreamFailure,
   normalizeRepoAnalysis,
+  repositoryStructureSignals,
   repoReviewSignals,
   reviewScores,
 } = require("../review-utils");
@@ -90,21 +93,79 @@ describe("qualitative repository analysis", () => {
     expect(JSON.stringify(signals)).not.toContain("private commit message");
   });
 
-  it("returns qualitative sections and rejects scores or rankings", () => {
+  it("normalizes the three requested repository-review sections", () => {
     const report = normalizeRepoAnalysis({
-      summary: "The public repository shows steady development activity.",
-      strengths: ["Several contributors have committed recently.", "The repository has a clear primary language."],
-      improvements: ["Add clearer project documentation.", "Publish a setup guide for reviewers."],
+      summary: "The repository has a clear, modular structure.",
+      consistency: {
+        summary: "The project has consistent source organization.",
+        evidence: ["Source code is grouped under a common source directory."],
+      },
+      plagiarism: {
+        summary: "No exact source-file matches were found in the scanned peers.",
+        evidence: ["Comparison was limited to previously scanned team repositories."],
+      },
+      systemDesign: {
+        summary: "The repository separates service and UI components.",
+        evidence: ["API, services, and components are organized separately."],
+      },
     });
-    expect(report.strengths).toHaveLength(2);
+    expect(report.consistency.evidence).toHaveLength(1);
     expect(() =>
       normalizeRepoAnalysis({
-        summary: "The project scored 8 out of 10.",
-        strengths: ["Strong teamwork.", "Good structure."],
-        improvements: ["Write docs.", "Add tests."],
+        summary: "Incomplete report.",
       }),
     ).toThrow(/invalid repository summary/i);
     expect(containsEvaluationResultLanguage("ranked first")).toBe(true);
     expect(containsEvaluationResultLanguage("score 8/10")).toBe(true);
+  });
+
+  it("filters source fingerprints and computes exact matches across scanned teams", () => {
+    const files = codeFingerprints([
+      { type: "blob", path: "src/app.ts", sha: "same", size: 400 },
+      { type: "blob", path: "node_modules/pkg/index.js", sha: "ignored", size: 500 },
+      { type: "blob", path: "src/tiny.js", sha: "small", size: 20 },
+      { type: "blob", path: "README.md", sha: "docs", size: 500 },
+    ]);
+    expect(files).toEqual([{ sha: "same", path: "src/app.ts" }]);
+    expect(
+      exactCodeMatches(files, [
+        {
+          teamId: "team-2",
+          teamName: "Other Team",
+          fingerprints: [{ sha: "same", path: "app/app.ts" }],
+        },
+      ]),
+    ).toEqual([
+      {
+        teamId: "team-2",
+        teamName: "Other Team",
+        fileCount: 1,
+        examples: [{ targetPath: "src/app.ts", otherPath: "app/app.ts" }],
+      },
+    ]);
+  });
+
+  it("summarizes repository structure without including file contents or names", () => {
+    const signals = repositoryStructureSignals(
+      { language: "TypeScript" },
+      [{ author: "alice" }, { author: "bob" }],
+      [
+        { type: "blob", path: "src/services/user.ts" },
+        { type: "blob", path: "tests/user.test.ts" },
+        { type: "blob", path: "package.json" },
+        { type: "blob", path: "README.md" },
+      ],
+    );
+    expect(signals).toMatchObject({
+      primaryLanguage: "TypeScript",
+      recentCommitCount: 2,
+      contributorCount: 2,
+      sourceFileCount: 2,
+      testFileCount: 1,
+      configurationMarkers: ["package.json", "readme.md"],
+      architectureSignals: ["services", "src", "tests"],
+    });
+    expect(JSON.stringify(signals)).not.toContain("alice");
+    expect(JSON.stringify(signals)).not.toContain("user.ts");
   });
 });
