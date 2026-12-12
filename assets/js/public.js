@@ -389,9 +389,9 @@
               <div class="kq-fan-under-card" aria-hidden="true">
                 <div class="kq-fan-under-grid"></div>
                 <div class="kq-fan-under-bottom">
-                  <span class="kq-fan-under-badge">₹3,000 × EVERY DOMAIN</span>
+                  <span class="kq-fan-under-badge">₹12,000 TOTAL PRIZE POOL</span>
                   <span class="kq-fan-under-note"
-                    >MULTIPLE DOMAIN PRIZE POOLS</span
+                    >ACROSS ALL DOMAINS</span
                   >
                 </div>
               </div>
@@ -415,7 +415,7 @@
                   <div
                     class="kq-bullion-card"
                     role="img"
-                    aria-label="3,000 rupees cash prize per domain"
+                    aria-label="12,000 rupee total prize pool across all domains"
                   >
                     <div class="kq-bullion-sheen" aria-hidden="true"></div>
                     <div class="kq-bullion-top">
@@ -446,11 +446,11 @@
 
                     <div class="kq-bullion-amount">
                       <span class="kq-bullion-rs" aria-hidden="true">₹</span>
-                      <strong>3,000</strong>
+                      <strong>12,000</strong>
                     </div>
 
                     <div class="kq-bullion-bottom">
-                      <span>CASH PRIZE · EACH DOMAIN</span>
+                      <span>TOTAL CASH PRIZE POOL</span>
                     </div>
                   </div>
 
@@ -462,8 +462,8 @@
                     <h2 class="kq-ticket-title">One winner in every domain</h2>
                     <p class="kq-ticket-desc">
                       Compete strictly within your chosen track. The top-ranked
-                      team in each domain walks away with the ₹3,000 cash
-                      reward.
+                      team in each domain is recognized as a winner, with a
+                      total prize pool of ₹12,000 across all domains.
                     </p>
 
                     <div class="kq-ticket-cert">
