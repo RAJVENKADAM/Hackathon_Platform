@@ -3996,15 +3996,23 @@ app.get(
 );
 app.use(
   "/manage_portal_kquest",
-  express.static(path.join(frontendRoot, "admin"), {
-    dotfiles: "deny",
-    index: false,
-    setHeaders(res, filePath) {
-      if (path.extname(filePath) === ".html")
-        res.setHeader("Cache-Control", "no-store, private");
-      else res.setHeader("Cache-Control", "public, max-age=300");
+  express.static(
+    path.join(
+      frontendRoot,
+      fs.existsSync(path.join(frontendRoot, "manage_portal_kquest"))
+        ? "manage_portal_kquest"
+        : "admin",
+    ),
+    {
+      dotfiles: "deny",
+      index: false,
+      setHeaders(res, filePath) {
+        if (path.extname(filePath) === ".html")
+          res.setHeader("Cache-Control", "no-store, private");
+        else res.setHeader("Cache-Control", "public, max-age=300");
+      },
     },
-  }),
+  ),
 );
 app.use("/admin", (_req, res) =>
   res.status(404).json({ message: "Not found." }),

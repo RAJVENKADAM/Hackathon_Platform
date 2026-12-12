@@ -118,9 +118,12 @@ describe("production static frontend package", () => {
     try {
       const output = buildFrontend(path.join(temporaryRoot, "dist"));
       expect(fs.existsSync(path.join(output, "index.html"))).toBe(true);
-      expect(fs.existsSync(path.join(output, "admin", "reviews.html"))).toBe(
-        true,
-      );
+      expect(
+        fs.existsSync(
+          path.join(output, "manage_portal_kquest", "reviews.html"),
+        ),
+      ).toBe(true);
+      expect(fs.existsSync(path.join(output, "admin"))).toBe(false);
       expect(
         fs.existsSync(
           path.join(output, "participant", "members-dashboard.html"),
@@ -147,7 +150,7 @@ describe("production static frontend package", () => {
       );
       expect(executiveDashboard).toContain('data-auth="executive"');
       const sharedAdminLogin = fs.readFileSync(
-        path.join(output, "admin", "login.html"),
+        path.join(output, "manage_portal_kquest", "login.html"),
         "utf8",
       );
       expect(sharedAdminLogin).toContain('data-page="p-admin-login"');
