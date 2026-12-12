@@ -381,44 +381,42 @@
           </div>
         </section>
 
-        <section class="section kq-ticket-section" aria-label="Prizes">
+        <section class="section kq-fan-section" aria-label="Prizes">
           <div class="container">
-            <div class="kq-ticket-card reveal">
-              <!-- Subtle Architectural Grid Background -->
-              <div class="kq-ticket-grid" aria-hidden="true"></div>
-
-              <!-- Top Header Bar -->
-              <header class="kq-ticket-header">
-                <div class="kq-ticket-label">
-                  <span class="kq-ticket-dot" aria-hidden="true"></span>
-                  <span>PRIZES &amp; RECOGNITION</span>
-                </div>
-                <span class="kq-ticket-track">1 WINNER PER DOMAIN</span>
-              </header>
-
-              <!-- Main Split Content -->
-              <div class="kq-ticket-body">
-                <!-- Left: Stacked Gold Bullion Cards (Hover Animation) -->
-                <div
-                  class="kq-stack-stage"
-                  role="img"
-                  aria-label="3,000 rupees cash prize per domain"
-                >
-                  <!-- Back Stack Card 2 (Deepest) -->
-                  <div
-                    class="kq-bullion-layer kq-bullion-layer--back2"
-                    aria-hidden="true"
-                  ></div>
-                  <!-- Back Stack Card 1 (Middle) -->
-                  <div
-                    class="kq-bullion-layer kq-bullion-layer--back1"
-                    aria-hidden="true"
+            <!-- Isolated Hover Stage (Prevents affecting surrounding sections) -->
+            <div class="kq-fan-wrapper reveal">
+              <!-- Underneath Stacked Card (Fans out bottom-left in a V-shape on hover) -->
+              <div class="kq-fan-under-card" aria-hidden="true">
+                <div class="kq-fan-under-grid"></div>
+                <div class="kq-fan-under-bottom">
+                  <span class="kq-fan-under-badge">₹3,000 × EVERY DOMAIN</span>
+                  <span class="kq-fan-under-note"
+                    >MULTIPLE DOMAIN PRIZE POOLS</span
                   >
-                    <span class="kq-layer-hint">DOMAIN TRACK</span>
-                  </div>
+                </div>
+              </div>
 
-                  <!-- Front Primary Bullion Card -->
-                  <div class="kq-bullion-front">
+              <!-- Main Top Ticket Card (Lifts left side & rotates slightly clockwise on hover) -->
+              <div class="kq-ticket-card">
+                <div class="kq-ticket-grid" aria-hidden="true"></div>
+
+                <!-- Top Header Bar -->
+                <header class="kq-ticket-header">
+                  <div class="kq-ticket-label">
+                    <span class="kq-ticket-dot" aria-hidden="true"></span>
+                    <span>PRIZES &amp; RECOGNITION</span>
+                  </div>
+                  <span class="kq-ticket-track">1 WINNER PER DOMAIN</span>
+                </header>
+
+                <!-- Main Split Content -->
+                <div class="kq-ticket-body">
+                  <!-- Left: Brushed Gold Bullion Card -->
+                  <div
+                    class="kq-bullion-card"
+                    role="img"
+                    aria-label="3,000 rupees cash prize per domain"
+                  >
                     <div class="kq-bullion-sheen" aria-hidden="true"></div>
                     <div class="kq-bullion-top">
                       <span>GRAND PURSE</span>
@@ -455,41 +453,42 @@
                       <span>CASH PRIZE · EACH DOMAIN</span>
                     </div>
                   </div>
-                </div>
 
-                <!-- Perforated Divider with Top & Bottom Notches -->
-                <div class="kq-ticket-divider" aria-hidden="true"></div>
+                  <!-- Perforated Divider with Top & Bottom Notches -->
+                  <div class="kq-ticket-divider" aria-hidden="true"></div>
 
-                <!-- Right: Editorial Copy & Certificate Strip -->
-                <div class="kq-ticket-info">
-                  <h2 class="kq-ticket-title">One winner in every domain</h2>
-                  <p class="kq-ticket-desc">
-                    Compete strictly within your chosen track. The top-ranked
-                    team in each domain walks away with the ₹3,000 cash reward.
-                  </p>
+                  <!-- Right: Editorial Copy & Certificate Strip -->
+                  <div class="kq-ticket-info">
+                    <h2 class="kq-ticket-title">One winner in every domain</h2>
+                    <p class="kq-ticket-desc">
+                      Compete strictly within your chosen track. The top-ranked
+                      team in each domain walks away with the ₹3,000 cash
+                      reward.
+                    </p>
 
-                  <div class="kq-ticket-cert">
-                    <div class="kq-ticket-cert-badge" aria-hidden="true">
-                      <svg
-                        viewBox="0 0 24 24"
-                        width="22"
-                        height="22"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.8"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <circle cx="12" cy="8" r="6" />
-                        <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
-                      </svg>
-                    </div>
-                    <div class="kq-ticket-cert-copy">
-                      <strong>Participant certificate for all</strong>
-                      <span
-                        >Every participant receives an official KQuest
-                        certificate.</span
-                      >
+                    <div class="kq-ticket-cert">
+                      <div class="kq-ticket-cert-badge" aria-hidden="true">
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="22"
+                          height="22"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.8"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <circle cx="12" cy="8" r="6" />
+                          <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+                        </svg>
+                      </div>
+                      <div class="kq-ticket-cert-copy">
+                        <strong>Participant certificate for all</strong>
+                        <span
+                          >Every participant receives an official KQuest
+                          certificate.</span
+                        >
+                      </div>
                     </div>
                   </div>
                 </div>

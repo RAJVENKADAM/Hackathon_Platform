@@ -2837,12 +2837,12 @@
   }
 }
 /* =========================================================
-   KQuest Championship Ticket & Stacked Bullion (kq-ticket-*)
+   KQuest Championship Ticket — V-Fan Money Stack (kq-fan-*)
    ========================================================= */
-.kq-ticket-section {
+.kq-fan-section {
   --kt-bg: #121417;
-  --kt-border: rgba(235, 195, 92, 0.24);
-  --kt-shadow: 0 28px 64px -20px rgba(0, 0, 0, 0.78);
+  --kt-border: rgba(235, 195, 92, 0.26);
+  --kt-shadow: 0 28px 64px -20px rgba(0, 0, 0, 0.8);
   --kt-grid: rgba(255, 255, 255, 0.028);
   --kt-header-line: rgba(255, 255, 255, 0.07);
   --kt-notch-cutout: #0b0c0e;
@@ -2856,18 +2856,21 @@
   --kt-cert-border: rgba(235, 195, 92, 0.22);
   --kt-cert-icon-bg: linear-gradient(145deg, #f7df8b 0%, #d49e2a 100%);
   --kt-cert-icon-fg: #261a04;
+
+  --kt-under-bg: linear-gradient(135deg, #2b220e 0%, #19150b 100%);
+  --kt-under-border: rgba(235, 195, 92, 0.48);
 }
 
-/* Light Mode Theme Adaptation */
-:root[data-theme="light"] .kq-ticket-section,
-body[data-theme="light"] .kq-ticket-section,
-[data-theme="light"] .kq-ticket-section,
-.light-mode .kq-ticket-section,
-.theme-light .kq-ticket-section {
+/* Light Mode Adaptation */
+:root[data-theme="light"] .kq-fan-section,
+body[data-theme="light"] .kq-fan-section,
+[data-theme="light"] .kq-fan-section,
+.light-mode .kq-fan-section,
+.theme-light .kq-fan-section {
   --kt-bg: #ffffff;
-  --kt-border: rgba(182, 132, 24, 0.3);
+  --kt-border: rgba(182, 132, 24, 0.32);
   --kt-shadow:
-    0 22px 50px -18px rgba(32, 24, 8, 0.12), 0 2px 8px rgba(0, 0, 0, 0.04);
+    0 22px 50px -18px rgba(32, 24, 8, 0.14), 0 2px 8px rgba(0, 0, 0, 0.04);
   --kt-grid: rgba(20, 22, 26, 0.032);
   --kt-header-line: rgba(20, 22, 26, 0.08);
   --kt-notch-cutout: #fcfbf8;
@@ -2881,21 +2884,101 @@ body[data-theme="light"] .kq-ticket-section,
   --kt-cert-border: rgba(182, 132, 24, 0.25);
   --kt-cert-icon-bg: linear-gradient(145deg, #f3d26b 0%, #c8911d 100%);
   --kt-cert-icon-fg: #1f1503;
+
+  --kt-under-bg: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  --kt-under-border: rgba(182, 132, 24, 0.55);
 }
 
-/* Outer Ticket Container */
+/* Isolated Stage: Reserves internal space so surrounding sections never move */
+.kq-fan-wrapper {
+  position: relative;
+  padding: 16px 8px 22px;
+}
+
+/* Bottom-Left Stacked Card (Hidden at rest, V-fans on hover) */
+.kq-fan-under-card {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 16px;
+  bottom: 22px;
+  z-index: 1;
+  border-radius: 16px;
+  background: var(--kt-under-bg);
+  border: 1.5px solid var(--kt-under-border);
+  box-shadow: 0 20px 44px -16px rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: flex-end;
+  padding: 0.75rem 1.75rem;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 86% 85%;
+  transform: rotate(0deg) translate(0, 0);
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.26s ease;
+}
+
+.kq-fan-under-grid {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  background-image:
+    linear-gradient(to right, rgba(235, 195, 92, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(235, 195, 92, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.kq-fan-under-bottom {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--kt-gold-text);
+}
+
+.kq-fan-under-badge {
+  padding: 0.2rem 0.55rem;
+  border-radius: 5px;
+  background: rgba(235, 195, 92, 0.16);
+  border: 1px solid rgba(235, 195, 92, 0.35);
+}
+
+/* Main Top Ticket Card (Lifts left edge & tilts slightly right) */
 .kq-ticket-card {
   position: relative;
+  z-index: 2;
   overflow: hidden;
   border-radius: 16px;
   background: var(--kt-bg);
   border: 1px solid var(--kt-border);
   box-shadow: var(--kt-shadow);
   color: var(--kt-title);
+  transform-origin: 86% 90%;
+  transform: rotate(0deg) translateY(0);
   transition:
-    background 0.3s ease,
-    border-color 0.3s ease,
-    box-shadow 0.3s ease;
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.42s ease,
+    border-color 0.3s ease;
+}
+
+/* Hover Trigger: V-Shape Split Between Top Card & Bottom-Left Card */
+.kq-fan-wrapper:hover .kq-ticket-card,
+.kq-fan-wrapper:focus-within .kq-ticket-card {
+  transform: rotate(1.8deg) translateY(-6px);
+  border-color: rgba(235, 195, 92, 0.48);
+  box-shadow: 0 32px 68px -18px rgba(0, 0, 0, 0.85);
+}
+
+.kq-fan-wrapper:hover .kq-fan-under-card,
+.kq-fan-wrapper:focus-within .kq-fan-under-card {
+  opacity: 1;
+  transform: rotate(-2.4deg) translate(-6px, 12px);
 }
 
 /* Subtle Architectural Grid Overlay */
@@ -2952,62 +3035,9 @@ body[data-theme="light"] .kq-ticket-section,
   padding: 2.25rem;
 }
 
-/* =========================================================
-   Left Stacked Money Cards (Isolated Hover — Zero Layout Shift)
-   ========================================================= */
-.kq-stack-stage {
+/* Left Metallic Gold Bullion Card */
+.kq-bullion-card {
   position: relative;
-  width: 100%;
-  /* Fixed padding inside stage reserves exact travel room so nothing outside shifts */
-  padding: 10px 0 14px;
-  cursor: pointer;
-  user-select: none;
-}
-
-/* Hidden Underlying Money Stack Cards (Revealed Only on Hover) */
-.kq-bullion-layer {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 10px;
-  bottom: 14px;
-  border-radius: 14px;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(0) scale(0.98);
-  transition:
-    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.28s ease;
-}
-
-.kq-bullion-layer--back1 {
-  z-index: 1;
-  background: linear-gradient(135deg, #d8ad42 0%, #a97b16 100%);
-  border: 1px solid rgba(255, 236, 179, 0.45);
-  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.55);
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  padding: 0.45rem 1rem;
-}
-
-.kq-layer-hint {
-  font-size: 0.62rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  color: rgba(34, 22, 3, 0.85);
-}
-
-.kq-bullion-layer--back2 {
-  z-index: 0;
-  background: linear-gradient(135deg, #b88b24 0%, #865e0b 100%);
-  border: 1px solid rgba(255, 225, 150, 0.3);
-}
-
-/* Front Metallic Gold Bullion Card */
-.kq-bullion-front {
-  position: relative;
-  z-index: 2;
   overflow: hidden;
   border-radius: 14px;
   padding: 1.55rem 1.75rem;
@@ -3017,13 +3047,8 @@ body[data-theme="light"] .kq-ticket-section,
   box-shadow:
     0 18px 36px -14px rgba(0, 0, 0, 0.65),
     inset 0 1px 0 rgba(255, 255, 255, 0.75);
-  transform: translateY(0);
-  transition:
-    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.36s ease;
 }
 
-/* Diagonal Metallic Sheen */
 .kq-bullion-sheen {
   position: absolute;
   inset: 0;
@@ -3034,33 +3059,12 @@ body[data-theme="light"] .kq-ticket-section,
     transparent 68%
   );
   transform: translateX(-25%);
-  transition: transform 0.6s ease;
+  transition: transform 0.65s ease;
   pointer-events: none;
 }
 
-/* Hover Interaction: Top Card Lifts Up, Stacked Notes Fan Out Beneath */
-.kq-stack-stage:hover .kq-bullion-front,
-.kq-stack-stage:focus-within .kq-bullion-front {
-  transform: translateY(-10px);
-  box-shadow:
-    0 24px 42px -12px rgba(218, 165, 32, 0.38),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
-}
-
-.kq-stack-stage:hover .kq-bullion-sheen {
+.kq-fan-wrapper:hover .kq-bullion-sheen {
   transform: translateX(35%);
-}
-
-.kq-stack-stage:hover .kq-bullion-layer--back1,
-.kq-stack-stage:focus-within .kq-bullion-layer--back1 {
-  opacity: 1;
-  transform: translateY(5px) scale(0.965);
-}
-
-.kq-stack-stage:hover .kq-bullion-layer--back2,
-.kq-stack-stage:focus-within .kq-bullion-layer--back2 {
-  opacity: 0.92;
-  transform: translateY(14px) scale(0.93);
 }
 
 .kq-bullion-top {
@@ -3106,9 +3110,7 @@ body[data-theme="light"] .kq-ticket-section,
   color: #4a330a;
 }
 
-/* =========================================================
-   Perforated Ticket Divider & Cutout Notches
-   ========================================================= */
+/* Perforated Ticket Divider & Cutout Notches */
 .kq-ticket-divider {
   position: relative;
   width: 1px;
@@ -3137,9 +3139,7 @@ body[data-theme="light"] .kq-ticket-section,
   bottom: -49px;
 }
 
-/* =========================================================
-   Right Column: Editorial Headline & Certificate Strip
-   ========================================================= */
+/* Right Column: Editorial Headline & Certificate Strip */
 .kq-ticket-title {
   margin: 0 0 0.75rem;
   font-size: clamp(1.65rem, 3vw, 2.25rem);
@@ -3193,9 +3193,7 @@ body[data-theme="light"] .kq-ticket-section,
   color: var(--kt-desc);
 }
 
-/* =========================================================
-   Responsive Breakpoints
-   ========================================================= */
+/* Responsive Breakpoints */
 @media (max-width: 860px) {
   .kq-ticket-header {
     padding: 0.95rem 1.35rem;
@@ -3207,7 +3205,7 @@ body[data-theme="light"] .kq-ticket-section,
     padding: 1.5rem 1.35rem 1.75rem;
   }
 
-  .kq-stack-stage {
+  .kq-bullion-card {
     max-width: 400px;
   }
 
@@ -3223,6 +3221,14 @@ body[data-theme="light"] .kq-ticket-section,
   .kq-ticket-divider::after {
     display: none;
   }
+
+  .kq-fan-wrapper:hover .kq-ticket-card {
+    transform: rotate(1deg) translateY(-4px);
+  }
+
+  .kq-fan-wrapper:hover .kq-fan-under-card {
+    transform: rotate(-1.4deg) translate(-3px, 10px);
+  }
 }
 
 @media (max-width: 480px) {
@@ -3234,5 +3240,9 @@ body[data-theme="light"] .kq-ticket-section,
 
   .kq-ticket-cert {
     align-items: flex-start;
+  }
+
+  .kq-fan-under-note {
+    display: none;
   }
 }
