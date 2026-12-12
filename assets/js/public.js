@@ -374,6 +374,31 @@
           </div>
         </section>
 
+        <section class="section prize-section" aria-label="Prizes">
+          <div class="container">
+            <div class="prize-banner reveal">
+              <div
+                class="prize-banner-amount"
+                role="img"
+                aria-label="3,000 rupees"
+              >
+                <span aria-hidden="true"
+                  >${icon("indian-rupee", { size: 32 })}</span
+                >
+                <strong>3,000</strong>
+              </div>
+              <div class="prize-banner-copy">
+                <span class="prize-banner-label">A reward for every domain</span>
+                <h2>Prizes</h2>
+                <p>Rupees 3,000 for the winning team in each domain.</p>
+                <span class="prize-banner-hook"
+                  >Build boldly. Your idea could be the next winning solution.</span
+                >
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section class="section">
           <div class="container">
             <div class="section-head reveal">
