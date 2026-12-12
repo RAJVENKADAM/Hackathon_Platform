@@ -11,7 +11,10 @@ if (previousSessionSameSite === undefined)
 else process.env.SESSION_SAMESITE = previousSessionSameSite;
 
 const models = {
+  Account: mongoose.model("Account"),
   Config: mongoose.model("Config"),
+  Domain: mongoose.model("Domain"),
+  Executive: mongoose.model("Executive"),
   Session: mongoose.model("Session"),
   Team: mongoose.model("Team"),
 };
@@ -48,6 +51,75 @@ async function request(method, path, body, cookie) {
 }
 
 describe("retired portals and team approval", () => {
+  it("accepts a six-character team leader password without requiring a section", async () => {
+    vi.spyOn(models.Config, "findOne").mockReturnValue(query(null));
+    vi.spyOn(models.Domain, "findById").mockReturnValue(
+      query({ _id: "dm_ai", reservationsInitialized: true }),
+    );
+    vi.spyOn(models.Domain, "findOneAndUpdate").mockReturnValue(
+      query({ _id: "dm_ai", reservationsInitialized: true }),
+    );
+    vi.spyOn(models.Account, "findOne").mockReturnValue(query(null));
+    vi.spyOn(models.Executive, "findOne").mockReturnValue(query(null));
+    vi.spyOn(models.Team, "findOne").mockReturnValue(query(null));
+    vi.spyOn(models.Team, "create").mockResolvedValue({
+      id: "team-1",
+      ref: "APP-ABC123",
+      name: "Example Team",
+      paymentStatus: "not_required",
+      approvalStatus: "pending",
+    });
+    const accountInsert = vi
+      .spyOn(models.Account, "insertMany")
+      .mockResolvedValue([]);
+
+    const response = await request("POST", "/register/leader", {
+      teamName: "Example Team",
+      teamSize: 1,
+      domainId: "dm_ai",
+      name: "Team Leader",
+      email: "leader@example.com",
+      password: "123456",
+      phone: "5551234567",
+      college: "Example College",
+      department: "Computer Science",
+      year: "3rd year",
+      members: [],
+    });
+
+    expect(response.status).toBe(201);
+    expect(models.Team.create.mock.calls[0][0].members[0]).not.toHaveProperty(
+      "section",
+    );
+    expect(accountInsert.mock.calls[0][0][0]).toMatchObject({
+      email: "leader@example.com",
+      role: "participant",
+    });
+  });
+
+  it("rejects team leader passwords shorter than six characters", async () => {
+    vi.spyOn(models.Config, "findOne").mockReturnValue(query(null));
+
+    const response = await request("POST", "/register/leader", {
+      teamName: "Example Team",
+      teamSize: 1,
+      domainId: "dm_ai",
+      name: "Team Leader",
+      email: "leader@example.com",
+      password: "12345",
+      phone: "5551234567",
+      college: "Example College",
+      department: "Computer Science",
+      year: "3rd year",
+      members: [],
+    });
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
+      fields: { password: expect.stringContaining("6 characters") },
+    });
+  });
+
   it("returns not found for retired audit, edition, review, and executive routes", async () => {
     const retiredRoutes = [
       ["/admin/audit"],

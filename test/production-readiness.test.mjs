@@ -222,6 +222,14 @@ describe("production static frontend package", () => {
       expect(registrationForm).toContain(
         '<meta name="robots" content="noindex,follow">',
       );
+      const registrationScript = fs.readFileSync(
+        path.join(output, "assets", "js", "registration.js"),
+        "utf8",
+      );
+      expect(registrationScript).toContain("minlength: 6");
+      expect(registrationScript).not.toContain(
+        "name: 'section', label: 'Section'",
+      );
       const policy = config.contentSecurityPolicy({ NODE_ENV: "production" });
       const collectHtmlFiles = (directory) =>
         fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

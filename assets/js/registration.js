@@ -178,11 +178,11 @@
 
   const closedView = (el, st) => HX.mount(el, html`<section class="section"><div class="container closed">${HX.empty({ icon: 'lock', title: st.label, text: 'Team registration is not accepting new applications right now. Check back for updates or contact the organisers.', action: '<a class="btn btn-primary" href="' + HX.url('contact.html') + '">Contact organisers</a>' })}</div></section>`);
   const review = (groups) => html`<div class="review" style="grid-column:1/-1">${groups.map((g) => html`<section><h3>${g[0]}</h3><dl class="kv">${g[1].map((r) => html`<dt>${r[0]}</dt><dd>${r[1] == null || r[1] === '' ? '—' : r[1]}</dd>`)}</dl></section>`)}</div>`;
-  const person = (st) => [['Name', st.name], ['Email', st.email], ['Phone', st.phone], ['College', st.college], ['Department', st.department], ['Year', st.year], ['Section', st.section]];
+  const person = (st) => [['Name', st.name], ['Email', st.email], ['Phone', st.phone], ['College', st.college], ['Department', st.department], ['Year', st.year]];
   const personDefs = () => [
     { name: 'name', label: 'Full name', required: true, autocomplete: 'name' }, { name: 'email', label: 'Email address', type: 'email', required: true, autocomplete: 'email' },
     { name: 'phone', label: 'Phone', type: 'tel', required: true, autocomplete: 'tel', hint: '10-digit mobile number' }, { name: 'college', label: 'College', required: true },
-    { name: 'department', label: 'Department', required: true }, { name: 'year', label: 'Year', type: 'select', required: true, options: yr() }, { name: 'section', label: 'Section', required: true, maxlength: 6 }
+    { name: 'department', label: 'Department', required: true }, { name: 'year', label: 'Year', type: 'select', required: true, options: yr() }
   ];
 
   /* ============================= INDEX ============================= */
@@ -262,7 +262,7 @@
           });
           updateCapacity();
         } },
-      { title: 'Team leader', desc: 'Your details and password. This is the only account for your team.', fields: () => personDefs().concat([{ name: 'password', label: 'Password', type: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password', hint: 'Use at least 12 characters.' }, { name: 'confirmPassword', label: 'Confirm password', type: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password' }]),
+      { title: 'Team leader', desc: 'Your details and password. This is the only account for your team.', fields: () => personDefs().concat([{ name: 'password', label: 'Password', type: 'password', required: true, minlength: 6, maxlength: 128, autocomplete: 'new-password', hint: 'Use at least 6 characters.' }, { name: 'confirmPassword', label: 'Confirm password', type: 'password', required: true, minlength: 6, maxlength: 128, autocomplete: 'new-password' }]),
         check: async (s) => {
           if (s.password !== s.confirmPassword) return 'Passwords do not match.';
           const current = await HX.api.post('/auth/registration-status', { email: s.email });
@@ -409,7 +409,7 @@
         render: (s) => html`${review([['Team', [['Team name', s.teamName], ['Size', s.teamSize], ['Domain', (opts.domains.find((d) => d.id === s.domainId) || {}).name]]], ['Team leader', person(s)], ['Members', s.members.length ? s.members.map((m, k) => ['Member ' + (k + 2), m.name + ' · ' + m.email + ' · ' + m.phone]) : [['—', 'No other members']]], ['Payment', [['Reference', s.payRef], ['Date', s.payDate]]]])}` }
     ];
     wizard(el, { title: 'Team leader registration', steps, state: st, draftKey: 'kquest.registration.team-draft', sensitiveStep: 1, submitLabel: 'Submit application', needs: ['Name, email and phone of every member', 'Payment instructions are shown in the Payment step.'],
-      submit: (s) => HX.api.post('/register/leader', { password: s.password, teamName: s.teamName, teamSize: s.teamSize, domainId: s.domainId, name: s.name, email: s.email, phone: s.phone, college: s.college, department: s.department, year: s.year, section: s.section, members: s.members, payment: total() ? { payerName: s.payerName, reference: s.payRef, amount: s.payAmount, date: s.payDate } : null }),
+      submit: (s) => HX.api.post('/register/leader', { password: s.password, teamName: s.teamName, teamSize: s.teamSize, domainId: s.domainId, name: s.name, email: s.email, phone: s.phone, college: s.college, department: s.department, year: s.year, members: s.members, payment: total() ? { payerName: s.payerName, reference: s.payRef, amount: s.payAmount, date: s.payDate } : null }),
       success: (host, r) => {
         HX.mount(host, HX.pendingApplicationView(r.teamName, false));
       } });

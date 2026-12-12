@@ -1069,11 +1069,11 @@ async function hashPassword(password, salt) {
 function validatePassword(password) {
   if (
     typeof password !== "string" ||
-    password.length < 12 ||
+    password.length < 6 ||
     password.length > 128
   ) {
-    throw fail(422, "Use a password between 12 and 128 characters.", {
-      password: "Use at least 12 characters (maximum 128).",
+    throw fail(422, "Use a password between 6 and 128 characters.", {
+      password: "Use at least 6 characters (maximum 128).",
     });
   }
 }
@@ -1845,7 +1845,6 @@ api.post(
       "college",
       "department",
       "year",
-      "section",
     ]);
     validatePassword(body.password);
     const email = String(body.email).trim().toLowerCase();
@@ -1876,7 +1875,6 @@ api.post(
         college: body.college,
         department: body.department,
         year: body.year,
-        section: body.section,
         role: "leader",
       },
     ];
