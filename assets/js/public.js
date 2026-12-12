@@ -381,106 +381,89 @@
           </div>
         </section>
 
-        <section class="section kq-prize-section" aria-label="Prizes">
+        <section class="section kq-gold-section" aria-label="Prizes">
           <div class="container">
-            <div class="kq-prize-vault reveal">
-              <div class="kq-prize-glow" aria-hidden="true"></div>
-              <div class="kq-prize-grid-bg" aria-hidden="true"></div>
+            <div class="kq-gold-plaque reveal">
+              <!-- Architectural Corner Ticks -->
+              <span
+                class="kq-gold-tick kq-gold-tick--tl"
+                aria-hidden="true"
+              ></span>
+              <span
+                class="kq-gold-tick kq-gold-tick--tr"
+                aria-hidden="true"
+              ></span>
+              <span
+                class="kq-gold-tick kq-gold-tick--bl"
+                aria-hidden="true"
+              ></span>
+              <span
+                class="kq-gold-tick kq-gold-tick--br"
+                aria-hidden="true"
+              ></span>
 
-              <div class="kq-prize-main">
-                <!-- Left: Narrative & Value Proposition -->
-                <div class="kq-prize-copy">
-                  <div class="kq-prize-eyebrow">
-                    <span class="kq-prize-dot" aria-hidden="true"></span>
-                    <span>Domain-Wise Reward Pool</span>
-                  </div>
-                  <h2 class="kq-prize-title">Build Boldly. Win Your Track.</h2>
-                  <p class="kq-prize-desc">
-                    Every problem domain has its own independent
-                    championship—meaning your team competes strictly within your
-                    chosen track for the top cash reward.
-                  </p>
-                  <div class="kq-prize-tag-row">
-                    <span class="kq-prize-pill">100% Merit Judged</span>
-                    <span class="kq-prize-pill">Per-Domain Cash Award</span>
-                  </div>
-                </div>
+              <!-- Top Ledger Header -->
+              <header class="kq-gold-ledger">
+                <span class="kq-gold-kicker">KQUEST CHAMPIONSHIP PURSE</span>
+                <span class="kq-gold-edition">ALL DOMAINS ELIGIBLE</span>
+              </header>
 
-                <!-- Right: The Prestige Anchor Card -->
+              <!-- Centerpiece Split -->
+              <div class="kq-gold-center">
                 <div
-                  class="kq-prize-monolith"
+                  class="kq-gold-amount-block"
                   role="img"
                   aria-label="3,000 rupees per domain"
                 >
-                  <div class="kq-prize-monolith-top">
-                    <span class="kq-prize-badge">WINNER PURSE</span>
-                    <svg
-                      class="kq-prize-trophy-mark"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.6"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
+                  <div class="kq-gold-currency-row">
+                    <span class="kq-gold-rupee" aria-hidden="true"
+                      >${icon("indian-rupee", { size: 38 })}</span
                     >
-                      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-                      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-                      <path d="M4 22h16" />
-                      <path
-                        d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"
-                      />
-                      <path
-                        d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"
-                      />
-                      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-                    </svg>
+                    <strong class="kq-gold-digits">3,000</strong>
                   </div>
+                  <div class="kq-gold-stamp">CASH PRIZE · PER DOMAIN</div>
+                </div>
 
-                  <div class="kq-prize-figure">
-                    <span class="kq-prize-currency" aria-hidden="true"
-                      >${icon("indian-rupee", { size: 34 })}</span
-                    >
-                    <strong class="kq-prize-number">3,000</strong>
-                  </div>
+                <div class="kq-gold-divider-v" aria-hidden="true"></div>
 
-                  <div class="kq-prize-monolith-foot">
-                    <span
-                      >Awarded to the winning team in
-                      <strong>each domain</strong></span
-                    >
-                  </div>
+                <div class="kq-gold-editorial">
+                  <h2>Win Your Track.<br />Claim the Purse.</h2>
+                  <p>
+                    Every domain crowns its own champion. Build the sharpest
+                    working prototype in your track to take home the ₹3,000 cash
+                    reward.
+                  </p>
                 </div>
               </div>
 
-              <!-- Bottom: Dual-Track Incentive Strip -->
-              <div class="kq-prize-tracks">
-                <article class="kq-prize-card kq-prize-card--gold">
-                  <div class="kq-prize-card-icon" aria-hidden="true">
-                    ${icon("trophy", { size: 22 })}
+              <!-- Bottom Engraved Perks Row -->
+              <footer class="kq-gold-footer">
+                <div class="kq-gold-item">
+                  <span class="kq-gold-icon" aria-hidden="true"
+                    >${icon("trophy", { size: 20 })}</span
+                  >
+                  <div>
+                    <strong>₹3,000 Domain Winner Award</strong>
+                    <span
+                      >Presented directly to the #1 winning team in every
+                      domain.</span
+                    >
                   </div>
-                  <div class="kq-prize-card-body">
-                    <h3>₹3,000 Cash Prize Per Domain</h3>
-                    <p>
-                      Direct cash prize awarded to the #1 ranked team in every
-                      single hackathon domain.
-                    </p>
-                  </div>
-                </article>
+                </div>
 
-                <article class="kq-prize-card kq-prize-card--neutral">
-                  <div class="kq-prize-card-icon" aria-hidden="true">
-                    ${icon("award", { size: 22 })}
+                <div class="kq-gold-item">
+                  <span class="kq-gold-icon" aria-hidden="true"
+                    >${icon("award", { size: 20 })}</span
+                  >
+                  <div>
+                    <strong>Official Participant Certificate</strong>
+                    <span
+                      >Issued to every registered participant who builds and
+                      submits.</span
+                    >
                   </div>
-                  <div class="kq-prize-card-body">
-                    <h3>Official Certificate for All</h3>
-                    <p>
-                      Every participating team member receives a verified KQuest
-                      certificate from KIOT IT, Techtastic &amp; IEEE CIS.
-                    </p>
-                  </div>
-                </article>
-              </div>
+                </div>
+              </footer>
             </div>
           </div>
         </section>

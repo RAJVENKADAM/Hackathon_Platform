@@ -635,40 +635,41 @@
   animation: prize-drift 7s ease-in-out infinite;
 }
 .prize-float-trophy {
-  width: clamp(110px, 16vw, 190px);
-  right: -18px;
-  bottom: -26px;
-  color: rgba(255, 248, 215, 0.34);
+  width: clamp(120px, 17vw, 210px);
+  right: -22px;
+  top: 50%;
+  margin-top: calc(clamp(120px, 17vw, 210px) / -2);
+  color: rgba(255, 248, 215, 0.3);
   animation-duration: 6.5s;
 }
 .prize-float-coin {
-  width: clamp(26px, 3.4vw, 40px);
-  right: clamp(150px, 22vw, 300px);
-  top: -8px;
-  color: rgba(255, 238, 170, 0.55);
+  width: clamp(24px, 3vw, 38px);
+  left: clamp(30px, 6vw, 70px);
+  bottom: 14px;
+  color: rgba(255, 238, 170, 0.6);
   animation-delay: -1.6s;
 }
 .prize-float-coin2 {
   width: clamp(16px, 2.2vw, 26px);
-  right: clamp(60px, 10vw, 140px);
-  bottom: -6px;
-  color: rgba(255, 238, 170, 0.45);
+  left: clamp(160px, 24vw, 300px);
+  bottom: 20px;
+  color: rgba(255, 238, 170, 0.5);
   animation-delay: -3.4s;
   animation-duration: 8s;
 }
 .prize-float-spark {
   width: clamp(16px, 2.2vw, 26px);
-  left: clamp(190px, 30vw, 430px);
-  top: -8px;
-  color: rgba(255, 248, 210, 0.7);
+  left: clamp(20px, 4vw, 44px);
+  top: 16px;
+  color: rgba(255, 248, 210, 0.8);
   animation-delay: -0.8s;
   animation-duration: 5.5s;
 }
 .prize-float-laurel {
-  width: clamp(64px, 9vw, 104px);
-  left: -14px;
-  bottom: -16px;
-  color: rgba(255, 244, 200, 0.3);
+  width: clamp(70px, 10vw, 120px);
+  right: clamp(20px, 5vw, 70px);
+  top: -14px;
+  color: rgba(255, 244, 200, 0.35);
   animation-delay: -2.5s;
   animation-duration: 9s;
 }
@@ -698,12 +699,24 @@
 .prize-banner-amount {
   position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(6px, 1.2vw, 14px);
+  gap: clamp(2px, 0.6vw, 8px);
   color: #fff6da;
   white-space: nowrap;
   text-shadow: 0 3px 14px rgba(90, 60, 0, 0.45);
+}
+.prize-banner-amount-label {
+  font: 700 clamp(0.62rem, 1vw, 0.78rem) / 1.3 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 243, 200, 0.85);
+}
+.prize-banner-amount-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1vw, 12px);
 }
 .prize-banner-amount > span {
   display: inline-flex;
@@ -711,7 +724,7 @@
   color: #ffe9a8;
 }
 .prize-banner-amount strong {
-  font: 800 clamp(3.5rem, 9vw, 7rem) / 0.95 var(--font-display);
+  font: 800 clamp(4.5rem, 12vw, 9.5rem) / 0.9 var(--font-display);
   letter-spacing: -0.07em;
 }
 .prize-banner-copy {
@@ -743,6 +756,43 @@
 .prize-banner-hook {
   color: rgba(255, 240, 195, 0.8);
   font-size: 0.9rem;
+}
+.prize-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.prize-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 244, 200, 0.55);
+  background: rgba(255, 250, 225, 0.22);
+  backdrop-filter: blur(4px);
+  font: 600 0.78rem/1.2 var(--font-body);
+  letter-spacing: 0.01em;
+  color: #4a3406;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 240, 0.5),
+    0 3px 8px -4px rgba(90, 60, 0, 0.4);
+  transition:
+    transform 0.25s var(--ease),
+    background 0.25s;
+}
+.prize-tag:hover {
+  transform: translateY(-2px) rotate(-1deg);
+  background: rgba(255, 252, 240, 0.4);
+}
+[data-theme="dark"] .prize-tag {
+  border-color: rgba(226, 183, 70, 0.5);
+  background: rgba(120, 85, 10, 0.4);
+  color: #ffedae;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.25);
+}
+[data-theme="dark"] .prize-tag:hover {
+  background: rgba(150, 108, 16, 0.55);
 }
 .prize-perks {
   display: grid;
@@ -2784,5 +2834,241 @@
   }
   .nav-tools {
     min-width: 0;
+  }
+}
+/* =========================================================
+   KQuest Minted Gold Championship Plaque (kq-gold-*)
+   ========================================================= */
+.kq-gold-section {
+  --g-bg: #110f0a;
+  --g-surface: linear-gradient(160deg, #19150d 0%, #0f0d09 100%);
+  --g-foil: linear-gradient(135deg, #f6e299 0%, #d4af37 45%, #aa7c11 100%);
+  --g-foil-text: linear-gradient(180deg, #fff6d1 0%, #e5be53 55%, #b8891e 100%);
+  --g-border: rgba(212, 175, 55, 0.32);
+  --g-hairline: rgba(212, 175, 55, 0.16);
+  --g-tick: #d4af37;
+  --g-text: #f7f3e8;
+  --g-muted: rgba(247, 243, 232, 0.68);
+  --g-accent: #e5be53;
+  --g-stamp-bg: rgba(212, 175, 55, 0.12);
+  --g-shadow:
+    0 28px 60px -24px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(212, 175, 55, 0.12);
+}
+
+/* Light Mode — Warm Champagne & Antique Brass */
+:root[data-theme="light"] .kq-gold-section,
+body[data-theme="light"] .kq-gold-section,
+[data-theme="light"] .kq-gold-section,
+.light-mode .kq-gold-section,
+.theme-light .kq-gold-section {
+  --g-bg: #fcfaf3;
+  --g-surface: linear-gradient(160deg, #fffdf7 0%, #f7f1e1 100%);
+  --g-foil: linear-gradient(135deg, #c99b26 0%, #9e7312 100%);
+  --g-foil-text: linear-gradient(180deg, #8c620a 0%, #5c3e03 100%);
+  --g-border: rgba(168, 124, 24, 0.35);
+  --g-hairline: rgba(168, 124, 24, 0.18);
+  --g-tick: #9e7312;
+  --g-text: #1c1810;
+  --g-muted: #574e3c;
+  --g-accent: #9e7312;
+  --g-stamp-bg: rgba(180, 134, 28, 0.11);
+  --g-shadow:
+    0 22px 48px -20px rgba(92, 62, 3, 0.14), 0 0 0 1px rgba(168, 124, 24, 0.15);
+}
+
+.kq-gold-plaque {
+  position: relative;
+  background: var(--g-surface);
+  border: 1px solid var(--g-border);
+  box-shadow: var(--g-shadow);
+  padding: clamp(1.5rem, 3.5vw, 2.75rem);
+  color: var(--g-text);
+  border-radius: 6px; /* Crisp architectural corners instead of bubbly SaaS radius */
+}
+
+/* Inset Hairline Frame */
+.kq-gold-plaque::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px solid var(--g-hairline);
+  pointer-events: none;
+}
+
+/* Corner Registration Crosshairs */
+.kq-gold-tick {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-color: var(--g-tick);
+  border-style: solid;
+  pointer-events: none;
+}
+.kq-gold-tick--tl {
+  top: 4px;
+  left: 4px;
+  border-width: 2px 0 0 2px;
+}
+.kq-gold-tick--tr {
+  top: 4px;
+  right: 4px;
+  border-width: 2px 2px 0 0;
+}
+.kq-gold-tick--bl {
+  bottom: 4px;
+  left: 4px;
+  border-width: 0 0 2px 2px;
+}
+.kq-gold-tick--br {
+  bottom: 4px;
+  right: 4px;
+  border-width: 0 2px 2px 0;
+}
+
+/* Top Ledger Bar */
+.kq-gold-ledger {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 1.15rem;
+  border-bottom: 1px solid var(--g-hairline);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--g-accent);
+}
+
+/* Centerpiece Split */
+.kq-gold-center {
+  display: grid;
+  grid-template-columns: auto 1px 1fr;
+  gap: clamp(1.5rem, 4vw, 3rem);
+  align-items: center;
+  padding: clamp(1.75rem, 3.5vw, 2.5rem) 0;
+}
+
+.kq-gold-amount-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.kq-gold-currency-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+}
+
+.kq-gold-rupee {
+  color: var(--g-accent);
+  transform: translateY(-6px);
+  display: inline-flex;
+}
+
+.kq-gold-digits {
+  font-size: clamp(3.4rem, 6.5vw, 5rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  background: var(--g-foil-text);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.kq-gold-stamp {
+  margin-top: 0.85rem;
+  padding: 0.32rem 0.75rem;
+  background: var(--g-stamp-bg);
+  border-left: 2px solid var(--g-accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--g-accent);
+}
+
+.kq-gold-divider-v {
+  width: 1px;
+  height: 100%;
+  min-height: 110px;
+  background: var(--g-hairline);
+}
+
+.kq-gold-editorial h2 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.65rem, 3vw, 2.35rem);
+  font-weight: 800;
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+  color: var(--g-text);
+}
+
+.kq-gold-editorial p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--g-muted);
+  max-width: 48ch;
+}
+
+/* Bottom Engraved Footer */
+.kq-gold-footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--g-hairline);
+}
+
+.kq-gold-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+
+.kq-gold-icon {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--g-border);
+  background: var(--g-stamp-bg);
+  color: var(--g-accent);
+  border-radius: 4px;
+}
+
+.kq-gold-item strong {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--g-text);
+  margin-bottom: 0.2rem;
+}
+
+.kq-gold-item span {
+  display: block;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--g-muted);
+}
+
+/* Responsive */
+@media (max-width: 820px) {
+  .kq-gold-center {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .kq-gold-divider-v {
+    width: 100%;
+    height: 1px;
+    min-height: 1px;
+  }
+
+  .kq-gold-footer {
+    grid-template-columns: 1fr;
   }
 }
