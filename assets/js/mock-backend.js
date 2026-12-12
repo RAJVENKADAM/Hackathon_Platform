@@ -349,12 +349,13 @@
     roster.forEach((m, k) => { if (!emailRe.test(String(m.email || ''))) fl['m' + k + '_email'] = 'Enter a valid email'; if (!String(m.name || '').trim()) fl['m' + k + '_name'] = 'Required'; });
     if (Object.keys(fl).length) throw E(422, 'Please correct the highlighted member fields.', fl);
     const taken = emails.find(emailUsed);
-    if (taken) throw E(409, 'This email is already registered or has an application on this platform: ' + taken);
+    if (taken) throw E(409, 'One or more emails in this application are already in use.');
+    const statusToken = uid('st');
     const t = { id: uid('tm'), editionId: ed.id, ref: 'APP-' + Math.random().toString(36).slice(2, 8).toUpperCase(), teamId: null, name: b.teamName.trim(), size, domainId: b.domainId, createdAt: now(),
-      paymentStatus: total > 0 ? 'pending' : 'not_required', approvalStatus: 'pending', payment: total > 0 ? b.payment : null, correction: null, rejectionReason: null,
+      statusToken, paymentStatus: total > 0 ? 'pending' : 'not_required', approvalStatus: 'pending', payment: total > 0 ? b.payment : null, correction: null, rejectionReason: null,
       members: [], roster: roster.map((m) => ({ name: m.name, email: m.email.toLowerCase(), phone: m.phone })), events: [], history: [], mentorExecId: null, problemId: null, customProblem: null, repoUrl: null, challenge: null, submission: null, membershipLocked: false };
     t.members.push(person(b, { role: 'leader' })); t.history.push({ at: now(), text: 'Application submitted with full roster' });
-    db.teams.push(t); save(); return { ref: t.ref, teamName: t.name, fee: total, paymentStatus: t.paymentStatus, approvalStatus: t.approvalStatus };
+    db.teams.push(t); save(); return { ref: t.ref, teamName: t.name, fee: total, paymentStatus: t.paymentStatus, approvalStatus: t.approvalStatus, statusToken };
   });
   R('POST', '/register/executive', (c) => {
     const b = c.body; req(b, ['name', 'email', 'year', 'section']);
@@ -374,8 +375,24 @@
     if (b.linkedinUrl && !LINKEDIN_PROFILE_RE.test(String(b.linkedinUrl).trim())) fl.linkedinUrl = 'Enter a valid LinkedIn profile URL.';
     fail(fl); useToken(b.verificationToken, b.email, 'register');
     if (emailUsed(b.email)) throw E(409, 'This email is already registered or has an application on this platform.');
-    const x = { id: uid('ex'), name: b.name.trim().toUpperCase(), email: b.email.toLowerCase(), linkedinUrl: String(b.linkedinUrl || '').trim().replace(/\/$/, ''), clubId: clubAssignments[0].clubId, clubIds, clubAssignments, designationId: clubAssignments[0].designationId, year: b.year, section: b.section, status: 'pending', visible: true, order: db.executives.length + 1, isMentor: false, createdAt: now() };
-    db.executives.push(x); save(); return { status: 'pending', name: x.name };
+    const statusToken = uid('st');
+    const x = { id: uid('ex'), name: b.name.trim().toUpperCase(), email: b.email.toLowerCase(), statusToken, linkedinUrl: String(b.linkedinUrl || '').trim().replace(/\/$/, ''), clubId: clubAssignments[0].clubId, clubIds, clubAssignments, designationId: clubAssignments[0].designationId, year: b.year, section: b.section, status: 'pending', visible: true, order: db.executives.length + 1, isMentor: false, createdAt: now() };
+    db.executives.push(x); save(); return { status: 'pending', name: x.name, statusToken };
+  });
+  R('POST', '/auth/registration-status', (c) => {
+    const token = String(c.body.statusToken || '');
+    const team = db.teams.find((item) => item.statusToken === token);
+    if (team)
+      return {
+        registered: true,
+        role: 'participant',
+        status: team.approvalStatus,
+        paymentStatus: team.paymentStatus
+      };
+    const executive = db.executives.find((item) => item.statusToken === token);
+    if (executive)
+      return { registered: true, role: 'executive', status: executive.status };
+    return { registered: false, checkable: false };
   });
 
   /* ---- auth ---- */

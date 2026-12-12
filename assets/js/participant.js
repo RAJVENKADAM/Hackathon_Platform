@@ -77,7 +77,7 @@
         HX.session.clear("role");
     }
     const destinations = {
-      admin: "admin/dashboard.html",
+      admin: "manage_portal_kquest/dashboard.html",
       executive: "participant/members-dashboard.html",
       participant: "participant/dashboard.html",
     };
@@ -182,7 +182,7 @@
         HX.session.set("role", result.role);
         HX.session.set(result.role);
         if (result.role === "admin") {
-          location.href = HX.url("admin/dashboard.html");
+          location.href = HX.url("manage_portal_kquest/dashboard.html");
           return;
         }
         if (result.role === "executive") {

@@ -5,7 +5,7 @@
   const P = HX.pages;
   const yr = () => HX.cfg.yearOptions;
   const nextSteps = (items) => html`<ol class="next-list">${items.map((s) => html`<li><div><b>${s[0]}</b><p>${s[1]}</p></div></li>`)}</ol>`;
-  const watchApprovalStatus = (host, email, initial, render, hasPending) => {
+  const watchApprovalStatus = (host, statusToken, initial, render, hasPending) => {
     let checking = false, lastChecked = 0, pending = hasPending(initial);
     let timer;
     const check = async (button) => {
@@ -14,7 +14,7 @@
       lastChecked = Date.now();
       if (button) { button.disabled = true; button.classList.add('is-loading'); }
       try {
-        const status = await HX.api.post('/auth/registration-status', { email });
+        const status = await HX.api.post('/auth/registration-status', { statusToken });
         if (!status.registered) throw new Error('No application was found for this email.');
         render(status);
         pending = hasPending(status);
@@ -336,7 +336,7 @@
               );
               return;
             }
-            if (!changed && ['available', 'checking', 'invalid', 'taken'].includes(check.status))
+            if (!changed && ['available', 'checking', 'invalid', 'taken', 'unverified'].includes(check.status))
               return;
             if (!changed && check.status === 'error') return;
 
@@ -347,12 +347,18 @@
               check.timer = null;
               getMemberEmailStatus(email).then((result) => {
                 if (check.request !== request || normalizeEmail(input.value) !== email) return;
-                check.status = result.registered ? 'taken' : 'available';
+                check.status = result.registered
+                  ? 'taken'
+                  : result.checkable === false
+                    ? 'unverified'
+                    : 'available';
                 showEmailStatus(
                   input,
                   result.registered
                     ? result.message || 'This email is already registered or has an application on this platform.'
-                    : 'Email is available.',
+                    : result.checkable === false
+                      ? 'Availability is checked when you submit.'
+                      : 'Email is available.',
                   check.status
                 );
               }).catch((error) => {
@@ -447,7 +453,7 @@
             : 'Your application status updates automatically when the admin reviews it.';
         };
         render(r);
-        watchApprovalStatus(host, state.email, r, render, (status) => status.status === 'pending');
+        watchApprovalStatus(host, r.statusToken, r, render, (status) => status.status === 'pending');
       } });
   };
 })(window.HX);

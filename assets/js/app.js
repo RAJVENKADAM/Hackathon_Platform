@@ -1231,7 +1231,7 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
     const loginPath = (scope) =>
       HX.root +
       (scope === "admin"
-        ? "admin/login.html"
+        ? "manage_portal_kquest/login.html"
         : scope === "executive"
           ? "executive/login.html"
           : "participant/login.html");

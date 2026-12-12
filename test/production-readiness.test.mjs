@@ -272,6 +272,43 @@ describe("production static frontend package", () => {
   });
 });
 
+describe("administrator portal path", () => {
+  it("serves admin pages from the private path and hides the old URL", async () => {
+    const listener = server.app.listen(0);
+    await new Promise((resolve) => listener.once("listening", resolve));
+    const { port } = listener.address();
+    try {
+      const portal = await fetch(
+        `http://127.0.0.1:${port}/manage_portal_kquest`,
+        { redirect: "manual" },
+      );
+      expect(portal.status).toBe(308);
+      expect(portal.headers.get("location")).toBe(
+        "/manage_portal_kquest/login.html",
+      );
+
+      const login = await fetch(
+        `http://127.0.0.1:${port}/manage_portal_kquest/login.html`,
+      );
+      expect(login.status).toBe(200);
+      expect(await login.text()).toContain('data-page="p-admin-login"');
+
+      const dashboard = await fetch(
+        `http://127.0.0.1:${port}/manage_portal_kquest/dashboard.html`,
+      );
+      expect(dashboard.status).toBe(200);
+      expect(await dashboard.text()).toContain('data-auth="admin"');
+
+      const oldPath = await fetch(
+        `http://127.0.0.1:${port}/admin/login.html`,
+      );
+      expect(oldPath.status).toBe(404);
+    } finally {
+      await new Promise((resolve) => listener.close(resolve));
+    }
+  });
+});
+
 describe("security response headers", () => {
   it("adds a strict script policy and baseline security headers", () => {
     const calls = [];

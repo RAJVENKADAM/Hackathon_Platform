@@ -188,7 +188,7 @@
     sideToggle.addEventListener('click', () => setSide(!document.body.classList.contains('side-open')));
     $('#main').addEventListener('click', () => setSide(false));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setSide(false); });
-    $('[data-logout]').addEventListener('click', async () => { try { await HX.api.post('/auth/logout'); } catch (e) { HX.toast(e.message, 'err'); return; } HX.session.clear('admin'); HX.session.clear('role'); location.replace(HX.url('admin/login.html')); });
+    $('[data-logout]').addEventListener('click', async () => { try { await HX.api.post('/auth/logout'); } catch (e) { HX.toast(e.message, 'err'); return; } HX.session.clear('admin'); HX.session.clear('role'); location.replace(HX.url('manage_portal_kquest/login.html')); });
     initNotifs();
   }
 

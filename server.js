@@ -195,6 +195,7 @@ const teamSchema = new mongoose.Schema(
     members: { type: [memberSchema], required: true },
     payment: { type: mongoose.Schema.Types.Mixed, default: null },
     paymentReferenceCanonical: { type: String, select: false },
+    statusTokenHash: { type: String, select: false },
     paymentStatus: {
       type: String,
       enum: ["pending", "verified", "rejected", "not_required"],
@@ -272,6 +273,7 @@ const executiveSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
+    statusTokenHash: { type: String, select: false },
     clubId: String,
     clubIds: { type: [String], default: undefined },
     clubAssignments: [
@@ -1917,13 +1919,9 @@ api.post(
       people.map((person) => person.email),
     );
     if (existingEmail)
-      throw fail(
-        409,
-        "The email " +
-          existingEmail +
-          " is already registered or has an application on this platform.",
-      );
+      throw fail(409, "One or more emails in this application are already in use.");
     const salt = crypto.randomBytes(16).toString("hex");
+    const statusToken = crypto.randomBytes(32).toString("base64url");
     let team;
     let reservationHeld = false;
     try {
@@ -1939,6 +1937,7 @@ api.post(
         members: people,
         payment,
         paymentReferenceCanonical,
+        statusTokenHash: digest(statusToken),
         paymentStatus: total > 0 ? "pending" : "not_required",
         approvalStatus: "pending",
       });
@@ -1962,6 +1961,7 @@ api.post(
         fee: total,
         paymentStatus: team.paymentStatus,
         approvalStatus: team.approvalStatus,
+        statusToken,
       });
     } catch (error) {
       if (team) {
@@ -2091,18 +2091,15 @@ api.post(
     const linkedinUrl = normalizeLinkedinUrl(body.linkedinUrl);
     const existingEmail = await findExistingPlatformEmail([email]);
     if (existingEmail)
-      throw fail(
-        409,
-        "The email " +
-          existingEmail +
-          " is already registered or has an application on this platform.",
-      );
+      throw fail(409, "An email in this application is already in use.");
+    const statusToken = crypto.randomBytes(32).toString("base64url");
     let application;
     try {
       application = await Executive.create({
         id: randomId("ex"),
         name: String(body.name).trim().toUpperCase(),
         email,
+        statusTokenHash: digest(statusToken),
         clubId: clubIds[0],
         clubIds,
         clubAssignments,
@@ -2122,7 +2119,11 @@ api.post(
       });
       res
         .status(201)
-        .json({ status: application.status, name: application.name });
+        .json({
+          status: application.status,
+          name: application.name,
+          statusToken,
+        });
     } catch (error) {
       if (application) await Executive.deleteOne({ id: application.id });
       if (error.code === 11000)
@@ -2265,74 +2266,28 @@ api.post(
   "/auth/registration-status",
   registrationRateLimiter,
   asyncRoute(async (req, res) => {
-    const email = String(req.body.email || "")
-      .trim()
-      .toLowerCase();
-    validateEmail(email);
-    const configuredAdminEmail = String(process.env.ADMIN_EMAIL || "")
-      .trim()
-      .toLowerCase();
-    if (configuredAdminEmail && email === configuredAdminEmail)
-      return res.json({
-        registered: true,
-        role: "admin",
-        status: "active",
-        message:
-          "This email is already registered for an administrator account.",
-      });
-    const [account, team, executive] = await Promise.all([
-      Account.findOne({ email }).lean(),
-      Team.findOne({ "members.email": email }).lean(),
-      Executive.findOne({ email }).lean(),
+    const token = req.body.statusToken;
+    if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token))
+      return res.json({ registered: false, checkable: false });
+    const tokenHash = digest(token);
+    const [team, executive] = await Promise.all([
+      Team.findOne({ statusTokenHash: tokenHash }).lean(),
+      Executive.findOne({ statusTokenHash: tokenHash }).lean(),
     ]);
-    if (!account && !team && !executive) return res.json({ registered: false });
-    if (account && account.role === "participant" && team)
+    if (team)
       return res.json({
         registered: true,
-        role: account.role,
+        role: "participant",
         status: team.approvalStatus,
         paymentStatus: team.paymentStatus,
-        teamName: team.name,
-        teamId: team.teamId || "",
-        message:
-          team.approvalStatus === "approved"
-            ? "This email is already approved. Sign in."
-            : "This team application is " + team.approvalStatus + ".",
-      });
-    if (account && account.role === "member" && team)
-      return res.json({
-        registered: true,
-        role: account.role,
-        status: team.approvalStatus,
-        teamName: team.name,
-        message:
-          "This email is already on a team roster. Only the team leader can sign in.",
       });
     if (executive)
       return res.json({
         registered: true,
-        role: account && account.role,
+        role: "executive",
         status: executive.status,
-        message:
-          "An executive application for this email is " +
-          executive.status +
-          ".",
       });
-    if (team)
-      return res.json({
-        registered: true,
-        role: "member",
-        status: team.approvalStatus,
-        teamName: team.name,
-        message:
-          "This email is already on a team roster. Only the team leader can sign in.",
-      });
-    res.json({
-      registered: true,
-      role: account.role,
-      status: "pending",
-      message: "An application already exists for this email.",
-    });
+    res.json({ registered: false, checkable: false });
   }),
 );
 api.post(
@@ -4035,6 +3990,25 @@ app.get("/sitemap.xml", (req, res) => {
 app.get("/favicon.ico", (req, res) => {
   res.redirect(308, "/assets/images/branding/logo.png");
 });
+app.get(
+  ["/manage_portal_kquest", "/manage_portal_kquest/"],
+  (req, res) => res.redirect(308, "/manage_portal_kquest/login.html"),
+);
+app.use(
+  "/manage_portal_kquest",
+  express.static(path.join(frontendRoot, "admin"), {
+    dotfiles: "deny",
+    index: false,
+    setHeaders(res, filePath) {
+      if (path.extname(filePath) === ".html")
+        res.setHeader("Cache-Control", "no-store, private");
+      else res.setHeader("Cache-Control", "public, max-age=300");
+    },
+  }),
+);
+app.use("/admin", (_req, res) =>
+  res.status(404).json({ message: "Not found." }),
+);
 app.use(
   express.static(frontendRoot, {
     dotfiles: "deny",

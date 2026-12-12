@@ -750,72 +750,53 @@ describe("sessions, registrations, and admin team review", () => {
     expect(team.teamId).toBeUndefined();
   });
 
-  it("returns the latest executive approval status for status refreshes", async () => {
-    vi.spyOn(models.Account, "findOne").mockReturnValue(
-      query({ role: "executive" }),
-    );
-    vi.spyOn(models.Team, "findOne").mockReturnValue(query(null));
-    vi.spyOn(models.Executive, "findOne").mockReturnValue(
-      query({ status: "approved" }),
-    );
-
-    const response = await request("POST", "/auth/registration-status", {
-      email: "alex@example.com",
+  it("does not disclose registration status when only an email is provided", async () => {
+    const accountLookup = vi.spyOn(models.Account, "findOne");
+    const teamLookup = vi.spyOn(models.Team, "findOne");
+    const executiveLookup = vi.spyOn(models.Executive, "findOne");
+    const registered = await request("POST", "/auth/registration-status", {
+      email: "admin@example.com",
     });
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      registered: true,
-      role: "executive",
-      status: "approved",
+    expect(await registered.json()).toEqual({
+      registered: false,
+      checkable: false,
     });
+    expect(accountLookup).not.toHaveBeenCalled();
+    expect(teamLookup).not.toHaveBeenCalled();
+    expect(executiveLookup).not.toHaveBeenCalled();
   });
 
-  it("reports the configured administrator email as already registered", async () => {
-    const previousEmail = process.env.ADMIN_EMAIL;
-    process.env.ADMIN_EMAIL = "admin@example.com";
-    try {
-      const response = await request("POST", "/auth/registration-status", {
-        email: " ADMIN@example.com ",
-      });
-
-      expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({
-        registered: true,
-        role: "admin",
-        status: "active",
-      });
-    } finally {
-      if (previousEmail === undefined) delete process.env.ADMIN_EMAIL;
-      else process.env.ADMIN_EMAIL = previousEmail;
-    }
-  });
-
-  it("returns the latest approved team and payment status for status refreshes", async () => {
-    vi.spyOn(models.Account, "findOne").mockReturnValue(
-      query({ role: "participant" }),
-    );
-    vi.spyOn(models.Team, "findOne").mockReturnValue(
-      query({
-        approvalStatus: "approved",
-        paymentStatus: "verified",
-        name: "Example Team",
-        teamId: "T27-001",
-      }),
+  it("returns application status only when a valid capability token is provided", async () => {
+    const statusToken = "a".repeat(43);
+    const tokenHash = crypto
+      .createHash("sha256")
+      .update(statusToken)
+      .digest("hex");
+    vi.spyOn(models.Team, "findOne").mockImplementation((criteria) =>
+      query(
+        criteria.statusTokenHash === tokenHash
+          ? {
+              approvalStatus: "approved",
+              paymentStatus: "verified",
+              name: "Private Team Name",
+              teamId: "T27-001",
+            }
+          : null,
+      ),
     );
     vi.spyOn(models.Executive, "findOne").mockReturnValue(query(null));
 
     const response = await request("POST", "/auth/registration-status", {
-      email: "alex@example.com",
+      statusToken,
     });
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
+    expect(await response.json()).toEqual({
       registered: true,
       role: "participant",
       status: "approved",
       paymentStatus: "verified",
-      teamId: "T27-001",
     });
   });
 
@@ -949,10 +930,15 @@ describe("sessions, registrations, and admin team review", () => {
     });
 
     expect(response.status).toBe(201);
-    expect(await response.json()).toMatchObject({
+    const result = await response.json();
+    expect(result).toMatchObject({
       status: "pending",
       name: "ALEX EXAMPLE",
     });
+    expect(result.statusToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(createExecutive.mock.calls[0][0].statusTokenHash).toBe(
+      crypto.createHash("sha256").update(result.statusToken).digest("hex"),
+    );
     expect(createExecutive).toHaveBeenCalledWith(
       expect.objectContaining({
         clubId: "club-1",
@@ -996,8 +982,8 @@ describe("sessions, registrations, and admin team review", () => {
     });
 
     expect(response.status).toBe(409);
-    expect((await response.json()).message).toContain(
-      "already registered or has an application",
+    expect((await response.json()).message).toBe(
+      "An email in this application is already in use.",
     );
     expect(createExecutive).not.toHaveBeenCalled();
   });
@@ -1024,8 +1010,8 @@ describe("sessions, registrations, and admin team review", () => {
       });
 
       expect(response.status).toBe(409);
-      expect((await response.json()).message).toContain(
-        "already registered or has an application",
+      expect((await response.json()).message).toBe(
+        "An email in this application is already in use.",
       );
       expect(createExecutive).not.toHaveBeenCalled();
     } finally {
@@ -1440,8 +1426,8 @@ describe("sessions, registrations, and admin team review", () => {
     });
 
     expect(response.status).toBe(409);
-    expect((await response.json()).message).toContain(
-      "already registered or has an application",
+    expect((await response.json()).message).toBe(
+      "One or more emails in this application are already in use.",
     );
     expect(createTeam).not.toHaveBeenCalled();
   });
