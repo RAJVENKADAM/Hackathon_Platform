@@ -931,6 +931,7 @@
         return;
       }
       refreshInFlight = true;
+      let conflictRetries = 0;
       do {
         refreshQueued = false;
         try {
@@ -943,7 +944,10 @@
             draw();
           }
         } catch (error) {
-          if (!data) renderFailure(error);
+          if (error.status === 409 && conflictRetries < 1) {
+            conflictRetries += 1;
+            refreshQueued = true;
+          } else if (!data) renderFailure(error);
           else HX.toast(error.message, "err");
         }
       } while (refreshQueued);
@@ -1083,7 +1087,8 @@
           HX.setClock(result.serverTime);
           activeOperator = null;
         } catch (error) {
-          HX.toast(error.message, "err");
+          if (error.status === 409) activeOperator = null;
+          else HX.toast(error.message, "err");
         } finally {
           actionPending = false;
           await refresh();
@@ -1110,7 +1115,12 @@
           data.session = result.session;
           HX.setClock(result.serverTime);
         } catch (error) {
-          HX.toast(error.message, "err");
+          if (error.status === 409) {
+            selectedStart = null;
+            activeOperator = null;
+          } else {
+            HX.toast(error.message, "err");
+          }
         } finally {
           actionPending = false;
           await refresh();
