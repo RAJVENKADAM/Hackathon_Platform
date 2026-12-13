@@ -63,6 +63,18 @@
       path === '/participant/repo' || path === '/participant/github';
   }
 
+  function apiBaseUrl() {
+    const configured = String(HX.cfg.apiBaseUrl || '').trim();
+    if (!configured || configured === '/') return '/api/v1';
+    const base = configured.replace(/\/+$/, '');
+    if (/^https?:\/\//i.test(base)) {
+      const url = new URL(base);
+      const pathname = url.pathname.replace(/\/+$/, '');
+      return url.origin + (pathname || '/api/v1');
+    }
+    return base || '/api/v1';
+  }
+
   async function request(method, path, o) {
     o = o || {};
     try {
@@ -77,7 +89,8 @@
         const body = o.body ? await toMeta(o.body) : undefined;
         return await HX.mock.handle(method, path, { body, token: null, query: o.query });
       }
-      const url = HX.cfg.apiBaseUrl + path + (o.query ? '?' + new URLSearchParams(o.query) : '');
+      const endpoint = path.startsWith('/') ? path : '/' + path;
+      const url = apiBaseUrl() + endpoint + (o.query ? '?' + new URLSearchParams(o.query) : '');
       const init = { method, credentials: 'include', cache: 'no-store', headers: { Accept: 'application/json' } };
       if (o.body) {
         const files = []; const json = collectFiles(o.body, '', files);

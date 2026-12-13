@@ -63,7 +63,8 @@ function apiBaseUrl(env) {
   ) {
     throw new Error("KQUEST_API_BASE_URL must be an absolute HTTP(S) URL.");
   }
-  return url.origin + url.pathname.replace(/\/+$/, "");
+  const pathname = url.pathname.replace(/\/+$/, "");
+  return url.origin + (pathname || "/api/v1");
 }
 
 function finalizeApiBaseUrls(directory, baseUrl) {

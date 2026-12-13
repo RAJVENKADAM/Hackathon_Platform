@@ -114,7 +114,7 @@ describe("production static frontend package", () => {
     const previousPublicSiteUrl = process.env.PUBLIC_SITE_URL;
     const previousApiBaseUrl = process.env.KQUEST_API_BASE_URL;
     process.env.PUBLIC_SITE_URL = "https://kquest.example";
-    process.env.KQUEST_API_BASE_URL = "https://api.kquest.example/api/v1";
+    process.env.KQUEST_API_BASE_URL = "https://api.kquest.example/";
     try {
       const output = buildFrontend(path.join(temporaryRoot, "dist"));
       expect(fs.existsSync(path.join(output, "index.html"))).toBe(true);
