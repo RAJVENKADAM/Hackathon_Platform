@@ -996,7 +996,7 @@
                         ? html`<div class="alert alert-warn bidding-warning" role="status"><div><b>One minute remaining</b>Complete your moves before the server timer expires.</div></div>`
                         : html`<div class="bidding-warning bidding-warning-empty"></div>`}
                       <div class="bidding-number-grid" aria-label="Round numbers">
-                        ${round.numbers.map((number, index) => html`<button class="bidding-number ${round.usedIndices.includes(index) ? "used" : ""} ${selectedStart === index ? "selected" : ""}" type="button" data-number="${index}" aria-pressed="${selectedStart === index}" ${!gameOpen || actionPending || running || round.finishedAt || round.usedIndices.includes(index) ? raw("disabled") : ""}>${number}</button>`)}
+                        ${round.numbers.map((number, index) => html`<button class="bidding-number ${round.usedIndices.includes(index) ? "used" : ""} ${selectedStart === index ? "selected" : ""}" type="button" data-number="${index}" aria-pressed="${selectedStart === index}" ${!gameOpen || actionPending || round.finishedAt || round.usedIndices.includes(index) || (running && !activeOperator) ? raw("disabled") : ""}>${number}</button>`)}
                       </div>
                       ${readyToStart
                         ? html`<div class="bidding-start-row"><p class="muted">${selectedStart === null ? "Choose your own starting number." : "Starting value: " + round.numbers[selectedStart]}</p><button class="btn btn-primary" type="button" data-start-round ${selectedStart === null || actionPending ? raw("disabled") : ""}>${actionPending ? "Starting…" : "Start 2-minute round"}</button></div>`
