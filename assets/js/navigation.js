@@ -3,12 +3,12 @@
   'use strict';
   const { html, raw, icon, $, $$ } = HX;
   const NAV = [['about.html', 'About', 'about'], ['faq.html', 'FAQ', 'faq'], ['contact.html', 'Contact', 'contact']];
-  const PNAV = [['dashboard.html', 'Dashboard', 'layout-dashboard', 'dashboard'], ['team.html', 'Team workspace', 'users', 'team'], ['problems.html', 'Problem statements', 'file-text', 'problems'], ['timeline.html', 'Timeline', 'calendar', 'timeline'], ['challenge.html', 'Challenge', 'timer', 'challenge'], ['github-activity.html', 'GitHub activity', 'github', 'github-activity']];
+  const PNAV = [['dashboard.html', 'Dashboard', 'layout-dashboard', 'dashboard'], ['team.html', 'Team workspace', 'users', 'team'], ['bidding.html', 'Bidding', 'target', 'bidding'], ['problems.html', 'Problem statements', 'file-text', 'problems'], ['timeline.html', 'Timeline', 'calendar', 'timeline'], ['challenge.html', 'Challenge', 'timer', 'challenge'], ['github-activity.html', 'GitHub activity', 'github', 'github-activity']];
   const ANAV = [
     ['Overview', [['dashboard.html', 'Dashboard', 'layout-dashboard', 'dashboard']]],
     ['Event', [['event-editor.html', 'Event settings', 'pencil', 'event-editor'], ['domains.html', 'Domains', 'target', 'domains'], ['problems.html', 'Problems', 'file-text', 'problems'], ['timeline.html', 'Timeline', 'calendar', 'timeline']]],
     ['People', [['registrations.html', 'Registrations', 'shield-check', 'registrations'], ['teams.html', 'Teams', 'users', 'teams']]],
-    ['Monitor', [['github-monitor.html', 'GitHub monitor', 'github', 'github-monitor']]],
+    ['Monitor', [['bidding.html', 'Bidding', 'target', 'bidding'], ['github-monitor.html', 'GitHub monitor', 'github', 'github-monitor']]],
     ['Site', [['content.html', 'Content', 'megaphone', 'content'], ['settings.html', 'Settings', 'sliders', 'settings']]]
   ];
 

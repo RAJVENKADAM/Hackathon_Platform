@@ -702,9 +702,10 @@
       return;
     }
     HX.setTitle("Problem statements");
-    const [ds, ps] = await Promise.all([
+    const [ds, ps, participant] = await Promise.all([
       HX.api.get("/public/domains"),
       HX.api.get("/public/problems"),
+      HX.api.get("/participant/me"),
     ]);
     let sel = HX.params().get("domain") || "all";
     const q = (v) => $(v, el);
@@ -806,6 +807,23 @@
           "The official briefs",
           "Only statements the organisers have formally released are listed here.",
         )}
+        <section class="section" style="padding-top:0">
+          <div class="container">
+            <article class="panel assigned-problem">
+              <div class="panel-h"><div><span class="eyebrow">Your team · ${participant.domain ? participant.domain.name : "Registered domain"}</span><h2>Your Problem Statement</h2></div>${HX.badge(participant.assignmentStatus === "assigned" ? "Assigned" : participant.assignmentStatus === "submitted" ? "Submitted" : "Awaiting allocation", participant.assignmentStatus === "assigned" || participant.assignmentStatus === "submitted" ? "ok" : "warn")}</div>
+              <div class="panel-pad">
+                ${participant.problem
+                  ? html`<h3>${participant.problem.title}</h3><p class="muted assigned-problem-description">${participant.problem.description}</p>${participant.problem.outcome ? html`<h4>Expected outcome</h4><p class="muted">${participant.problem.outcome}</p>` : ""}${participant.problem.constraints ? html`<h4>Constraints</h4><p class="muted">${participant.problem.constraints}</p>` : ""}`
+                  : participant.team.customProblem
+                    ? html`<h3>${participant.team.customProblem.title}</h3><p class="muted assigned-problem-description">${participant.team.customProblem.description}</p>`
+                    : html`<p class="muted">${participant.domain && participant.domain.openInnovation ? "Submit your team problem from the Bidding page." : "Your team will see its assigned statement here after allocation."}</p>`}
+                ${participant.domain && participant.domain.openInnovation && participant.assignmentStatus !== "submitted"
+                  ? html`<a class="btn btn-primary btn-sm" href="bidding.html">Enter problem statement</a>`
+                  : ""}
+              </div>
+            </article>
+          </div>
+        </section>
         <section class="section" style="padding-top:40px">
           <div class="container">
             <div

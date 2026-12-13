@@ -20,6 +20,7 @@ const par = [
   ["login", "p-login", "Sign in", "auth"],
   ["dashboard", "dashboard", "Dashboard"],
   ["team", "team", "Team workspace"],
+  ["bidding", "bidding", "Bidding / Problem Statements"],
   ["problems", "problems", "Problem statements"],
   ["timeline", "timeline", "Timeline"],
   ["github-activity", "github-activity", "GitHub activity"],
@@ -36,6 +37,7 @@ const adm = [
   "content",
   "settings",
   "github-monitor",
+  "bidding",
 ].map((p) => [
   p,
   p,

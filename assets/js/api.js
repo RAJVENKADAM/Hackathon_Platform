@@ -49,7 +49,9 @@
       path === '/auth/logout' || path === '/participant/me' ||
       path === '/auth/session' ||
       path === '/participant/problem' ||
+      path.startsWith('/participant/bidding') ||
       path === '/admin/stats' || path === '/admin/event' || path === '/admin/content' ||
+      path.startsWith('/admin/bidding') ||
       path === '/admin/teams' ||
       path.startsWith('/admin/teams/') ||
       path === '/admin/github-monitor' || path.startsWith('/admin/github/') ||

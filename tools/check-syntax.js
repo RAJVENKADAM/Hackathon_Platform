@@ -10,6 +10,7 @@ const files = [
   "production-config.js",
   "seo-config.js",
   "review-utils.js",
+  "bidding-utils.js",
   ...collectJavaScript(path.join(root, "assets")),
   ...collectJavaScript(path.join(root, "tools")),
   ...collectJavaScript(path.join(root, "test")),

@@ -3,6 +3,7 @@
   "use strict";
   const { html, raw, icon, $ } = HX;
   const P = HX.pages;
+  const OPERATORS = { add: "+", subtract: "−", multiply: "×", divide: "÷" };
   let ME = null;
   async function me(force) {
     if (!ME || force) {
@@ -628,7 +629,9 @@
       c = ME.edition.cfg;
     const open = ME.domain && ME.domain.openInnovation;
     const locked =
-      c.problemSelectionLocked || t.challengeState !== "not_started";
+      c.problemSelectionLocked ||
+      t.challengeState !== "not_started" ||
+      (open && ME.problemSubmissionLocked);
     HX.mount(
       el,
       html`${head(
@@ -723,7 +726,7 @@
                         </p>`
                     : html`<p class="muted">
                         No problem selected yet.
-                      </p>`}${isLeader() && approved() && !locked
+                        </p>`}${isLeader() && approved() && !locked && open
                   ? html`<button
                       class="btn btn-ghost btn-sm"
                       style="margin-top:16px"
@@ -733,6 +736,10 @@
                       ${ME.problem || t.customProblem ? "Change" : "Select"}
                       problem
                     </button>`
+                  : isLeader() && approved() && !open && !ME.problem
+                    ? html`<p class="muted" style="margin-top:12px;font-size:.85rem">
+                        Problem Statements are assigned through the domain bidding queue.
+                      </p>`
                   : isLeader() && locked
                     ? html`<p
                         class="muted"
@@ -854,6 +861,234 @@
         P.team({ el });
       }
     });
+  };
+
+  /* -------------------- mathematical bidding -------------------- */
+  let biddingPoll;
+  let biddingClock;
+  P.bidding = async ({ el }) => {
+    HX.setTitle("Bidding");
+    clearInterval(biddingPoll);
+    clearInterval(biddingClock);
+    await me(true);
+    if (ME.domain && ME.domain.openInnovation) {
+      const current = ME.team.customProblem || {};
+      HX.mount(
+        el,
+        html`${head(
+          "Problem statement",
+          "Open Innovation teams submit their own problem; the mathematical game is not used for this domain.",
+        )}
+          <section class="panel bidding-open-form">
+            <div class="panel-h"><h3>Your team problem statement</h3>${HX.badge(ME.assignmentStatus === "submitted" ? "Saved" : "Not submitted", ME.assignmentStatus === "submitted" ? "ok" : "warn")}</div>
+            <form class="panel-pad" data-open-problem-form>
+              <label class="field"><span>Title</span><input class="input" name="customTitle" maxlength="160" required value="${current.title || ""}" ${!isLeader() || ME.problemSubmissionLocked ? raw("disabled") : ""}></label>
+              <label class="field"><span>Full description</span><textarea class="input" name="customDescription" rows="8" maxlength="5000" required ${!isLeader() || ME.problemSubmissionLocked ? raw("disabled") : ""}>${current.description || ""}</textarea></label>
+              ${isLeader() && !ME.problemSubmissionLocked
+                ? html`<button class="btn btn-primary" type="submit">Save problem statement</button>`
+                : html`<p class="muted">${ME.problemSubmissionLocked ? "Problem statement edits are locked after Admin release." : "Only the approved team leader can save this statement."}</p>`}
+              <p class="muted">Your registered Open Innovation domain is read-only and is used automatically.</p>
+            </form>
+          </section>`,
+      );
+      const form = $("[data-open-problem-form]", el);
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const button = $("button[type=submit]", form);
+        if (!button || button.disabled) return;
+        button.disabled = true;
+        try {
+          await HX.api.put("/participant/problem", {
+            customTitle: form.elements.customTitle.value,
+            customDescription: form.elements.customDescription.value,
+          });
+          HX.toast("Problem statement saved", "ok");
+          ME = null;
+          await P.bidding({ el });
+        } catch (error) {
+          HX.toast(error.message, "err");
+          button.disabled = false;
+        }
+      });
+      return;
+    }
+
+    let data;
+    let selectedStart = null;
+    let activeOperator = null;
+    const renderFailure = (error) => HX.mount(el, HX.errorState(error));
+    const refresh = async () => {
+      try {
+        data = await HX.api.get("/participant/bidding");
+        HX.setClock(data.serverTime);
+        draw();
+      } catch (error) {
+        if (!data) renderFailure(error);
+        else HX.toast(error.message, "err");
+      }
+    };
+    const draw = () => {
+      const session = data.session;
+      const round = session && session.currentRound < 5
+        ? session.rounds[session.currentRound]
+        : null;
+      const running = !!(round && round.startedAt && !round.finishedAt);
+      const remaining = round && round.expiresAt
+        ? Math.max(0, Date.parse(round.expiresAt) - HX.now())
+        : 0;
+      const gameOpen = data.control.status === "active" && !data.control.statementsReleasedAt;
+      const readyToStart = gameOpen && round && !round.startedAt;
+      const teams = data.leaderboard || [];
+      const assigned = session && session.allocationStatus === "assigned";
+      const assignment = assigned
+        ? data.problems.find((problem) => problem.id === session.assignmentProblemId)
+        : null;
+      const roundHistory = round && round.operations
+        ? round.operations
+        : [];
+      const score = session
+        ? session.rounds.reduce((sum, item) => sum + (Number.isSafeInteger(item.score) ? item.score : 0), 0)
+        : 0;
+      HX.mount(
+        el,
+        html`${head("Mathematical bidding", "Five timed rounds. Every move, score, and deadline is verified by the server.")}
+          ${data.control.status !== "active"
+            ? html`<div class="alert alert-info"><div><b>Waiting for Admin</b>Bidding will open when the Admin starts the game.</div></div>`
+            : ""}
+          ${data.control.statementsReleasedAt
+            ? html`<div class="alert alert-ok"><div><b>Problem Statements released</b>Select your domain statement when your team reaches the front of the allocation queue.</div></div>`
+            : ""}
+          <div class="bidding-layout">
+            <section class="panel bidding-center">
+              <div class="panel-h"><div><span class="eyebrow">${data.domain.name}</span><h2>${session && session.currentRound >= 5 ? "All five rounds complete" : "Round " + (session ? Math.min(session.currentRound + 1, 5) : 1) + " of 5"}</h2></div>${session && session.status === "completed" ? HX.badge("Game complete", "ok") : ""}</div>
+              ${session && session.currentRound >= 5
+                ? html`<div class="panel-pad"><p class="bidding-score">${session.finalScore == null ? score : session.finalScore} <span>BITS</span></p><p class="muted">Your final score is saved. Wait for other teams or for Admin to proceed to allocation.</p></div>`
+                : round
+                  ? html`<div class="panel-pad bidding-round">
+                      <div class="bidding-round-top"><span class="eyebrow">Numbers · use each tile once</span><strong class="bidding-timer" data-bidding-timer>${running ? HX.fmt.hms(remaining) : "02:00"}</strong></div>
+                      ${running && remaining <= 60000
+                        ? html`<div class="alert alert-warn bidding-warning" role="status"><div><b>One minute remaining</b>Complete your moves before the server timer expires.</div></div>`
+                        : html`<div class="bidding-warning bidding-warning-empty"></div>`}
+                      <div class="bidding-number-grid" aria-label="Round numbers">
+                        ${round.numbers.map((number, index) => html`<button class="bidding-number ${round.usedIndices.includes(index) ? "used" : ""} ${selectedStart === index ? "selected" : ""}" type="button" data-number="${index}" ${!gameOpen || running || round.finishedAt || round.usedIndices.includes(index) ? raw("disabled") : ""}>${number}</button>`)}
+                      </div>
+                      ${readyToStart
+                        ? html`<div class="bidding-start-row"><p class="muted">${selectedStart === null ? "Choose your own starting number." : "Starting value: " + round.numbers[selectedStart]}</p><button class="btn btn-primary" type="button" data-start-round ${selectedStart === null ? raw("disabled") : ""}>Start 2-minute round</button></div>`
+                        : ""}
+                      ${running
+                        ? html`<div class="bidding-live"><div class="bidding-result"><span class="eyebrow">Live result</span><strong>${round.currentResult}</strong></div><div class="bidding-operators">${Object.keys(OPERATORS).map((operator) => html`<button class="bidding-operator ${activeOperator === operator ? "active" : ""}" type="button" data-operator="${operator}" ${round.operatorCounts[operator] >= 3 || !gameOpen ? raw("disabled") : ""}><span>${OPERATORS[operator]}</span><b>${3 - round.operatorCounts[operator]} left</b></button>`)}</div><p class="muted">${activeOperator ? "Choose an unused number tile to apply " + OPERATORS[activeOperator] : "Choose an operator, then an unused number tile."}</p></div>`
+                        : ""}
+                      ${round.finishedAt && session.currentRound < 5
+                        ? html`<div class="bidding-start-row"><p class="muted">Round result: <b>${round.score} BITS</b> · ${round.finishReason === "timeout" ? "Time expired" : "Completed"}</p><button class="btn btn-primary" type="button" data-next-round ${!gameOpen ? raw("disabled") : ""}>Proceed to round ${session.currentRound + 1}</button></div>`
+                        : ""}
+                      ${roundHistory.length
+                        ? html`<section class="bidding-history"><h3>Calculation history</h3><ol><li><span>Start</span><b>${round.numbers[round.startIndex]}</b></li>${roundHistory.map((move) => html`<li><span>${OPERATORS[move.operator]} ${move.operand}</span><b>${move.result}</b></li>`)}</ol></section>`
+                        : ""}
+                    </div>`
+                  : html`<div class="panel-pad"><p class="muted">Bidding is waiting for the Admin.</p></div>`}
+            </section>
+            <aside class="panel bidding-leaderboard">
+              <div class="panel-h"><div><span class="eyebrow">Domain standings</span><h2>Live leaderboard</h2></div></div>
+              <div class="bidding-team-score"><span>Current BITS</span><strong>${score}</strong></div>
+              <ol class="bidding-rank-list">${teams.map((team) => html`<li class="${team.name === ME.team.name ? "current-team" : ""}"><span class="rank">${team.rank}</span><span class="team-name">${team.name}<small>${team.completed ? "Complete" : team.started ? "In progress" : "Not started"}</small></span><b>${team.totalBits} <small>BITS</small></b></li>`)}</ol>
+              ${session && session.currentRound >= 5
+                ? html`<p class="muted bidding-wait">Waiting for the other teams or Admin to proceed.</p>`
+                : ""}
+            </aside>
+          </div>
+          ${data.control.statementsReleasedAt
+            ? html`<section class="panel bidding-allocation">
+                <div class="panel-h"><div><span class="eyebrow">Problem allocation · ${data.domain.name}</span><h2>${assigned ? "Assigned Problem Statement" : "Your selection queue"}</h2></div></div>
+                ${assigned
+                  ? html`<div class="panel-pad"><h3>${assignment ? assignment.title : "Assignment saved"}</h3><p class="muted">Your team assignment is saved. View the full brief on <a class="link" href="problems.html">Problem Statements</a>.</p></div>`
+                  : data.queue.isNext
+                    ? html`<div class="panel-pad"><p class="muted">Your team is first in the domain queue. Choose one statement with remaining capacity.</p><div class="bidding-problem-options">${data.problems.map((problem) => html`<button class="bidding-problem-option" type="button" data-assign="${problem.id}" ${problem.remainingCapacity === 0 || problem.remainingCapacity === null ? raw("disabled") : ""}><b>${problem.title}</b><span>${problem.remainingCapacity === null ? "Capacity unavailable" : problem.remainingCapacity + " places remaining"}</span></button>`)}</div></div>`
+                    : html`<div class="panel-pad"><p class="muted">Your domain queue position: <b>${data.queue.rank || "—"}</b>. The next team may select after its assignment is saved.</p></div>`}
+              </section>`
+            : ""}
+          `,
+      );
+      bindGameActions({ el, data, round, refresh, setSelected: (index) => { selectedStart = index; draw(); }, getSelected: () => selectedStart, setOperator: (operator) => { activeOperator = operator; draw(); }, getOperator: () => activeOperator });
+      tick();
+    };
+    const tick = () => {
+      if (!data || !data.session || data.session.currentRound >= 5) return;
+      const round = data.session.rounds[data.session.currentRound];
+      if (!round || !round.startedAt || round.finishedAt) return;
+      const left = Math.max(0, Date.parse(round.expiresAt) - HX.now());
+      const timer = $("[data-bidding-timer]", el);
+      if (timer) {
+        timer.textContent = HX.fmt.hms(left);
+        timer.classList.toggle("warning", left <= 60000 && left > 0);
+        timer.classList.toggle("expired", left === 0);
+      }
+      const warning = $(".bidding-warning", el);
+      if (warning && left <= 60000 && left > 0) {
+        warning.className = "alert alert-warn bidding-warning";
+        warning.innerHTML = "<div><b>One minute remaining</b>Complete your moves before the server timer expires.</div>";
+      }
+    };
+    const bindGameActions = ({ el: host, data: state, round, refresh: reload, setSelected, getSelected, setOperator, getOperator }) => {
+      HX.on(host, "click", "[data-number]", async (_event, button) => {
+        if (!round) return;
+        const index = Number(button.dataset.number);
+        if (!round.startedAt) {
+          setSelected(index);
+          return;
+        }
+        const operator = getOperator();
+        if (!operator) {
+          HX.toast("Choose an operator first.", "info");
+          return;
+        }
+        button.disabled = true;
+        try {
+          const result = await HX.api.post("/participant/bidding/move", { operator, numberIndex: index });
+          data.session = result.session;
+          HX.setClock(result.serverTime);
+          setOperator(null);
+          await reload();
+        } catch (error) {
+          HX.toast(error.message, "err");
+          await reload();
+        }
+      });
+      HX.on(host, "click", "[data-operator]", (_event, button) => setOperator(button.dataset.operator));
+      HX.on(host, "click", "[data-start-round], [data-next-round]", async () => {
+        const index = getSelected();
+        if (index === null) {
+          HX.toast("Choose your own starting number first.", "info");
+          return;
+        }
+        try {
+          const result = await HX.api.post("/participant/bidding/round/start", { numberIndex: index });
+          selectedStart = null;
+          activeOperator = null;
+          state.session = result.session;
+          HX.setClock(result.serverTime);
+          await reload();
+        } catch (error) {
+          HX.toast(error.message, "err");
+          await reload();
+        }
+      });
+      HX.on(host, "click", "[data-assign]", async (_event, button) => {
+        button.disabled = true;
+        try {
+          await HX.api.post("/participant/bidding/assign", { problemId: button.dataset.assign });
+          HX.toast("Problem Statement assigned to your team", "ok");
+          await reload();
+        } catch (error) {
+          HX.toast(error.message, "err");
+          await reload();
+        }
+      });
+    };
+    await refresh();
+    if (data) {
+      biddingPoll = setInterval(refresh, 6000);
+      biddingClock = setInterval(tick, 1000);
+    }
   };
 
   /* -------------------- challenge -------------------- */

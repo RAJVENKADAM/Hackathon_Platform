@@ -54,10 +54,10 @@
     fields: () => [{ name: 'name', label: 'Name', required: true }, { name: 'description', label: 'Description', type: 'textarea', required: true, full: true }, { name: 'maxTeams', label: 'Maximum teams', type: 'number', min: 1, hint: 'Optional. Each submitted team reserves one spot until rejected or deleted; blank means unlimited.' }, { name: 'order', label: 'Display order', type: 'number' }, { name: 'openInnovation', label: 'Open Innovation (teams may propose their own problem)', type: 'checkbox' }] };
   D.problems = { res: 'problems', noun: 'problem statement', title: 'Problem statements', sub: 'Only published statements whose release time has passed are visible to the public.', defaults: { status: 'draft' },
     loadOptions: async () => ({ domains: await api.get('/admin/domains') }),
-    cols: [{ label: 'Title', render: (r) => html`<span class="cell-main">${r.title}</span>` }, { label: 'Domain', render: (r) => r.domainName || '' }, { label: 'Release', render: (r) => (r.releaseAt ? HX.fmt.dateTime(r.releaseAt) : 'Immediately') }, { label: 'Status', render: (r) => HX.status('publish', r.status) }],
+    cols: [{ label: 'Title', render: (r) => html`<span class="cell-main">${r.title}</span>` }, { label: 'Domain', render: (r) => r.domainName || '' }, { label: 'Capacity', render: (r) => r.capacity == null ? HX.badge('Set before release', 'warn') : (r.remainingCapacity == null ? r.capacity : r.remainingCapacity) + ' / ' + r.capacity }, { label: 'Release', render: (r) => (r.releaseAt ? HX.fmt.dateTime(r.releaseAt) : 'Immediately') }, { label: 'Status', render: (r) => HX.status('publish', r.status) }],
     rowActions: (r) => html`<button class="btn btn-ghost btn-sm" data-act="toggle" data-id="${r.id}">${r.status === 'published' ? 'Unpublish' : 'Publish'}</button> `,
     onAct: async (a, r, reload) => { await api.put('/admin/problems/' + r.id, { status: r.status === 'published' ? 'draft' : 'published' }); HX.toast('Updated', 'ok'); reload(); },
-    fields: (o) => [{ name: 'title', label: 'Title', required: true, full: true }, { name: 'domainId', label: 'Domain', type: 'select', required: true, options: o.domains.map((d) => ({ value: d.id, label: d.name })) }, { name: 'status', label: 'Status', type: 'select', required: true, options: [{ value: 'draft', label: 'Draft' }, { value: 'published', label: 'Published' }] }, { name: 'description', label: 'Description', type: 'textarea', required: true, full: true, rows: 5 }, { name: 'outcome', label: 'Expected outcome', type: 'textarea', full: true }, { name: 'constraints', label: 'Constraints', type: 'textarea', full: true }, { name: 'releaseAt', label: 'Release time (IST)', type: 'datetime', hint: 'Blank = release as soon as published.' }, { name: 'attachmentsText', label: 'Attachments', type: 'list', full: true, hint: 'One per line: Label | https://url' }],
+    fields: (o) => [{ name: 'title', label: 'Title', required: true, full: true }, { name: 'domainId', label: 'Domain', type: 'select', required: true, options: o.domains.map((d) => ({ value: d.id, label: d.name })) }, { name: 'capacity', label: 'Team capacity', type: 'number', min: 1, max: 10000, required: true, hint: 'Required. Maximum number of teams that may choose this statement.' }, { name: 'status', label: 'Status', type: 'select', required: true, options: [{ value: 'draft', label: 'Draft' }, { value: 'published', label: 'Published' }] }, { name: 'description', label: 'Description', type: 'textarea', required: true, full: true, rows: 5 }, { name: 'outcome', label: 'Expected outcome', type: 'textarea', full: true }, { name: 'constraints', label: 'Constraints', type: 'textarea', full: true }, { name: 'releaseAt', label: 'Release time (IST)', type: 'datetime', hint: 'Blank = release as soon as published.' }, { name: 'attachmentsText', label: 'Attachments', type: 'list', full: true, hint: 'One per line: Label | https://url' }],
     toForm: (r) => Object.assign({}, r, { attachmentsText: (r.attachments || []).map((a) => a.label + ' | ' + a.url) }),
     fromForm: (v, row) => { const att = (v.attachmentsText || []).map((l) => { const p = l.split('|').map((x) => x.trim()); return p.length > 1 ? { label: p[0], url: p[1] } : { label: p[0], url: p[0] }; }); delete v.attachmentsText; v.attachments = att; return v; }};
   D.timeline = { res: 'timeline', noun: 'timeline event', title: 'Timeline', sub: 'Times are Indian Standard Time (Asia/Kolkata). Published events with notifications enabled generate reminders.', defaults: { status: 'scheduled', published: false, notify: true },
@@ -85,6 +85,70 @@
       draw(); HX.on(m.body, 'click', '[data-add]', guard(async () => { const id = $('#cm-e', m.body).value; if (!id) return; r.members = (r.members || []).concat([{ execId: id, role: $('#cm-r', m.body).value }]); await save(); draw(); }));
       HX.on(m.body, 'click', '[data-rm]', guard(async (e, b) => { r.members = r.members.filter((x) => x.execId !== b.dataset.rm); await save(); draw(); })); m.body.addEventListener('change', guard(async (e) => { if (e.target.dataset.role) { r.members.find((x) => x.execId === e.target.dataset.role).role = e.target.value; await save(); } })); } };
   P.domains = pageResource(D.domains); P.problems = pageResource(Object.assign({}, D.problems)); P.timeline = pageResource(D.timeline); P.committees = pageResource(D.committees);
+
+  let biddingAdminPoll;
+  P.bidding = async ({ el }) => {
+    clearInterval(biddingAdminPoll);
+    HX.setTitle('Bidding operations');
+    let data;
+    const render = () => {
+      const control = data.control;
+      const actions = html`${control.status === 'idle' ? html`<button class="btn btn-primary" data-bidding-start>${icon('play', { size: 15 })} Start Bidding</button>` : ''}
+        ${control.status === 'active' && !control.statementsReleasedAt ? html`<button class="btn btn-primary" data-bidding-release>${icon('unlock', { size: 15 })} Release Problem Statements</button>` : ''}
+        ${control.statementsReleasedAt ? html`<button class="btn btn-ghost" data-bidding-reopen>${icon('rotate-ccw', { size: 15 })} Reopen / Resume</button>` : ''}`;
+      const domainViews = data.domains.map((domain) => html`<section class="panel bidding-admin-domain">
+        <div class="panel-h"><div><span class="eyebrow">${domain.openInnovation ? 'Open-ended domain' : 'Mathematical game'}</span><h2>${domain.name}</h2></div><span class="muted">${domain.teams.length} approved teams</span></div>
+        ${domain.openInnovation
+          ? html`<p class="panel-pad muted">Open Innovation teams submit their problem statement and are not included in game rankings.</p>`
+          : table([
+              { label: 'Rank', render: (team) => team.rank || '—', cls: 'num' },
+              { label: 'Team', render: (team) => html`<span class="cell-main">${team.name}</span>` },
+              { label: 'Progress', render: (team) => team.started ? (team.completed ? '5 / 5 · Complete' : team.completedRounds + ' / 5 rounds scored') : 'Not started' },
+              { label: 'BITS', render: (team) => team.totalBits == null ? '—' : team.totalBits, cls: 'num' },
+              { label: 'Allocation', render: (team) => team.problemId ? HX.badge('Assigned', 'ok') : HX.badge(team.allocationStatus, team.allocationStatus === 'handled' ? 'warn' : 'neutral') },
+              { label: '', cls: 'actions', render: (team) => html`${control.status === 'active' && !control.statementsReleasedAt && !team.completed ? html`<button class="btn btn-ghost btn-sm" data-bidding-skip="${team.id}">Skip round</button>` : ''}${control.statementsReleasedAt && !team.problemId && team.allocationStatus === 'pending' ? html`<button class="btn btn-ghost btn-sm" data-bidding-handle="${team.id}">Handle team</button>` : ''}` },
+            ], domain.teams, { emptyTitle: 'No approved teams in this domain' })}
+      </section>`);
+      HX.mount(el, html`${head('Bidding operations', 'Start the domain game, monitor validated progress, and release statements without requiring every team to finish.', actions)}
+        <div class="bidding-admin-state"><span>Game status <b>${control.status === 'active' ? 'Active' : 'Not started'}</b></span><span>Started <b>${control.startedAt ? HX.fmt.dateTime(control.startedAt) : '—'}</b></span><span>Statements <b>${control.statementsReleasedAt ? 'Released ' + HX.fmt.dateTime(control.statementsReleasedAt) : 'Not released'}</b></span></div>
+        ${control.status === 'active' && !control.statementsReleasedAt ? html`<p class="muted bidding-admin-note">Release remains available if some teams are still in progress. Their queue position uses only server-validated round results available at release.</p>` : ''}
+        <section class="panel bidding-admin-problems"><div class="panel-h"><h2>Published Problem Statement capacity</h2><a class="link" href="problems.html">Manage statements</a></div>
+          ${table([{ label: 'Statement', render: (problem) => html`<span class="cell-main">${problem.title}</span>` }, { label: 'Domain', render: (problem) => (data.domains.find((domain) => domain.id === problem.domainId) || {}).name || '—' }, { label: 'Capacity', render: (problem) => problem.capacity == null ? HX.badge('Missing capacity', 'err') : (problem.remainingCapacity == null ? problem.capacity : problem.remainingCapacity) + ' / ' + problem.capacity, cls: 'num' }, { label: 'Status', key: 'status' }], data.problems, { emptyTitle: 'No Problem Statements', emptyText: 'Add and publish statements in the existing Problems manager.' })}
+        </section>
+        ${domainViews}
+        <section class="panel bidding-admin-audit"><div class="panel-h"><h2>Recent bidding audit</h2></div>
+          ${table([{ label: 'When', render: (entry) => HX.fmt.dateTime(entry.at) }, { label: 'Action', key: 'action' }, { label: 'Actor', key: 'actor' }, { label: 'Team / domain', render: (entry) => entry.teamId || (data.domains.find((domain) => domain.id === entry.domainId) || {}).name || '—' }], data.audit, { emptyTitle: 'No bidding actions yet' })}
+        </section>`);
+    };
+    const load = async () => {
+      try {
+        data = await api.get('/admin/bidding');
+        render();
+      } catch (error) {
+        HX.mount(el, HX.errorState(error));
+      }
+    };
+    const act = async (button, path, body) => withButtonLoading(button, async () => {
+      await api.post(path, body || {});
+      await load();
+    });
+    HX.on(el, 'click', '[data-bidding-start]', guard(async (_event, button) => act(button, '/admin/bidding/start')));
+    HX.on(el, 'click', '[data-bidding-reopen]', guard(async (_event, button) => act(button, '/admin/bidding/reopen')));
+    HX.on(el, 'click', '[data-bidding-release]', guard(async (_event, button) => {
+      if (!(await HX.confirm({ title: 'Release Problem Statements?', message: 'This snapshots domain rankings and opens the ranked allocation queue. Incomplete teams will not block release.', confirmLabel: 'Release statements' }))) return;
+      await act(button, '/admin/bidding/release');
+    }));
+    HX.on(el, 'click', '[data-bidding-skip]', guard(async (_event, button) => {
+      if (!(await HX.confirm({ title: 'Skip this round?', message: 'The current server-validated result is retained; an unstarted round scores zero.', confirmLabel: 'Skip round' }))) return;
+      await act(button, '/admin/bidding/skip/' + encodeURIComponent(button.dataset.biddingSkip));
+    }));
+    HX.on(el, 'click', '[data-bidding-handle]', guard(async (_event, button) => {
+      const reason = window.prompt('Optional note for the audit history:') || '';
+      await act(button, '/admin/bidding/handle/' + encodeURIComponent(button.dataset.biddingHandle), { reason });
+    }));
+    await load();
+    biddingAdminPoll = setInterval(load, 10000);
+  };
 
   /* announcement + problem-lock header actions (event delegation at document level) */
   document.addEventListener('click', guard(async (e) => {

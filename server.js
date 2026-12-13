@@ -33,6 +33,16 @@ const {
   repositoryStructureSignals,
   reviewScores,
 } = require("./review-utils");
+const {
+  OPERATORS,
+  ROUND_SETS,
+  newRound,
+  chooseStartingNumber,
+  applyMove,
+  expireRound,
+  shuffled,
+  sortRankingRows,
+} = require("./bidding-utils");
 
 const app = express();
 const api = express.Router();
@@ -201,6 +211,7 @@ const teamSchema = new mongoose.Schema(
     repoUrl: { type: String, default: "" },
     problemId: { type: String, default: "" },
     customProblem: { type: mongoose.Schema.Types.Mixed, default: null },
+    problemAssignment: { type: mongoose.Schema.Types.Mixed, default: null },
     submission: { type: mongoose.Schema.Types.Mixed, default: null },
     members: { type: [memberSchema], required: true },
     payment: { type: mongoose.Schema.Types.Mixed, default: null },
@@ -498,6 +509,80 @@ const resourceSchema = new mongoose.Schema(
 );
 resourceSchema.index({ bucket: 1, id: 1 }, { unique: true });
 const Resource = mongoose.model("Resource", resourceSchema);
+const biddingControlSchema = new mongoose.Schema(
+  {
+    _id: { type: String, default: "main" },
+    status: { type: String, enum: ["idle", "active"], default: "idle" },
+    startedAt: { type: Date, default: null },
+    startedBy: { type: String, default: "" },
+    statementsReleasedAt: { type: Date, default: null },
+    statementsReleasedBy: { type: String, default: "" },
+    rankings: { type: mongoose.Schema.Types.Mixed, default: {} },
+  },
+  { versionKey: false },
+);
+const biddingRoundSchema = new mongoose.Schema(
+  {
+    setIndex: { type: Number, required: true },
+    numbers: { type: [Number], required: true },
+    usedIndices: { type: [Number], default: [] },
+    startIndex: { type: Number, default: null },
+    currentResult: { type: Number, default: null },
+    operations: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    operatorCounts: {
+      add: { type: Number, default: 0 },
+      subtract: { type: Number, default: 0 },
+      multiply: { type: Number, default: 0 },
+      divide: { type: Number, default: 0 },
+    },
+    startedAt: { type: Date, default: null },
+    expiresAt: { type: Date, default: null },
+    finishedAt: { type: Date, default: null },
+    finishReason: { type: String, default: "" },
+    score: { type: Number, default: null },
+  },
+  { _id: false },
+);
+const biddingSessionSchema = new mongoose.Schema(
+  {
+    teamId: { type: String, unique: true, required: true },
+    domainId: { type: String, required: true },
+    roundOrder: { type: [Number], required: true },
+    rounds: { type: [biddingRoundSchema], required: true },
+    currentRound: { type: Number, default: 0 },
+    startedAt: { type: Date, default: null },
+    completedAt: { type: Date, default: null },
+    finalScore: { type: Number, default: null },
+    finalScoreAt: { type: Date, default: null },
+    allocationStatus: {
+      type: String,
+      enum: ["pending", "assigned", "handled"],
+      default: "pending",
+    },
+    assignmentProblemId: { type: String, default: "" },
+    assignedAt: { type: Date, default: null },
+    handledAt: { type: Date, default: null },
+    version: { type: Number, default: 0 },
+  },
+  { versionKey: false },
+);
+const biddingAuditSchema = new mongoose.Schema(
+  {
+    actor: { type: String, required: true },
+    action: { type: String, required: true },
+    teamId: { type: String, default: "" },
+    domainId: { type: String, default: "" },
+    problemId: { type: String, default: "" },
+    detail: { type: mongoose.Schema.Types.Mixed, default: {} },
+    at: { type: Date, default: now, required: true },
+  },
+  { versionKey: false },
+);
+biddingAuditSchema.index({ at: -1 });
+biddingAuditSchema.index({ domainId: 1, at: -1 });
+const BiddingControl = mongoose.model("BiddingControl", biddingControlSchema);
+const BiddingSession = mongoose.model("BiddingSession", biddingSessionSchema);
+const BiddingAudit = mongoose.model("BiddingAudit", biddingAuditSchema);
 
 async function removeRetiredFeatureData() {
   const migrationKey = "retired-features-removed-v1";
@@ -869,6 +954,63 @@ function executiveRowData(body) {
     throw fail(422, "Display row order must be a positive whole number.");
   return { name, order };
 }
+async function problemStatementData(body, existing) {
+  const data = Object.assign({}, (existing && existing.data) || {}, body);
+  const title = String(data.title || "").trim();
+  const domainId = String(data.domainId || "").trim();
+  const description = String(data.description || "").trim();
+  const status = String(data.status || "draft");
+  const capacity = Number(data.capacity);
+  if (!title || title.length > 180)
+    throw fail(422, "Enter a Problem Statement title up to 180 characters.");
+  if (!description || description.length > 10000)
+    throw fail(422, "Enter a description up to 10,000 characters.");
+  if (!(await Domain.exists({ _id: domainId })))
+    throw fail(422, "Select a valid domain.");
+  if (!["draft", "published"].includes(status))
+    throw fail(422, "Choose a valid Problem Statement status.");
+  if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 10000)
+    throw fail(422, "Enter a whole-number capacity from 1 to 10,000.");
+  const control = await biddingControl();
+  const currentCapacity = existing && Number(existing.data.capacity);
+  const claimed = existing
+    ? await Team.countDocuments({ problemId: existing.id, approvalStatus: "approved" })
+    : 0;
+  if (existing && claimed && domainId !== existing.data.domainId)
+    throw fail(409, "A Problem Statement with assigned teams cannot change domains.");
+  if (existing && claimed && status !== "published")
+    throw fail(409, "A Problem Statement with assigned teams cannot be unpublished.");
+  const capacityUsed = existing && Number.isInteger(existing.data.remainingCapacity)
+    ? Math.max(
+        claimed,
+        currentCapacity - existing.data.remainingCapacity,
+      )
+    : claimed;
+  if (control.statementsReleasedAt && existing && capacity !== currentCapacity)
+    throw fail(409, "Capacity cannot be changed after Problem Statements are released.");
+  if (capacity < capacityUsed)
+    throw fail(409, "Capacity cannot be lower than the number of teams already assigned.");
+  const attachments = Array.isArray(data.attachments)
+    ? data.attachments
+        .slice(0, 20)
+        .map((attachment) => ({
+          label: String((attachment && attachment.label) || "").trim().slice(0, 120),
+          url: String((attachment && attachment.url) || "").trim().slice(0, 2000),
+        }))
+    : [];
+  return {
+    title,
+    domainId,
+    description,
+    outcome: String(data.outcome || "").trim().slice(0, 5000),
+    constraints: String(data.constraints || "").trim().slice(0, 5000),
+    status,
+    releaseAt: data.releaseAt || null,
+    attachments,
+    capacity,
+    remainingCapacity: capacity - capacityUsed,
+  };
+}
 const resourceCollections = new Set([
   "problems",
   "timeline",
@@ -1064,6 +1206,257 @@ async function requireRole(req, role) {
     );
   req.auth = session;
   return session;
+}
+async function requireBiddingTeam(req) {
+  const session = await requireRole(req, "participant");
+  const account = await Account.findOne({
+    email: session.email,
+    role: "participant",
+  }).lean();
+  const team =
+    account &&
+    (await Team.findOne({
+      id: account.ownerId,
+      approvalStatus: "approved",
+    }));
+  if (!team) throw fail(403, "Approved team access is required.");
+  const member = team.members.find((item) => item.email === session.email);
+  if (!member || member.role !== "leader")
+    throw fail(403, "Only the approved team leader can use bidding.");
+  const domain = await Domain.findById(team.domainId).lean();
+  if (!domain) throw fail(403, "Your registered domain is unavailable.");
+  return { team, domain, email: session.email };
+}
+async function biddingControl() {
+  try {
+    return await BiddingControl.findOneAndUpdate(
+      { _id: "main" },
+      { $setOnInsert: { status: "idle", rankings: {} } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    ).lean();
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    return BiddingControl.findById("main").lean();
+  }
+}
+function secureRandom() {
+  return crypto.randomInt(0, 0x1000000) / 0x1000000;
+}
+async function createBiddingSession(
+  team,
+  sessionOptions = {},
+  mongoSession = null,
+) {
+  const roundOrder = shuffled([0, 1, 2, 3, 4], secureRandom);
+  const rounds = roundOrder.map((setIndex) =>
+    Object.assign(
+      { setIndex },
+      newRound(ROUND_SETS[setIndex], secureRandom),
+    ),
+  );
+  const [session] = await BiddingSession.create(
+    [
+    Object.assign(
+      {
+        teamId: team.id,
+        domainId: team.domainId,
+        roundOrder,
+        rounds,
+        currentRound: 0,
+      },
+      sessionOptions,
+    ),
+    ],
+    mongoSession ? { session: mongoSession } : undefined,
+  );
+  return session;
+}
+async function getOrCreateBiddingSession(team, mongoSession) {
+  const query = BiddingSession.findOne({ teamId: team.id });
+  if (mongoSession) query.session(mongoSession);
+  let session = await query;
+  if (session) return session;
+  try {
+    return await createBiddingSession(team, {}, mongoSession);
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    const retry = BiddingSession.findOne({ teamId: team.id });
+    if (mongoSession) retry.session(mongoSession);
+    return retry;
+  }
+}
+function sessionUpdateData(session) {
+  const data = session.toObject ? session.toObject() : Object.assign({}, session);
+  delete data._id;
+  delete data.version;
+  delete data.__v;
+  return data;
+}
+async function saveBiddingSession(session, expectedVersion, mongoSession) {
+  const query = BiddingSession.findOneAndUpdate(
+    { teamId: session.teamId, version: expectedVersion },
+    { $set: sessionUpdateData(session), $inc: { version: 1 } },
+    { new: true, runValidators: true },
+  );
+  if (mongoSession) query.session(mongoSession);
+  const updated = await query.lean();
+  if (!updated)
+    throw fail(409, "Your game changed on another request. Refresh and retry.");
+  return updated;
+}
+function finishBiddingRound(session, timestamp) {
+  const index = session.currentRound;
+  const round = session.rounds[index];
+  if (round.score == null)
+    round.score = Number.isSafeInteger(round.currentResult)
+      ? round.currentResult
+      : 0;
+  if (index >= 4) {
+    session.currentRound = 5;
+    session.completedAt = new Date(timestamp);
+    session.finalScore = session.rounds.reduce(
+      (total, item) => total + (Number.isSafeInteger(item.score) ? item.score : 0),
+      0,
+    );
+    session.finalScoreAt = new Date(timestamp);
+  } else {
+    session.currentRound = index + 1;
+  }
+}
+function expireCurrentBiddingRound(session, timestamp) {
+  const index = session.currentRound;
+  if (index >= 5) return false;
+  const round = session.rounds[index];
+  if (!expireRound(round, timestamp)) return false;
+  finishBiddingRound(session, round.finishedAt || timestamp);
+  return true;
+}
+function roundForClient(round) {
+  if (!round) return null;
+  const value = round.toObject ? round.toObject() : round;
+  return {
+    setIndex: value.setIndex,
+    numbers: value.numbers,
+    usedIndices: value.usedIndices,
+    startIndex: value.startIndex,
+    currentResult: value.currentResult,
+    operations: value.operations,
+    operatorCounts: value.operatorCounts,
+    startedAt: value.startedAt,
+    expiresAt: value.expiresAt,
+    finishedAt: value.finishedAt,
+    finishReason: value.finishReason,
+    score: value.score,
+  };
+}
+function biddingSessionForClient(session) {
+  if (!session) return null;
+  const value = session.toObject ? session.toObject() : session;
+  return {
+    teamId: value.teamId,
+    status:
+      value.currentRound >= 5
+        ? "completed"
+        : value.startedAt
+          ? "active"
+          : "not_started",
+    rounds: value.rounds.map(roundForClient),
+    currentRound: value.currentRound,
+    startedAt: value.startedAt,
+    completedAt: value.completedAt,
+    finalScore: value.finalScore,
+    finalScoreAt: value.finalScoreAt,
+    allocationStatus: value.allocationStatus || "pending",
+    assignmentProblemId: value.assignmentProblemId || "",
+    version: value.version || 0,
+  };
+}
+function sessionBits(session) {
+  if (!session) return 0;
+  const rounds = session.rounds || [];
+  return rounds.reduce(
+    (total, round) =>
+      total + (Number.isSafeInteger(round.score) ? round.score : 0),
+    0,
+  );
+}
+async function rankedBiddingTeams(domainId, snapshot) {
+  const teams = await Team.find({
+    domainId,
+    approvalStatus: "approved",
+  })
+    .select({ id: 1, name: 1, domainId: 1, problemId: 1 })
+    .sort({ name: 1 })
+    .lean();
+  const sessions = teams.length
+    ? await BiddingSession.find({
+        teamId: { $in: teams.map((team) => team.id) },
+      }).lean()
+    : [];
+  const byId = new Map(sessions.map((item) => [item.teamId, item]));
+  const frozen = snapshot && snapshot[domainId];
+  const ranks = new Map(
+    Array.isArray(frozen)
+      ? frozen.map((item, index) => [item.teamId, { ...item, rank: index + 1 }])
+      : [],
+  );
+  const rows = teams.map((team) => {
+    const session = byId.get(team.id);
+    const rank = ranks.get(team.id);
+    return {
+      id: team.id,
+      name: team.name,
+      domainId,
+      started: !!(rank ? rank.started : session && session.startedAt),
+      totalBits: rank ? rank.totalBits : sessionBits(session),
+      completed: rank ? rank.completed : !!(session && session.currentRound >= 5),
+      achievedAt: rank
+        ? rank.achievedAt
+        : session && (session.finalScoreAt || session.startedAt),
+      allocationStatus: session
+        ? session.allocationStatus || "pending"
+        : "pending",
+      problemId: team.problemId || "",
+      sessionVersion: session ? session.version || 0 : 0,
+    };
+  });
+  if (!Array.isArray(frozen)) {
+    rows.splice(0, rows.length, ...sortRankingRows(rows));
+  } else {
+    rows.sort((a, b) => {
+      const aRank = ranks.get(a.id);
+      const bRank = ranks.get(b.id);
+      return (aRank ? aRank.rank : Infinity) - (bRank ? bRank.rank : Infinity);
+    });
+  }
+  return rows;
+}
+async function recordBiddingAudit(entry, mongoSession) {
+  const options = mongoSession ? { session: mongoSession } : undefined;
+  await BiddingAudit.create([Object.assign({ at: now() }, entry)], options);
+}
+async function withBiddingTransaction(work) {
+  const mongoSession = await mongoose.startSession();
+  try {
+    let result;
+    await mongoSession.withTransaction(async () => {
+      result = await work(mongoSession);
+    });
+    return result;
+  } catch (error) {
+    if (
+      error.code === 20 ||
+      (error.codeName === "IllegalOperation" &&
+        /transaction numbers are only allowed/i.test(error.message || ""))
+    )
+      throw fail(
+        503,
+        "Problem allocation requires a MongoDB replica set with transaction support.",
+      );
+    throw error;
+  } finally {
+    await mongoSession.endSession();
+  }
 }
 async function hashPassword(password, salt) {
   return (await scrypt(password, salt, 64)).toString("hex");
@@ -2464,14 +2857,20 @@ api.get(
     const cfg =
       (cfgDoc && cfgDoc.value.edition && cfgDoc.value.edition.cfg) || {};
     const challenge = globalChallenge(cfg);
-    const [domain, problems, problem] = await Promise.all([
+    const [domain, problems, problem, bidding] = await Promise.all([
       Domain.findById(team.domainId).lean(),
       resourceRows("problems"),
       team.problemId
         ? Resource.findOne({ bucket: "problems", id: team.problemId }).lean()
         : Promise.resolve(null),
+      biddingControl(),
     ]);
     const currentTime = Date.now();
+    const assigned = Boolean(
+      team.problemId &&
+        team.problemAssignment &&
+        team.problemAssignment.status === "assigned",
+    );
     res.json({
       serverTime: Date.now(),
       participant: {
@@ -2489,11 +2888,18 @@ api.get(
       domain,
       problem:
         problem &&
-        problem.data.status === "published" &&
-        (!problem.data.releaseAt ||
-          Date.parse(problem.data.releaseAt) <= currentTime)
+        (assigned ||
+          (problem.data.status === "published" &&
+            (!problem.data.releaseAt ||
+              Date.parse(problem.data.releaseAt) <= currentTime)))
           ? Object.assign({ id: problem.id }, problem.data)
           : null,
+      assignmentStatus: assigned
+        ? "assigned"
+        : team.customProblem
+          ? "submitted"
+          : "unassigned",
+      problemSubmissionLocked: Boolean(bidding.statementsReleasedAt),
       edition: { id: "ed_1", cfg },
       problems: problems.filter(
         (item) =>
@@ -2508,65 +2914,271 @@ api.get(
 api.put(
   "/participant/problem",
   asyncRoute(async (req, res) => {
-    const session = await requireRole(req, "participant");
-    const account = await Account.findOne({
-      email: session.email,
-      role: "participant",
-    }).lean();
-    const team =
-      account &&
-      (await Team.findOne({ id: account.ownerId, approvalStatus: "approved" }));
-    if (!team)
-      throw fail(403, "Only an approved team leader can select a problem.");
-    const cfg = await siteValue();
-    const settings = (cfg.edition && cfg.edition.cfg) || {};
-    const challenge = globalChallenge(settings);
-    if (settings.problemSelectionLocked || challenge.state !== "not_started") {
+    const { team, domain } = await requireBiddingTeam(req);
+    if (!domain.openInnovation)
       throw fail(
-        409,
-        "Problem selection is locked after the global challenge begins.",
+        403,
+        "Problem statements for this domain are assigned after bidding.",
       );
-    }
+    const control = await biddingControl();
+    if (control.statementsReleasedAt)
+      throw fail(409, "Your problem statement is locked after release.");
     if (
-      req.body.problemId === "__custom" ||
-      (!req.body.problemId && req.body.customTitle)
-    ) {
-      const domain = await Domain.findById(team.domainId).lean();
-      if (!domain || !domain.openInnovation)
-        throw fail(
-          403,
-          "Custom problems are only available in Open Innovation.",
-        );
-      required(req.body, ["customTitle", "customDescription"]);
-      team.problemId = "";
-      team.customProblem = {
-        title: String(req.body.customTitle).trim(),
-        description: String(req.body.customDescription).trim(),
-      };
-    } else {
-      required(req.body, ["problemId"]);
-      const problem = await Resource.findOne({
-        bucket: "problems",
-        id: String(req.body.problemId),
-      }).lean();
-      const releaseAt = problem && problem.data.releaseAt;
-      const released = !releaseAt || Date.parse(releaseAt) <= Date.now();
-      if (
-        !problem ||
-        problem.data.status !== "published" ||
-        (problem.data.domainId && problem.data.domainId !== team.domainId) ||
-        !released
-      ) {
-        throw fail(
-          422,
-          "Select a problem statement currently available for your domain.",
-        );
-      }
-      team.problemId = problem.id;
-      team.customProblem = null;
-    }
+      Object.keys(req.body || {}).some(
+        (key) => !["customTitle", "customDescription"].includes(key),
+      )
+    )
+      throw fail(422, "Only an Open Innovation problem statement can be saved.");
+    required(req.body, ["customTitle", "customDescription"]);
+    const title = String(req.body.customTitle).trim();
+    const description = String(req.body.customDescription).trim();
+    if (title.length > 160 || description.length > 5000)
+      throw fail(422, "Use a title up to 160 characters and description up to 5,000 characters.");
+    team.problemId = "";
+    team.problemAssignment = {
+      status: "custom",
+      submittedAt: now(),
+    };
+    team.customProblem = { title, description };
     await team.save();
-    res.json({ problemId: team.problemId, customProblem: team.customProblem });
+    res.json({
+      problemId: "",
+      customProblem: team.customProblem,
+      assignmentStatus: "submitted",
+    });
+  }),
+);
+api.get(
+  "/participant/bidding",
+  asyncRoute(async (req, res) => {
+    const { team, domain } = await requireBiddingTeam(req);
+    if (domain.openInnovation)
+      throw fail(403, "Open Innovation teams submit their own problem statement instead.");
+    const control = await biddingControl();
+    let session = await BiddingSession.findOne({ teamId: team.id });
+    if (!session && control.status === "active" && !control.statementsReleasedAt)
+      session = await getOrCreateBiddingSession(team);
+    let changed = false;
+    if (
+      session &&
+      control.status === "active" &&
+      !control.statementsReleasedAt &&
+      expireCurrentBiddingRound(session, Date.now())
+    ) {
+      session = await saveBiddingSession(session, session.version || 0);
+      changed = true;
+    }
+    const ranking = await rankedBiddingTeams(
+      team.domainId,
+      control.rankings,
+    );
+    const problems = control.statementsReleasedAt
+      ? (await resourceRows("problems"))
+          .filter(
+            (problem) =>
+              problem.domainId === team.domainId &&
+              problem.status === "published",
+          )
+          .map((problem) => ({
+            id: problem.id,
+            title: problem.title,
+            capacity: Number.isInteger(problem.capacity)
+              ? problem.capacity
+              : null,
+            remainingCapacity: Number.isInteger(problem.remainingCapacity)
+              ? problem.remainingCapacity
+              : null,
+          }))
+      : [];
+    const myRank = ranking.findIndex((entry) => entry.id === team.id);
+    res.json({
+      serverTime: Date.now(),
+      domain: { id: domain._id, name: domain.name },
+      control: {
+        status: control.status,
+        startedAt: control.startedAt,
+        statementsReleasedAt: control.statementsReleasedAt,
+      },
+      session: biddingSessionForClient(session),
+      leaderboard: ranking.map((entry, index) => ({
+        rank: index + 1,
+        name: entry.name,
+        started: entry.started,
+        completed: entry.completed,
+        totalBits: entry.totalBits,
+        allocationStatus: entry.allocationStatus,
+      })),
+      queue: {
+        rank: myRank + 1,
+        isNext: myRank >= 0 && ranking[myRank].allocationStatus === "pending" &&
+          !ranking[myRank].problemId &&
+          ranking.slice(0, myRank).every((entry) => entry.allocationStatus !== "pending"),
+      },
+      problems,
+      changed,
+    });
+  }),
+);
+api.post(
+  "/participant/bidding/round/start",
+  asyncRoute(async (req, res) => {
+    const { team, domain } = await requireBiddingTeam(req);
+    if (domain.openInnovation)
+      throw fail(403, "Open Innovation teams do not play the mathematical game.");
+    const control = await biddingControl();
+    if (control.status !== "active" || control.statementsReleasedAt)
+      throw fail(409, "Bidding is not currently open.");
+    let session = await getOrCreateBiddingSession(team);
+    const expectedVersion = session.version || 0;
+    const timestamp = Date.now();
+    if (expireCurrentBiddingRound(session, timestamp)) {
+      await saveBiddingSession(session, expectedVersion);
+      throw fail(409, "The round timer expired. Refresh to continue.");
+    }
+    if (session.currentRound >= 5)
+      throw fail(409, "All five rounds are complete.");
+    const round = session.rounds[session.currentRound];
+    if (round.startedAt)
+      throw fail(409, "This round is already in progress.");
+    const numberIndex = req.body.numberIndex;
+    try {
+      chooseStartingNumber(round, numberIndex, timestamp);
+    } catch (error) {
+      throw fail(422, error.message);
+    }
+    if (!session.startedAt) session.startedAt = new Date(timestamp);
+    session = await saveBiddingSession(session, expectedVersion);
+    res.json({
+      serverTime: Date.now(),
+      session: biddingSessionForClient(session),
+    });
+  }),
+);
+api.post(
+  "/participant/bidding/move",
+  asyncRoute(async (req, res) => {
+    const { team, domain } = await requireBiddingTeam(req);
+    if (domain.openInnovation)
+      throw fail(403, "Open Innovation teams do not play the mathematical game.");
+    const control = await biddingControl();
+    if (control.status !== "active" || control.statementsReleasedAt)
+      throw fail(409, "Bidding is not currently open.");
+    let session = await BiddingSession.findOne({ teamId: team.id });
+    if (!session) throw fail(409, "Start the first round before submitting a move.");
+    const expectedVersion = session.version || 0;
+    const timestamp = Date.now();
+    if (expireCurrentBiddingRound(session, timestamp)) {
+      await saveBiddingSession(session, expectedVersion);
+      throw fail(409, "The round timer expired. Refresh to continue.");
+    }
+    if (session.currentRound >= 5)
+      throw fail(409, "All five rounds are complete.");
+    const round = session.rounds[session.currentRound];
+    if (!round.startedAt)
+      throw fail(409, "Choose a starting number before making a move.");
+    try {
+      applyMove(round, String(req.body.operator || ""), req.body.numberIndex, timestamp);
+    } catch (error) {
+      throw fail(422, error.message);
+    }
+    if (round.finishedAt) finishBiddingRound(session, timestamp);
+    session = await saveBiddingSession(session, expectedVersion);
+    res.json({
+      serverTime: Date.now(),
+      session: biddingSessionForClient(session),
+    });
+  }),
+);
+api.post(
+  "/participant/bidding/assign",
+  asyncRoute(async (req, res) => {
+    const { team, domain, email } = await requireBiddingTeam(req);
+    if (domain.openInnovation)
+      throw fail(403, "Open Innovation teams do not use problem allocation.");
+    const control = await biddingControl();
+    if (!control.statementsReleasedAt)
+      throw fail(409, "Problem Statements have not been released.");
+    const ranking = await rankedBiddingTeams(team.domainId, control.rankings);
+    const pending = ranking.filter(
+      (entry) => entry.allocationStatus === "pending" && !entry.problemId,
+    );
+    if (!pending.length || pending[0].id !== team.id)
+      throw fail(409, "Wait until the team ahead of you completes its selection.");
+    const problemId = String(req.body.problemId || "");
+    if (!problemId) throw fail(422, "Choose a Problem Statement.");
+    const assignedProblem = await withBiddingTransaction(async (mongoSession) => {
+        const problem = await Resource.findOneAndUpdate(
+          {
+            bucket: "problems",
+            id: problemId,
+            "data.domainId": team.domainId,
+            "data.status": "published",
+            "data.remainingCapacity": { $gt: 0 },
+          },
+          { $inc: { "data.remainingCapacity": -1 } },
+          { new: true, session: mongoSession },
+        ).lean();
+        if (!problem)
+          throw fail(409, "That statement has no remaining capacity or is unavailable.");
+        const assignedAt = now();
+        const updatedTeam = await Team.findOneAndUpdate(
+          {
+            id: team.id,
+            approvalStatus: "approved",
+            domainId: team.domainId,
+            problemId: { $in: ["", null] },
+          },
+          {
+            $set: {
+              problemId,
+              customProblem: null,
+              problemAssignment: { status: "assigned", assignedAt },
+            },
+          },
+          { new: true, session: mongoSession },
+        ).lean();
+        if (!updatedTeam)
+          throw fail(409, "Your team already has a saved problem assignment.");
+        let session = await BiddingSession.findOne({ teamId: team.id }).session(
+          mongoSession,
+        );
+        if (!session) session = await getOrCreateBiddingSession(team, mongoSession);
+        const assignedSession = await BiddingSession.findOneAndUpdate(
+          {
+            teamId: team.id,
+            allocationStatus: "pending",
+            version: session.version || 0,
+          },
+          {
+            $set: {
+              allocationStatus: "assigned",
+              assignmentProblemId: problemId,
+              assignedAt,
+            },
+            $inc: { version: 1 },
+          },
+          { new: true, session: mongoSession },
+        ).lean();
+        if (!assignedSession)
+          throw fail(409, "Your assignment changed. Refresh and retry.");
+        await recordBiddingAudit(
+          {
+            actor: email,
+            action: "team-assigned-problem",
+            teamId: team.id,
+            domainId: team.domainId,
+            problemId,
+            detail: { title: problem.data.title },
+          },
+          mongoSession,
+        );
+        return {
+          id: problem.id,
+          title: problem.data.title,
+          remainingCapacity: problem.data.remainingCapacity,
+        };
+    });
+    res.json({ assigned: true, problem: assignedProblem });
   }),
 );
 api.put(
@@ -3765,6 +4377,384 @@ api.put(
   }),
 );
 api.get(
+  "/admin/bidding",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const control = await biddingControl();
+    const [domains, teams, sessions, problems, audit] = await Promise.all([
+      Domain.find().sort({ order: 1 }).lean(),
+      Team.find({ approvalStatus: "approved" })
+        .select({ id: 1, name: 1, domainId: 1, problemId: 1, problemAssignment: 1 })
+        .sort({ name: 1 })
+        .lean(),
+      BiddingSession.find().lean(),
+      resourceRows("problems"),
+      BiddingAudit.find().sort({ at: -1 }).limit(50).lean(),
+    ]);
+    const sessionByTeam = new Map(sessions.map((session) => [session.teamId, session]));
+    const domainRows = await Promise.all(
+      domains.map(async (domain) => {
+        const ranking = domain.openInnovation
+          ? []
+          : await rankedBiddingTeams(domain._id, control.rankings);
+        const ordered = new Map(ranking.map((team, index) => [team.id, index + 1]));
+        return {
+          id: domain._id,
+          name: domain.name,
+          openInnovation: !!domain.openInnovation,
+          teams: teams
+            .filter((team) => team.domainId === domain._id)
+            .map((team) => {
+              const session = sessionByTeam.get(team.id);
+              return {
+                id: team.id,
+                name: team.name,
+                rank: ordered.get(team.id) || null,
+                started: !!(session && session.startedAt),
+                currentRound: session ? Math.min((session.currentRound || 0) + 1, 5) : 1,
+                completedRounds: session
+                  ? session.rounds.filter((round) => round.score !== null).length
+                  : 0,
+                totalBits: session ? sessionBits(session) : null,
+                finalScore: session ? session.finalScore : null,
+                completed: !!(session && session.currentRound >= 5),
+                allocationStatus: session
+                  ? session.allocationStatus || "pending"
+                  : "pending",
+                problemId: team.problemId || "",
+              };
+            }),
+        };
+      }),
+    );
+    res.json({
+      control: {
+        status: control.status,
+        startedAt: control.startedAt,
+        startedBy: control.startedBy,
+        statementsReleasedAt: control.statementsReleasedAt,
+        statementsReleasedBy: control.statementsReleasedBy,
+      },
+      domains: domainRows,
+      problems: problems.map((problem) => ({
+        id: problem.id,
+        title: problem.title,
+        domainId: problem.domainId,
+        status: problem.status,
+        capacity: Number.isInteger(problem.capacity) ? problem.capacity : null,
+        remainingCapacity: Number.isInteger(problem.remainingCapacity)
+          ? problem.remainingCapacity
+          : null,
+      })),
+      audit,
+    });
+  }),
+);
+api.post(
+  "/admin/bidding/start",
+  asyncRoute(async (req, res) => {
+    const admin = await requireRole(req, "admin");
+    const current = await biddingControl();
+    if (current.status !== "idle" || current.statementsReleasedAt)
+      throw fail(409, "Bidding has already started or is released.");
+    const timestamp = now();
+    const control = await withBiddingTransaction(async (mongoSession) => {
+      const updated = await BiddingControl.findOneAndUpdate(
+        { _id: "main", status: "idle", statementsReleasedAt: null },
+        {
+          $set: {
+            status: "active",
+            startedAt: timestamp,
+            startedBy: admin.email,
+          },
+        },
+        { new: true, session: mongoSession },
+      ).lean();
+      if (!updated)
+        throw fail(409, "Bidding has already started or is released.");
+      await recordBiddingAudit(
+        {
+          actor: admin.email,
+          action: "bidding-started",
+          detail: { startedAt: timestamp },
+        },
+        mongoSession,
+      );
+      return updated;
+    });
+    res.json({
+      status: control.status,
+      startedAt: control.startedAt,
+      startedBy: control.startedBy,
+    });
+  }),
+);
+api.post(
+  "/admin/bidding/reopen",
+  asyncRoute(async (req, res) => {
+    const admin = await requireRole(req, "admin");
+    const timestamp = now();
+    const control = await withBiddingTransaction(async (mongoSession) => {
+      const updated = await BiddingControl.findOneAndUpdate(
+        { _id: "main", startedAt: { $ne: null } },
+        {
+          $set: {
+            status: "active",
+            statementsReleasedAt: null,
+            statementsReleasedBy: "",
+            rankings: {},
+          },
+        },
+        { new: true, session: mongoSession },
+      ).lean();
+      if (!updated)
+        throw fail(409, "Start bidding before reopening the session.");
+      await recordBiddingAudit(
+        {
+          actor: admin.email,
+          action: "bidding-reopened",
+          detail: { reopenedAt: timestamp, progressPreserved: true },
+        },
+        mongoSession,
+      );
+      return updated;
+    });
+    res.json({
+      status: control.status,
+      statementsReleasedAt: control.statementsReleasedAt,
+    });
+  }),
+);
+api.post(
+  "/admin/bidding/skip/:teamId",
+  asyncRoute(async (req, res) => {
+    const admin = await requireRole(req, "admin");
+    const team = await Team.findOne({
+      id: req.params.teamId,
+      approvalStatus: "approved",
+    });
+    if (!team) throw fail(404, "Approved team not found.");
+    const domain = await Domain.findById(team.domainId).lean();
+    if (!domain || domain.openInnovation)
+      throw fail(422, "Only a mathematical-game team can be skipped.");
+    const control = await biddingControl();
+    if (control.status !== "active" || control.statementsReleasedAt)
+      throw fail(409, "Bidding must be active to skip a round.");
+    let session = await getOrCreateBiddingSession(team);
+    if (session.currentRound >= 5)
+      throw fail(409, "The team has completed all five rounds.");
+    const expectedVersion = session.version || 0;
+    const skippedRound = session.currentRound + 1;
+    const timestamp = Date.now();
+    if (expireCurrentBiddingRound(session, timestamp)) {
+      await saveBiddingSession(session, expectedVersion);
+      throw fail(409, "The round timer expired; refresh the team progress.");
+    }
+    const round = session.rounds[session.currentRound];
+    if (!round.finishedAt) {
+      round.finishedAt = new Date(timestamp);
+      round.finishReason = "admin-skip";
+      round.score = Number.isSafeInteger(round.currentResult)
+        ? round.currentResult
+        : 0;
+      finishBiddingRound(session, timestamp);
+    }
+    const updatedSession = await withBiddingTransaction(async (mongoSession) => {
+      const saved = await saveBiddingSession(
+        session,
+        expectedVersion,
+        mongoSession,
+      );
+      await recordBiddingAudit(
+        {
+          actor: admin.email,
+          action: "round-skipped",
+          teamId: team.id,
+          domainId: team.domainId,
+          detail: { round: skippedRound, skippedAt: timestamp },
+        },
+        mongoSession,
+      );
+      return saved;
+    });
+    res.json({ skipped: true, session: biddingSessionForClient(updatedSession) });
+  }),
+);
+api.post(
+  "/admin/bidding/release",
+  asyncRoute(async (req, res) => {
+    const admin = await requireRole(req, "admin");
+    const current = await biddingControl();
+    if (current.status !== "active")
+      throw fail(409, "Start bidding before releasing Problem Statements.");
+    if (current.statementsReleasedAt)
+      throw fail(409, "Problem Statements have already been released.");
+    const [domains, published] = await Promise.all([
+      Domain.find({ openInnovation: { $ne: true } }).lean(),
+      Resource.find({ bucket: "problems", "data.status": "published" }).lean(),
+    ]);
+    const domainIds = new Set(domains.map((domain) => domain._id));
+    const eligibleProblems = published.filter((problem) =>
+      domainIds.has(problem.data.domainId),
+    );
+    if (!eligibleProblems.length)
+      throw fail(409, "Publish at least one Problem Statement for a game domain.");
+    const invalidCapacity = eligibleProblems.filter(
+      (problem) =>
+        !Number.isInteger(problem.data.capacity) ||
+        problem.data.capacity < 1 ||
+        (Number.isInteger(problem.data.remainingCapacity) &&
+          (problem.data.remainingCapacity < 0 ||
+            problem.data.remainingCapacity > problem.data.capacity)),
+    );
+    if (invalidCapacity.length)
+      throw fail(
+        409,
+        "Set a positive capacity for every published game-domain Problem Statement before release.",
+        { problemIds: invalidCapacity.map((problem) => problem.id) },
+      );
+    const assignedCounts = await Promise.all(
+      eligibleProblems.map(async (problem) => ({
+        problemId: problem.id,
+        assigned: await Team.countDocuments({
+          problemId: problem.id,
+          approvalStatus: "approved",
+        }),
+        capacity: problem.data.capacity,
+      })),
+    );
+    const overAllocated = assignedCounts.filter(
+      (item) => item.assigned > item.capacity,
+    );
+    if (overAllocated.length)
+      throw fail(
+        409,
+        "Some Problem Statements already exceed their configured capacity. Correct those assignments before release.",
+        { problemIds: overAllocated.map((item) => item.problemId) },
+      );
+    await Promise.all(
+      eligibleProblems
+        .filter((problem) => !Number.isInteger(problem.data.remainingCapacity))
+        .map(async (problem) => {
+          const alreadyAssigned = await Team.countDocuments({
+            problemId: problem.id,
+            approvalStatus: "approved",
+          });
+          await Resource.updateOne(
+            { bucket: "problems", id: problem.id },
+            {
+              $set: {
+                "data.remainingCapacity": Math.max(
+                  0,
+                  problem.data.capacity - alreadyAssigned,
+                ),
+              },
+            },
+          );
+        }),
+    );
+    const rankings = {};
+    for (const domain of domains) {
+      const ranked = await rankedBiddingTeams(domain._id);
+      rankings[domain._id] = ranked.map((team) => ({
+        teamId: team.id,
+        started: team.started,
+        totalBits: team.totalBits,
+        completed: team.completed,
+        achievedAt: team.achievedAt,
+      }));
+    }
+    const timestamp = now();
+    const control = await withBiddingTransaction(async (mongoSession) => {
+      const updated = await BiddingControl.findOneAndUpdate(
+        { _id: "main", status: "active", statementsReleasedAt: null },
+        {
+          $set: {
+            statementsReleasedAt: timestamp,
+            statementsReleasedBy: admin.email,
+            rankings,
+          },
+        },
+        { new: true, session: mongoSession },
+      ).lean();
+      if (!updated)
+        throw fail(409, "Bidding release changed concurrently. Refresh and retry.");
+      await recordBiddingAudit(
+        {
+          actor: admin.email,
+          action: "problem-statements-released",
+          detail: {
+            releasedAt: timestamp,
+            domains: Object.keys(rankings).length,
+            incompleteTeamsAllowed: true,
+          },
+        },
+        mongoSession,
+      );
+      return updated;
+    });
+    res.json({
+      statementsReleasedAt: control.statementsReleasedAt,
+      domains: Object.keys(rankings).length,
+    });
+  }),
+);
+api.post(
+  "/admin/bidding/handle/:teamId",
+  asyncRoute(async (req, res) => {
+    const admin = await requireRole(req, "admin");
+    const team = await Team.findOne({
+      id: req.params.teamId,
+      approvalStatus: "approved",
+    });
+    if (!team) throw fail(404, "Approved team not found.");
+    const domain = await Domain.findById(team.domainId).lean();
+    if (!domain || domain.openInnovation)
+      throw fail(422, "Open Innovation teams do not use the allocation queue.");
+    const control = await biddingControl();
+    if (!control.statementsReleasedAt)
+      throw fail(409, "Release Problem Statements before handling the queue.");
+    const ranking = await rankedBiddingTeams(team.domainId, control.rankings);
+    const pending = ranking.filter(
+      (entry) => entry.allocationStatus === "pending" && !entry.problemId,
+    );
+    if (!pending.length || pending[0].id !== team.id)
+      throw fail(409, "Only the first pending team can be handled.");
+    const session = await getOrCreateBiddingSession(team);
+    const handledAt = now();
+    await withBiddingTransaction(async (mongoSession) => {
+      const updated = await BiddingSession.findOneAndUpdate(
+        {
+          teamId: team.id,
+          allocationStatus: "pending",
+          version: session.version || 0,
+        },
+        {
+          $set: { allocationStatus: "handled", handledAt },
+          $inc: { version: 1 },
+        },
+        { new: true, session: mongoSession },
+      ).lean();
+      if (!updated)
+        throw fail(409, "Team progress changed. Refresh and retry.");
+      await recordBiddingAudit(
+        {
+          actor: admin.email,
+          action: "allocation-handled-by-admin",
+          teamId: team.id,
+          domainId: team.domainId,
+          detail: {
+            handledAt,
+            reason: String(req.body.reason || "").slice(0, 500),
+          },
+        },
+        mongoSession,
+      );
+    });
+    res.json({ handled: true, teamId: team.id });
+  }),
+);
+api.get(
   "/admin/content",
   asyncRoute(async (req, res) => {
     await requireRole(req, "admin");
@@ -3866,6 +4856,8 @@ api.post(
     const data =
       collection === "domains"
         ? domainData(req.body)
+        : collection === "problems"
+          ? await problemStatementData(req.body)
         : collection === "executive-rows"
         ? executiveRowData(req.body)
         : collection === "committees"
@@ -3961,6 +4953,13 @@ api.put(
       }).lean();
       if (!current) throw fail(404, "Resource not found.");
       data = committeeData(req.body, current.data);
+    } else if (collection === "problems") {
+      const current = await Resource.findOne({
+        bucket: collection,
+        id,
+      }).lean();
+      if (!current) throw fail(404, "Resource not found.");
+      data = await problemStatementData(req.body, current);
     } else {
       data = req.body;
     }
@@ -4006,6 +5005,11 @@ api.delete(
           409,
           "Move all executives to another row before deleting this row.",
         );
+      await Resource.deleteOne({ bucket: collection, id });
+    } else if (collection === "problems") {
+      const assignedCount = await Team.countDocuments({ problemId: id });
+      if (assignedCount)
+        throw fail(409, "A Problem Statement assigned to a team cannot be deleted.");
       await Resource.deleteOne({ bucket: collection, id });
     } else if (resourceCollections.has(collection))
       await Resource.deleteOne({ bucket: collection, id });
@@ -4125,6 +5129,9 @@ async function start() {
     Team.init(),
     Account.init(),
     Resource.init(),
+    BiddingControl.init(),
+    BiddingSession.init(),
+    BiddingAudit.init(),
     Otp.init(),
     Verification.init(),
     Session.init(),

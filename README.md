@@ -46,6 +46,12 @@ The admin GitHub monitor lists every team, supports an on-demand AI summary of r
 ## Local API and migration status
 The API in `server.js` backs application/authentication, public content, team approvals, and team workspace features with MongoDB. Some legacy admin workflows still use the browser mock and are not persisted to MongoDB yet. API errors use HTTP status + `{message, fields?}`. The server serves the frontend on the same origin and connects to `mongodb://127.0.0.1:27017/knowledge_quest` unless `MONGO_URI` is set.
 
+### Mathematical bidding and problem allocation
+
+Bidding is part of the existing participant workspace and Admin console. It reuses approved participant accounts, registered teams/domains, and the existing Problem Statements page. Each team’s round progress is stored in `BiddingSession`; Admin start/release state and per-domain ranking snapshots are stored in `BiddingControl`; assignment and Admin actions are recorded in `BiddingAudit`. Assignments are written to the existing team record (`problemId` and `problemAssignment`), while Open Innovation proposals remain in `customProblem`.
+
+Admins must enter a positive capacity for each problem statement before publishing/releasing it. The Admin Bidding page flags older statements that need a capacity value. Problem allocation uses MongoDB transactions to decrement capacity and save the team assignment together; configure `MONGO_URI` to use a replica-set deployment (MongoDB Atlas is supported). A standalone local MongoDB server does not support these transactions. Reopening bidding preserves progress, timers, assignments, and capacity; it does not reset them.
+
 ### Production configuration
 
 - Use a currently supported Node.js runtime matching the package engine range and run `npm ci` for lockfile-reproducible installs.
