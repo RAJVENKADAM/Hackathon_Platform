@@ -10,6 +10,7 @@ const {
   calculate,
   expireRound,
   sortRankingRows,
+  pendingSelectionQueue,
 } = require("../bidding-utils");
 
 describe("mathematical bidding round rules", () => {
@@ -83,5 +84,16 @@ describe("mathematical bidding round rules", () => {
       { id: "higher", name: "Higher", started: true, totalBits: 41, achievedAt: "2026-12-01T10:00:03Z" },
     ]);
     expect(ranked.map((team) => team.id)).toEqual(["higher", "first", "later", "never"]);
+  });
+
+  it("removes assigned and handled teams from the pending selection queue", () => {
+    const pending = pendingSelectionQueue([
+      { id: "first", allocationStatus: "pending", problemId: "" },
+      { id: "assigned", allocationStatus: "assigned", problemId: "problem-1" },
+      { id: "handled", allocationStatus: "handled", problemId: "" },
+      { id: "already-assigned", allocationStatus: "pending", problemId: "problem-2" },
+    ]);
+
+    expect(pending.map((team) => team.id)).toEqual(["first"]);
   });
 });

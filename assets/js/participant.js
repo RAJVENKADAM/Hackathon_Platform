@@ -4,6 +4,17 @@
   const { html, raw, icon, $ } = HX;
   const P = HX.pages;
   const OPERATORS = { add: "+", subtract: "−", multiply: "×", divide: "÷" };
+  const previewBiddingResult = (current, operator, operand) => {
+    if (operator === "divide" && (operand === 0 || current % operand !== 0))
+      return null;
+    const result =
+      operator === "add" ? current + operand :
+      operator === "subtract" ? current - operand :
+      operator === "multiply" ? current * operand :
+      operator === "divide" ? current / operand :
+      NaN;
+    return Number.isSafeInteger(result) ? result : null;
+  };
   let ME = null;
   async function me(force) {
     if (!ME || force) {
@@ -921,6 +932,8 @@
     let data;
     let selectedStart = null;
     let activeOperator = null;
+    let historyOpen = false;
+    let historyRound = null;
     let actionPending = false;
     let refreshInFlight = false;
     let refreshQueued = false;
@@ -955,6 +968,10 @@
     };
     const draw = () => {
       const session = data.session;
+      if (session && historyRound !== session.currentRound) {
+        historyRound = session.currentRound;
+        historyOpen = false;
+      }
       const round = session && session.currentRound < 5
         ? session.rounds[session.currentRound]
         : null;
@@ -972,6 +989,18 @@
       const roundHistory = round && round.operations
         ? round.operations
         : [];
+      const turnMessage = data.queue.isNext
+        ? "It's your team's turn to choose a Problem Statement."
+        : assigned
+          ? data.queue.nextTeamName
+            ? "Your team has selected. Now it's " + data.queue.nextTeamName + "'s turn."
+            : "Your team has selected. The domain queue is complete."
+          : data.queue.nextTeamName
+            ? "Now it's " + data.queue.nextTeamName + "'s turn. Your team is " + (data.queue.rank ? "number " + data.queue.rank : "not in the pending queue") + "."
+            : "All teams in this domain have selected or been handled.";
+      const displayedTeams = data.control.statementsReleasedAt
+        ? data.queue.pendingTeams
+        : teams;
       const score = session
         ? session.rounds.reduce((sum, item) => sum + (Number.isSafeInteger(item.score) ? item.score : 0), 0)
         : 0;
@@ -982,7 +1011,7 @@
             ? html`<div class="alert alert-info"><div><b>Waiting for Admin</b>Bidding will open when the Admin starts the game.</div></div>`
             : ""}
           ${data.control.statementsReleasedAt
-            ? html`<div class="alert alert-ok"><div><b>Problem Statements released</b>Select your domain statement when your team reaches the front of the allocation queue.</div></div>`
+            ? html`<div class="bidding-turn-banner" role="status"><b>${turnMessage}</b></div>`
             : ""}
           <div class="bidding-layout">
             <section class="panel bidding-center">
@@ -996,27 +1025,36 @@
                         ? html`<div class="alert alert-warn bidding-warning" role="status"><div><b>One minute remaining</b>Complete your moves before the server timer expires.</div></div>`
                         : html`<div class="bidding-warning bidding-warning-empty"></div>`}
                       <div class="bidding-number-grid" aria-label="Round numbers">
-                        ${round.numbers.map((number, index) => html`<button class="bidding-number ${round.usedIndices.includes(index) ? "used" : ""} ${selectedStart === index ? "selected" : ""}" type="button" data-number="${index}" aria-pressed="${selectedStart === index}" ${!gameOpen || actionPending || round.finishedAt || round.usedIndices.includes(index) || (running && !activeOperator) ? raw("disabled") : ""}>${number}</button>`)}
+                        ${round.numbers.map((number, index) => {
+                          const used = round.usedIndices.includes(index);
+                          const invalidMove = running && activeOperator &&
+                            previewBiddingResult(round.currentResult, activeOperator, number) === null;
+                          const disabled = !gameOpen || actionPending || round.finishedAt ||
+                            used || (running && !activeOperator) || invalidMove;
+                          return html`<button class="bidding-number ${used ? "used" : ""} ${selectedStart === index ? "selected" : ""} ${invalidMove ? "invalid" : ""}" type="button" data-number="${index}" aria-pressed="${selectedStart === index}" ${disabled ? raw("disabled") : ""}>${number}</button>`;
+                        })}
                       </div>
                       ${readyToStart
                         ? html`<div class="bidding-start-row"><p class="muted">${selectedStart === null ? "Choose your own starting number." : "Starting value: " + round.numbers[selectedStart]}</p><button class="btn btn-primary" type="button" data-start-round ${selectedStart === null || actionPending ? raw("disabled") : ""}>${actionPending ? "Starting…" : "Start 2-minute round"}</button></div>`
                         : ""}
                       ${running
-                        ? html`<div class="bidding-live"><div class="bidding-result"><span class="eyebrow">Live result</span><strong>${round.currentResult}</strong></div><div class="bidding-operators">${Object.keys(OPERATORS).map((operator) => html`<button class="bidding-operator ${activeOperator === operator ? "active" : ""}" type="button" data-operator="${operator}" aria-pressed="${activeOperator === operator}" ${round.operatorCounts[operator] >= 3 || !gameOpen || actionPending ? raw("disabled") : ""}><span>${OPERATORS[operator]}</span><b>${3 - round.operatorCounts[operator]} left</b></button>`)}</div><p class="muted">${activeOperator ? "Choose an unused number tile to apply " + OPERATORS[activeOperator] : "Choose an operator, then an unused number tile."}</p></div>`
+                        ? html`<div class="bidding-live"><div class="bidding-result"><span class="eyebrow">Live result</span><strong>${round.currentResult}</strong></div><div class="bidding-operators">${Object.keys(OPERATORS).map((operator) => html`<button class="bidding-operator ${activeOperator === operator ? "active" : ""}" type="button" data-operator="${operator}" aria-pressed="${activeOperator === operator}" ${round.operatorCounts[operator] >= 3 || !gameOpen || actionPending ? raw("disabled") : ""}><span>${OPERATORS[operator]}</span><b>${3 - round.operatorCounts[operator]} left</b></button>`)}</div><p class="muted">${activeOperator === "divide" ? "Choose a nonzero tile that divides the current result evenly. Decimal results are disabled." : activeOperator ? "Choose an unused number tile to apply " + OPERATORS[activeOperator] + ". Unsafe integer results are disabled." : "Choose an operator, then an unused number tile."}</p></div>`
                         : ""}
                       ${round.finishedAt && session.currentRound < 5
                         ? html`<div class="bidding-start-row"><p class="muted">Round result: <b>${round.score} BITS</b> · ${round.finishReason === "timeout" ? "Time expired" : "Completed"}</p><button class="btn btn-primary" type="button" data-next-round ${!gameOpen || actionPending ? raw("disabled") : ""}>${actionPending ? "Starting…" : "Proceed to round " + (session.currentRound + 1)}</button></div>`
                         : ""}
                       ${roundHistory.length
-                        ? html`<section class="bidding-history"><h3>Calculation history</h3><ol><li><span>Start</span><b>${round.numbers[round.startIndex]}</b></li>${roundHistory.map((move) => html`<li><span>${OPERATORS[move.operator]} ${move.operand}</span><b>${move.result}</b></li>`)}</ol></section>`
+                        ? html`<details class="bidding-history" data-bidding-history ${historyOpen ? raw("open") : ""}><summary>Calculation history <span>${roundHistory.length} moves</span></summary><ol><li><span>Start</span><b>${round.numbers[round.startIndex]}</b></li>${roundHistory.map((move) => html`<li><span>${OPERATORS[move.operator]} ${move.operand}</span><b>${move.result}</b></li>`)}</ol></details>`
                         : ""}
                     </div>`
                   : html`<div class="panel-pad"><p class="muted">Bidding is waiting for the Admin.</p></div>`}
             </section>
             <aside class="panel bidding-leaderboard">
-              <div class="panel-h"><div><span class="eyebrow">Domain standings</span><h2>Live leaderboard</h2></div></div>
+              <div class="panel-h"><div><span class="eyebrow">${data.control.statementsReleasedAt ? "Problem allocation" : "Domain standings"}</span><h2>${data.control.statementsReleasedAt ? "Selection order" : "Live leaderboard"}</h2></div></div>
               <div class="bidding-team-score"><span>Current BITS</span><strong>${score}</strong></div>
-              <ol class="bidding-rank-list">${teams.map((team) => html`<li class="${team.name === ME.team.name ? "current-team" : ""}"><span class="rank">${team.rank}</span><span class="team-name">${team.name}<small>${team.completed ? "Complete" : team.started ? "In progress" : "Not started"}</small></span><b>${team.totalBits} <small>BITS</small></b></li>`)}</ol>
+              ${data.control.statementsReleasedAt ? html`<p class="bidding-queue-message">${turnMessage}</p>` : ""}
+              <ol class="bidding-rank-list">${displayedTeams.map((team) => html`<li class="${team.name === ME.team.name ? "current-team" : ""}"><span class="rank">${team.rank}</span><span class="team-name">${team.name}<small>${team.completed ? "Complete" : team.started ? "In progress" : "Not started"}</small></span><b>${team.totalBits} <small>BITS</small></b></li>`)}</ol>
+              ${data.control.statementsReleasedAt && !displayedTeams.length ? html`<p class="muted bidding-wait">No teams remain in the selection queue.</p>` : ""}
               ${session && session.currentRound >= 5
                 ? html`<p class="muted bidding-wait">Waiting for the other teams or Admin to proceed.</p>`
                 : ""}
@@ -1028,12 +1066,17 @@
                 ${assigned
                   ? html`<div class="panel-pad"><h3>${assignment ? assignment.title : "Assignment saved"}</h3><p class="muted">Your team assignment is saved. View the full brief on <a class="link" href="problems.html">Problem Statements</a>.</p></div>`
                   : data.queue.isNext
-                    ? html`<div class="panel-pad"><p class="muted">Your team is first in the domain queue. Choose one statement with remaining capacity.</p><div class="bidding-problem-options">${data.problems.map((problem) => html`<button class="bidding-problem-option" type="button" data-assign="${problem.id}" ${problem.remainingCapacity === 0 || problem.remainingCapacity === null ? raw("disabled") : ""}><b>${problem.title}</b><span>${problem.remainingCapacity === null ? "Capacity unavailable" : problem.remainingCapacity + " places remaining"}</span></button>`)}</div></div>`
+                    ? html`<div class="panel-pad"><p class="muted">Your team is first in the domain queue. Review the full statements below, then select one.</p><div class="bidding-problem-options">${data.problems.map((problem) => html`<article class="bidding-problem-option"><header><h3>${problem.title}</h3><span>${problem.remainingCapacity === null ? "Capacity unavailable" : problem.remainingCapacity + " places remaining"}</span></header><section><h4>Description</h4><p>${problem.description || "No description published."}</p></section>${problem.outcome ? html`<section><h4>Expected outcome</h4><p>${problem.outcome}</p></section>` : ""}${problem.constraints ? html`<section><h4>Constraints</h4><p>${problem.constraints}</p></section>` : ""}${problem.attachments.length ? html`<section><h4>Attachments</h4><ul>${problem.attachments.map((attachment) => html`<li><a class="link" href="${attachment.url}" target="_blank" rel="noopener">${attachment.label || attachment.url}</a></li>`)}</ul></section>` : ""}<button class="btn btn-primary" type="button" data-assign="${problem.id}" ${problem.remainingCapacity === 0 || problem.remainingCapacity === null ? raw("disabled") : ""}>Select this statement</button></article>`)}</div></div>`
                     : html`<div class="panel-pad"><p class="muted">Your domain queue position: <b>${data.queue.rank || "—"}</b>. The next team may select after its assignment is saved.</p></div>`}
               </section>`
             : ""}
           `,
       );
+      const history = $("[data-bidding-history]", el);
+      if (history)
+        history.addEventListener("toggle", () => {
+          historyOpen = history.open;
+        });
       tick();
     };
     const tick = () => {
@@ -1128,6 +1171,14 @@
       });
       on("[data-assign]", async (_event, button) => {
         if (actionPending) return;
+        const problem = data.problems.find((item) => item.id === button.dataset.assign);
+        if (!problem) return;
+        const confirmed = await HX.confirm({
+          title: "Select this Problem Statement?",
+          message: "Assign “" + problem.title + "” to your team? This is your team's one selection and cannot be changed.",
+          confirmLabel: "Confirm selection",
+        });
+        if (!confirmed || actionPending) return;
         actionPending = true;
         button.disabled = true;
         try {

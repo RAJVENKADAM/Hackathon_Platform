@@ -113,6 +113,12 @@ function sortRankingRows(rows) {
   });
 }
 
+function pendingSelectionQueue(rows) {
+  return rows.filter(
+    (row) => row.allocationStatus === "pending" && !row.problemId,
+  );
+}
+
 module.exports = {
   OPERATORS,
   ROUND_SETS,
@@ -123,4 +129,5 @@ module.exports = {
   calculate,
   expireRound,
   sortRankingRows,
+  pendingSelectionQueue,
 };

@@ -42,6 +42,7 @@ const {
   expireRound,
   shuffled,
   sortRankingRows,
+  pendingSelectionQueue,
 } = require("./bidding-utils");
 
 const app = express();
@@ -2982,6 +2983,12 @@ api.get(
           .map((problem) => ({
             id: problem.id,
             title: problem.title,
+            description: problem.description || "",
+            outcome: problem.outcome || "",
+            constraints: problem.constraints || "",
+            attachments: Array.isArray(problem.attachments)
+              ? problem.attachments
+              : [],
             capacity: Number.isInteger(problem.capacity)
               ? problem.capacity
               : null,
@@ -2990,7 +2997,8 @@ api.get(
               : null,
           }))
       : [];
-    const myRank = ranking.findIndex((entry) => entry.id === team.id);
+    const pendingQueue = pendingSelectionQueue(ranking);
+    const myQueueRank = pendingQueue.findIndex((entry) => entry.id === team.id);
     res.json({
       serverTime: Date.now(),
       domain: { id: domain._id, name: domain.name },
@@ -3009,10 +3017,17 @@ api.get(
         allocationStatus: entry.allocationStatus,
       })),
       queue: {
-        rank: myRank + 1,
-        isNext: myRank >= 0 && ranking[myRank].allocationStatus === "pending" &&
-          !ranking[myRank].problemId &&
-          ranking.slice(0, myRank).every((entry) => entry.allocationStatus !== "pending"),
+        rank: myQueueRank < 0 ? null : myQueueRank + 1,
+        isNext: pendingQueue.length > 0 && pendingQueue[0].id === team.id,
+        nextTeamName: pendingQueue.length ? pendingQueue[0].name : "",
+        pendingTeams: pendingQueue.map((entry, index) => ({
+          id: entry.id,
+          name: entry.name,
+          rank: index + 1,
+          started: entry.started,
+          completed: entry.completed,
+          totalBits: entry.totalBits,
+        })),
       },
       problems,
       changed,
