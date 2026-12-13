@@ -71,17 +71,8 @@
         <section class="pending-contact">
           <h2>Need help?</h2>
           ${people.length
-            ? html`<div class="contact-grid" aria-label="KQuest phone contacts">
-                ${people.map(
-                  (person) =>
-                    html`<article class="contact-card">
-                      <span class="contact-card-icon" aria-hidden="true">${icon("phone", { size: 20 })}</span>
-                      <div class="contact-card-line">
-                        <h2>${person.name}</h2>
-                        <a class="contact-mobile" href="tel:${person.mobile}">${person.mobile}</a>
-                      </div>
-                    </article>`,
-                )}
+            ? html`<div aria-label="KQuest phone contacts">
+                ${people.map((person) => html`<p><b>${person.name}</b>: ${person.mobile}</p>`)}
               </div>`
             : html`<p class="muted">Contact details have not been published yet. Visit the <a class="link" href="${HX.url("contact.html")}">contact page</a> for updates.</p>`}
         </section>
