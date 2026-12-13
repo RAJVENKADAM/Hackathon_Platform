@@ -866,10 +866,15 @@
   /* -------------------- mathematical bidding -------------------- */
   let biddingPoll;
   let biddingClock;
+  let biddingActionsController;
   P.bidding = async ({ el }) => {
     HX.setTitle("Bidding");
     clearInterval(biddingPoll);
     clearInterval(biddingClock);
+    if (biddingActionsController) {
+      biddingActionsController.abort();
+      biddingActionsController = null;
+    }
     await me(true);
     if (ME.domain && ME.domain.openInnovation) {
       const current = ME.team.customProblem || {};
@@ -916,16 +921,33 @@
     let data;
     let selectedStart = null;
     let activeOperator = null;
+    let actionPending = false;
+    let refreshInFlight = false;
+    let refreshQueued = false;
     const renderFailure = (error) => HX.mount(el, HX.errorState(error));
     const refresh = async () => {
-      try {
-        data = await HX.api.get("/participant/bidding");
-        HX.setClock(data.serverTime);
-        draw();
-      } catch (error) {
-        if (!data) renderFailure(error);
-        else HX.toast(error.message, "err");
+      if (refreshInFlight) {
+        refreshQueued = true;
+        return;
       }
+      refreshInFlight = true;
+      do {
+        refreshQueued = false;
+        try {
+          const next = await HX.api.get("/participant/bidding");
+          const currentVersion = data && data.session ? data.session.version : -1;
+          const nextVersion = next.session ? next.session.version : -1;
+          if (nextVersion >= currentVersion) {
+            data = next;
+            HX.setClock(data.serverTime);
+            draw();
+          }
+        } catch (error) {
+          if (!data) renderFailure(error);
+          else HX.toast(error.message, "err");
+        }
+      } while (refreshQueued);
+      refreshInFlight = false;
     };
     const draw = () => {
       const session = data.session;
@@ -970,16 +992,16 @@
                         ? html`<div class="alert alert-warn bidding-warning" role="status"><div><b>One minute remaining</b>Complete your moves before the server timer expires.</div></div>`
                         : html`<div class="bidding-warning bidding-warning-empty"></div>`}
                       <div class="bidding-number-grid" aria-label="Round numbers">
-                        ${round.numbers.map((number, index) => html`<button class="bidding-number ${round.usedIndices.includes(index) ? "used" : ""} ${selectedStart === index ? "selected" : ""}" type="button" data-number="${index}" ${!gameOpen || running || round.finishedAt || round.usedIndices.includes(index) ? raw("disabled") : ""}>${number}</button>`)}
+                        ${round.numbers.map((number, index) => html`<button class="bidding-number ${round.usedIndices.includes(index) ? "used" : ""} ${selectedStart === index ? "selected" : ""}" type="button" data-number="${index}" aria-pressed="${selectedStart === index}" ${!gameOpen || actionPending || running || round.finishedAt || round.usedIndices.includes(index) ? raw("disabled") : ""}>${number}</button>`)}
                       </div>
                       ${readyToStart
-                        ? html`<div class="bidding-start-row"><p class="muted">${selectedStart === null ? "Choose your own starting number." : "Starting value: " + round.numbers[selectedStart]}</p><button class="btn btn-primary" type="button" data-start-round ${selectedStart === null ? raw("disabled") : ""}>Start 2-minute round</button></div>`
+                        ? html`<div class="bidding-start-row"><p class="muted">${selectedStart === null ? "Choose your own starting number." : "Starting value: " + round.numbers[selectedStart]}</p><button class="btn btn-primary" type="button" data-start-round ${selectedStart === null || actionPending ? raw("disabled") : ""}>${actionPending ? "Starting…" : "Start 2-minute round"}</button></div>`
                         : ""}
                       ${running
-                        ? html`<div class="bidding-live"><div class="bidding-result"><span class="eyebrow">Live result</span><strong>${round.currentResult}</strong></div><div class="bidding-operators">${Object.keys(OPERATORS).map((operator) => html`<button class="bidding-operator ${activeOperator === operator ? "active" : ""}" type="button" data-operator="${operator}" ${round.operatorCounts[operator] >= 3 || !gameOpen ? raw("disabled") : ""}><span>${OPERATORS[operator]}</span><b>${3 - round.operatorCounts[operator]} left</b></button>`)}</div><p class="muted">${activeOperator ? "Choose an unused number tile to apply " + OPERATORS[activeOperator] : "Choose an operator, then an unused number tile."}</p></div>`
+                        ? html`<div class="bidding-live"><div class="bidding-result"><span class="eyebrow">Live result</span><strong>${round.currentResult}</strong></div><div class="bidding-operators">${Object.keys(OPERATORS).map((operator) => html`<button class="bidding-operator ${activeOperator === operator ? "active" : ""}" type="button" data-operator="${operator}" aria-pressed="${activeOperator === operator}" ${round.operatorCounts[operator] >= 3 || !gameOpen || actionPending ? raw("disabled") : ""}><span>${OPERATORS[operator]}</span><b>${3 - round.operatorCounts[operator]} left</b></button>`)}</div><p class="muted">${activeOperator ? "Choose an unused number tile to apply " + OPERATORS[activeOperator] : "Choose an operator, then an unused number tile."}</p></div>`
                         : ""}
                       ${round.finishedAt && session.currentRound < 5
-                        ? html`<div class="bidding-start-row"><p class="muted">Round result: <b>${round.score} BITS</b> · ${round.finishReason === "timeout" ? "Time expired" : "Completed"}</p><button class="btn btn-primary" type="button" data-next-round ${!gameOpen ? raw("disabled") : ""}>Proceed to round ${session.currentRound + 1}</button></div>`
+                        ? html`<div class="bidding-start-row"><p class="muted">Round result: <b>${round.score} BITS</b> · ${round.finishReason === "timeout" ? "Time expired" : "Completed"}</p><button class="btn btn-primary" type="button" data-next-round ${!gameOpen || actionPending ? raw("disabled") : ""}>${actionPending ? "Starting…" : "Proceed to round " + (session.currentRound + 1)}</button></div>`
                         : ""}
                       ${roundHistory.length
                         ? html`<section class="bidding-history"><h3>Calculation history</h3><ol><li><span>Start</span><b>${round.numbers[round.startIndex]}</b></li>${roundHistory.map((move) => html`<li><span>${OPERATORS[move.operator]} ${move.operand}</span><b>${move.result}</b></li>`)}</ol></section>`
@@ -1008,7 +1030,6 @@
             : ""}
           `,
       );
-      bindGameActions({ el, data, round, refresh, setSelected: (index) => { selectedStart = index; draw(); }, getSelected: () => selectedStart, setOperator: (operator) => { activeOperator = operator; draw(); }, getOperator: () => activeOperator });
       tick();
     };
     const tick = () => {
@@ -1028,62 +1049,89 @@
         warning.innerHTML = "<div><b>One minute remaining</b>Complete your moves before the server timer expires.</div>";
       }
     };
-    const bindGameActions = ({ el: host, data: state, round, refresh: reload, setSelected, getSelected, setOperator, getOperator }) => {
-      HX.on(host, "click", "[data-number]", async (_event, button) => {
-        if (!round) return;
+    const bindGameActions = () => {
+      const controller = new AbortController();
+      biddingActionsController = controller;
+      const on = (selector, handler) => {
+        el.addEventListener("click", (event) => {
+          const button = event.target.closest(selector);
+          if (button && el.contains(button)) handler(event, button);
+        }, { signal: controller.signal });
+      };
+      on("[data-number]", async (_event, button) => {
+        const session = data && data.session;
+        const round = session && session.currentRound < 5
+          ? session.rounds[session.currentRound]
+          : null;
+        if (!round || actionPending) return;
         const index = Number(button.dataset.number);
         if (!round.startedAt) {
-          setSelected(index);
+          selectedStart = index;
+          draw();
           return;
         }
-        const operator = getOperator();
+        const operator = activeOperator;
         if (!operator) {
           HX.toast("Choose an operator first.", "info");
           return;
         }
-        button.disabled = true;
+        actionPending = true;
+        draw();
         try {
           const result = await HX.api.post("/participant/bidding/move", { operator, numberIndex: index });
           data.session = result.session;
           HX.setClock(result.serverTime);
-          setOperator(null);
-          await reload();
+          activeOperator = null;
         } catch (error) {
           HX.toast(error.message, "err");
-          await reload();
+        } finally {
+          actionPending = false;
+          await refresh();
         }
       });
-      HX.on(host, "click", "[data-operator]", (_event, button) => setOperator(button.dataset.operator));
-      HX.on(host, "click", "[data-start-round], [data-next-round]", async () => {
-        const index = getSelected();
+      on("[data-operator]", (_event, button) => {
+        if (actionPending) return;
+        activeOperator = button.dataset.operator;
+        draw();
+      });
+      on("[data-start-round], [data-next-round]", async () => {
+        if (actionPending) return;
+        const index = selectedStart;
         if (index === null) {
           HX.toast("Choose your own starting number first.", "info");
           return;
         }
+        actionPending = true;
+        draw();
         try {
           const result = await HX.api.post("/participant/bidding/round/start", { numberIndex: index });
           selectedStart = null;
           activeOperator = null;
-          state.session = result.session;
+          data.session = result.session;
           HX.setClock(result.serverTime);
-          await reload();
         } catch (error) {
           HX.toast(error.message, "err");
-          await reload();
+        } finally {
+          actionPending = false;
+          await refresh();
         }
       });
-      HX.on(host, "click", "[data-assign]", async (_event, button) => {
+      on("[data-assign]", async (_event, button) => {
+        if (actionPending) return;
+        actionPending = true;
         button.disabled = true;
         try {
           await HX.api.post("/participant/bidding/assign", { problemId: button.dataset.assign });
           HX.toast("Problem Statement assigned to your team", "ok");
-          await reload();
         } catch (error) {
           HX.toast(error.message, "err");
-          await reload();
+        } finally {
+          actionPending = false;
+          await refresh();
         }
       });
     };
+    bindGameActions();
     await refresh();
     if (data) {
       biddingPoll = setInterval(refresh, 6000);
