@@ -39,6 +39,8 @@ const {
   newRound,
   chooseStartingNumber,
   applyMove,
+  sumBiddingScores,
+  roundAvailability,
   expireRound,
   shuffled,
   sortRankingRows,
@@ -1364,15 +1366,14 @@ function finishBiddingRound(session, timestamp) {
   const index = session.currentRound;
   const round = session.rounds[index];
   if (round.score == null)
-    round.score = Number.isSafeInteger(round.currentResult)
+    round.score = Number.isFinite(round.currentResult)
       ? round.currentResult
       : 0;
   if (index >= 4) {
     session.currentRound = 5;
     session.completedAt = new Date(timestamp);
-    session.finalScore = session.rounds.reduce(
-      (total, item) => total + (Number.isSafeInteger(item.score) ? item.score : 0),
-      0,
+    session.finalScore = sumBiddingScores(
+      session.rounds.map((item) => Number.isFinite(item.score) ? item.score : 0),
     );
     session.finalScoreAt = new Date(timestamp);
   } else {
@@ -1427,13 +1428,15 @@ function biddingSessionForClient(session) {
     version: value.version || 0,
   };
 }
+function currentRoundAvailability(session) {
+  if (!session || session.currentRound >= 5) return null;
+  return roundAvailability(session.rounds[session.currentRound]);
+}
 function sessionBits(session) {
   if (!session) return 0;
   const rounds = session.rounds || [];
-  return rounds.reduce(
-    (total, round) =>
-      total + (Number.isSafeInteger(round.score) ? round.score : 0),
-    0,
+  return sumBiddingScores(
+    rounds.map((round) => Number.isFinite(round.score) ? round.score : 0),
   );
 }
 async function rankedBiddingTeams(domainId, snapshot, sessionGeneration = 0) {
@@ -3077,6 +3080,7 @@ api.get(
         statementsReleasedAt: control.statementsReleasedAt,
       },
       session: biddingSessionForClient(session),
+      roundAvailability: currentRoundAvailability(session),
       leaderboard: ranking.map((entry, index) => ({
         rank: index + 1,
         name: entry.name,
@@ -3120,8 +3124,12 @@ api.post(
     const expectedVersion = session.version || 0;
     const timestamp = Date.now();
     if (expireCurrentBiddingRound(session, timestamp)) {
-      await saveBiddingSession(session, expectedVersion);
-      throw fail(409, "The round timer expired. Refresh to continue.");
+      session = await saveBiddingSession(session, expectedVersion);
+      return res.json({
+        serverTime: Date.now(),
+        session: biddingSessionForClient(session),
+        roundAvailability: currentRoundAvailability(session),
+      });
     }
     if (session.currentRound >= 5)
       throw fail(409, "All five rounds are complete.");
@@ -3139,6 +3147,51 @@ api.post(
     res.json({
       serverTime: Date.now(),
       session: biddingSessionForClient(session),
+      roundAvailability: currentRoundAvailability(session),
+    });
+  }),
+);
+api.post(
+  "/participant/bidding/round/finish",
+  asyncRoute(async (req, res) => {
+    const { team, domain } = await requireBiddingTeam(req);
+    if (domain.openInnovation)
+      throw fail(403, "Open Innovation teams do not play the mathematical game.");
+    const control = await biddingControl();
+    if (control.status !== "active" || control.statementsReleasedAt)
+      throw fail(409, "Bidding is not currently open.");
+    const session = await BiddingSession.findOne({ teamId: team.id });
+    if (
+      !session ||
+      (session.sessionGeneration || 0) !== (control.sessionGeneration || 0) ||
+      session.currentRound >= 5
+    )
+      throw fail(409, "No active round is available to finish.");
+    const expectedVersion = session.version || 0;
+    const timestamp = Date.now();
+    const round = session.rounds[session.currentRound];
+    if (!round.startedAt || round.finishedAt)
+      throw fail(409, "This round is not in progress.");
+    if (expireRound(round, timestamp)) {
+      finishBiddingRound(session, round.finishedAt || timestamp);
+      const saved = await saveBiddingSession(session, expectedVersion);
+      return res.json({
+        serverTime: Date.now(),
+        session: biddingSessionForClient(saved),
+        roundAvailability: currentRoundAvailability(saved),
+      });
+    }
+    if (!roundAvailability(round).canFinishEarly)
+      throw fail(409, "At least one valid number and operator move remains.");
+    round.finishedAt = new Date(timestamp);
+    round.finishReason = "no-valid-moves";
+    round.score = round.currentResult;
+    finishBiddingRound(session, timestamp);
+    const saved = await saveBiddingSession(session, expectedVersion);
+    res.json({
+      serverTime: Date.now(),
+      session: biddingSessionForClient(saved),
+      roundAvailability: currentRoundAvailability(saved),
     });
   }),
 );
@@ -3178,6 +3231,7 @@ api.post(
     res.json({
       serverTime: Date.now(),
       session: biddingSessionForClient(session),
+      roundAvailability: currentRoundAvailability(session),
     });
   }),
 );
@@ -4809,7 +4863,7 @@ api.post(
     if (!round.finishedAt) {
       round.finishedAt = new Date(timestamp);
       round.finishReason = "admin-skip";
-      round.score = Number.isSafeInteger(round.currentResult)
+      round.score = Number.isFinite(round.currentResult)
         ? round.currentResult
         : 0;
       finishBiddingRound(session, timestamp);

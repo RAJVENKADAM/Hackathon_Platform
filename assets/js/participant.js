@@ -5,17 +5,6 @@
   const P = HX.pages;
   const OPERATORS = { add: "+", subtract: "−", multiply: "×", divide: "÷" };
   const OPERATOR_KEYS = { add: "+", subtract: "-", multiply: "*", divide: "/" };
-  const previewBiddingResult = (current, operator, operand) => {
-    if (operator === "divide" && (operand === 0 || current % operand !== 0))
-      return null;
-    const result =
-      operator === "add" ? current + operand :
-      operator === "subtract" ? current - operand :
-      operator === "multiply" ? current * operand :
-      operator === "divide" ? current / operand :
-      NaN;
-    return Number.isSafeInteger(result) ? result : null;
-  };
   let ME = null;
   async function me(force) {
     if (!ME || force) {
@@ -990,6 +979,17 @@
       const roundHistory = round && round.operations
         ? round.operations
         : [];
+      const roundAvailability = data.roundAvailability || {
+        moves: [],
+        canFinishEarly: false,
+        unusableNumbers: [],
+      };
+      const operatorBlockedNumbers = activeOperator
+        ? roundAvailability.moves.filter(
+            (move) =>
+              !move.used && !move.validOperators.includes(activeOperator),
+          )
+        : [];
       const turnMessage = data.queue.isNext
         ? "It's your team's turn to choose a Problem Statement."
         : assigned
@@ -1002,12 +1002,17 @@
       const displayedTeams = data.control.statementsReleasedAt
         ? data.queue.pendingTeams
         : teams;
-      const score = session
-        ? session.rounds.reduce((sum, item) => sum + (Number.isSafeInteger(item.score) ? item.score : 0), 0)
+      const scoreCents = session
+        ? session.rounds.reduce(
+            (sum, item) =>
+              sum + (Number.isFinite(item.score) ? Math.round(item.score * 100) : 0),
+            0,
+          )
         : 0;
+      const score = Number((scoreCents / 100).toFixed(2));
       HX.mount(
         el,
-        html`${head("Mathematical bidding", "Five timed rounds. Every move, score, and deadline is verified by the server.")}
+        html`${head("Mathematical bidding", "Five timed rounds. Division rounds to two decimal places; operators can be used up to three times.")}
           ${data.control.status !== "active"
             ? html`<div class="alert alert-info"><div><b>Waiting for Admin</b>Bidding will open when the Admin starts the game.</div></div>`
             : ""}
@@ -1021,25 +1026,37 @@
                 ? html`<div class="panel-pad"><p class="bidding-score">${session.finalScore == null ? score : session.finalScore} <span>BITS</span></p><p class="muted">Your final score is saved. Wait for other teams or for Admin to proceed to allocation.</p></div>`
                 : round
                   ? html`<div class="panel-pad bidding-round">
-                      <div class="bidding-round-top"><span class="eyebrow">Numbers · use each tile once</span><strong class="bidding-timer" data-bidding-timer>${running ? HX.fmt.hms(remaining) : "02:00"}</strong></div>
+                      <div class="bidding-round-top"><span class="eyebrow">Numbers · use each tile at most once</span><strong class="bidding-timer" data-bidding-timer>${running ? HX.fmt.hms(remaining) : "02:00"}</strong></div>
                       ${running && remaining <= 60000
                         ? html`<div class="alert alert-warn bidding-warning" role="status"><div><b>One minute remaining</b>Complete your moves before the server timer expires.</div></div>`
                         : html`<div class="bidding-warning bidding-warning-empty"></div>`}
                       <div class="bidding-number-grid" aria-label="Round numbers">
                         ${round.numbers.map((number, index) => {
                           const used = round.usedIndices.includes(index);
-                          const invalidMove = running && activeOperator &&
-                            previewBiddingResult(round.currentResult, activeOperator, number) === null;
+                          const move = roundAvailability.moves[index];
+                          const invalidMove = running &&
+                            (activeOperator
+                              ? !move || !move.validOperators.includes(activeOperator)
+                              : !move || move.validOperators.length === 0);
+                          const invalidReason = activeOperator && move
+                            ? move.reasons[activeOperator]
+                            : "";
                           const disabled = !gameOpen || actionPending || round.finishedAt ||
                             used || (running && !activeOperator) || invalidMove;
-                          return html`<button class="bidding-number ${used ? "used" : ""} ${selectedStart === index ? "selected" : ""} ${invalidMove ? "invalid" : ""}" type="button" data-number="${index}" aria-pressed="${selectedStart === index}" ${disabled ? raw("disabled") : ""}>${number}</button>`;
+                          return html`<button class="bidding-number ${used ? "used" : ""} ${selectedStart === index ? "selected" : ""} ${invalidMove ? "invalid" : ""}" type="button" aria-label="${number}${invalidReason ? " — " + invalidReason : ""}" title="${invalidReason || ""}" data-number="${index}" aria-pressed="${selectedStart === index}" ${disabled ? raw("disabled") : ""}>${number}</button>`;
                         })}
                       </div>
+                      ${operatorBlockedNumbers.length
+                        ? html`<p class="bidding-invalid-help">Unavailable for ${OPERATORS[activeOperator]}: ${operatorBlockedNumbers.map((move) => move.number + " — " + move.reasons[activeOperator]).join("; ")}</p>`
+                        : ""}
                       ${readyToStart
                         ? html`<div class="bidding-start-row"><p class="muted">${selectedStart === null ? "Choose your own starting number." : "Starting value: " + round.numbers[selectedStart]}</p><button class="btn btn-primary" type="button" data-start-round ${selectedStart === null || actionPending ? raw("disabled") : ""}>${actionPending ? "Starting…" : "Start 2-minute round"}</button></div>`
                         : ""}
                       ${running
-                        ? html`<div class="bidding-live"><div class="bidding-result"><span class="eyebrow">Live result</span><strong>${round.currentResult}</strong></div><div class="bidding-operators">${Object.keys(OPERATORS).map((operator) => html`<button class="bidding-operator ${activeOperator === operator ? "active" : ""}" type="button" data-operator="${operator}" aria-pressed="${activeOperator === operator}" aria-keyshortcuts="${OPERATOR_KEYS[operator]}" ${round.operatorCounts[operator] >= 3 || !gameOpen || actionPending ? raw("disabled") : ""}><span>${OPERATORS[operator]}</span><b>${3 - round.operatorCounts[operator]} left · ${OPERATOR_KEYS[operator]}</b></button>`)}</div><p class="muted">${activeOperator === "divide" ? "Choose a nonzero tile that divides the current result evenly. Decimal results are disabled." : activeOperator ? "Choose an unused number tile to apply " + OPERATORS[activeOperator] + ". Unsafe integer results are disabled." : "Choose an operator, then an unused number tile. Keyboard: +  -  *  /."}</p></div>`
+                        ? html`<div class="bidding-live"><div class="bidding-result"><span class="eyebrow">Live result</span><strong>${round.currentResult}</strong></div><div class="bidding-operators">${Object.keys(OPERATORS).map((operator) => html`<button class="bidding-operator ${activeOperator === operator ? "active" : ""}" type="button" data-operator="${operator}" aria-pressed="${activeOperator === operator}" aria-keyshortcuts="${OPERATOR_KEYS[operator]}" ${round.operatorCounts[operator] >= 3 || !gameOpen || actionPending ? raw("disabled") : ""}><span>${OPERATORS[operator]}</span><b>${3 - round.operatorCounts[operator]} left · ${OPERATOR_KEYS[operator]}</b></button>`)}</div><p class="muted">${activeOperator === "divide" ? "Division by zero is blocked. Results round to two decimal places." : activeOperator ? "Choose an unused number tile to apply " + OPERATORS[activeOperator] + "." : "Choose an operator, then an unused number tile. Operators may be used up to three times; division rounds to two decimals. Keyboard: +  -  *  /."}</p></div>`
+                        : ""}
+                      ${running && roundAvailability.canFinishEarly
+                        ? html`<div class="bidding-stuck" role="status"><h3>No valid moves remain</h3><p>These unused numbers cannot be used with any remaining operator:</p><ul>${roundAvailability.unusableNumbers.map((move) => html`<li><b>${move.number}</b><span>${Object.entries(move.reasons).map(([operator, reason]) => OPERATORS[operator] + ": " + reason).join(" · ")}</span></li>`)}</ul><button class="btn btn-primary" type="button" data-finish-stuck ${actionPending ? raw("disabled") : ""}>Confirm and continue to next round</button></div>`
                         : ""}
                       ${round.finishedAt && session.currentRound < 5
                         ? html`<div class="bidding-start-row"><p class="muted">Round result: <b>${round.score} BITS</b> · ${round.finishReason === "timeout" ? "Time expired" : "Completed"}</p><button class="btn btn-primary" type="button" data-next-round ${!gameOpen || actionPending ? raw("disabled") : ""}>${actionPending ? "Starting…" : "Proceed to round " + (session.currentRound + 1)}</button></div>`
@@ -1166,6 +1183,7 @@
         try {
           const result = await HX.api.post("/participant/bidding/move", { operator, numberIndex: index });
           data.session = result.session;
+          data.roundAvailability = result.roundAvailability;
           HX.setClock(result.serverTime);
           activeOperator = null;
         } catch (error) {
@@ -1181,6 +1199,30 @@
         activeOperator = button.dataset.operator;
         draw();
       });
+      on("[data-finish-stuck]", async () => {
+        if (actionPending || !data.roundAvailability || !data.roundAvailability.canFinishEarly)
+          return;
+        const confirmed = await HX.confirm({
+          title: "Finish this round early?",
+          message: "No legal moves remain. Review the unused numbers and their reasons on the game screen. Save your current result and open the next round?",
+          confirmLabel: "Finish and continue",
+        });
+        if (!confirmed || actionPending) return;
+        actionPending = true;
+        draw();
+        try {
+          const result = await HX.api.post("/participant/bidding/round/finish", {});
+          data.session = result.session;
+          data.roundAvailability = result.roundAvailability;
+          HX.setClock(result.serverTime);
+          activeOperator = null;
+        } catch (error) {
+          HX.toast(error.message, "err");
+        } finally {
+          actionPending = false;
+          await refresh();
+        }
+      });
       on("[data-start-round], [data-next-round]", async () => {
         if (actionPending) return;
         const index = selectedStart;
@@ -1195,6 +1237,7 @@
           selectedStart = null;
           activeOperator = null;
           data.session = result.session;
+          data.roundAvailability = result.roundAvailability;
           HX.setClock(result.serverTime);
         } catch (error) {
           if (error.status === 409) {

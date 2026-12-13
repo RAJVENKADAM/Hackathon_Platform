@@ -112,11 +112,20 @@
 .bidding-number { min-height: 48px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--bg-2); color: var(--ink); font: 700 1.05rem var(--font-mono); cursor: pointer; transition: .15s ease; }
 .bidding-number:hover:not(:disabled), .bidding-number.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); color: var(--accent); }
 .bidding-number.used { opacity: .35; text-decoration: line-through; }
+.bidding-number.invalid { border-color: color-mix(in srgb, var(--err) 45%, var(--line-2)); }
 .bidding-number:disabled { cursor: not-allowed; }
+.bidding-invalid-help { margin: -8px 0 16px; color: var(--muted); font-size: .82rem; }
 .bidding-start-row { border-top: 1px solid var(--line); padding-top: 16px; }
 .bidding-live { display: grid; gap: 16px; border-top: 1px solid var(--line); padding-top: 18px; }
 .bidding-result { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .bidding-result strong { font: 700 clamp(1.7rem, 5vw, 2.8rem) var(--font-mono); overflow-wrap: anywhere; }
+.bidding-stuck { display: grid; gap: 10px; margin-top: 18px; padding: 14px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--bg-2); }
+.bidding-stuck h3, .bidding-stuck p { margin: 0; }
+.bidding-stuck h3 { font-size: .98rem; }
+.bidding-stuck ul { display: grid; gap: 6px; padding-left: 20px; }
+.bidding-stuck li { padding-left: 3px; }
+.bidding-stuck li b { margin-right: 8px; font-family: var(--font-mono); }
+.bidding-stuck li span { color: var(--muted); font-size: .82rem; }
 .bidding-operators { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .bidding-operator { min-width: 0; display: grid; justify-items: center; gap: 5px; padding: 10px 5px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--bg); color: var(--ink); cursor: pointer; }
 .bidding-operator.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--bg)); }

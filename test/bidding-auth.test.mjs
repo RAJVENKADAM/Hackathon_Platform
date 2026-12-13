@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const require = createRequire(import.meta.url);
+const { newRound } = require("../bidding-utils");
 const previousSessionSameSite = process.env.SESSION_SAMESITE;
 process.env.SESSION_SAMESITE = "lax";
 const expressServer = require("../server");
@@ -140,6 +141,109 @@ describe("bidding authorization", () => {
       [expect.objectContaining({ actor: "admin@example.test", action: "bidding-reset" })],
       { session: transaction },
     );
+  });
+
+  it("allows a round to finish early only after no legal moves remain", async () => {
+    const now = Date.now();
+    const query = (value) => ({
+      lean: () => Promise.resolve(value),
+    });
+    const team = {
+      id: "team-1",
+      domainId: "dm_math",
+      approvalStatus: "approved",
+      members: [{ email: "leader@example.test", role: "leader" }],
+    };
+    const rounds = Array.from({ length: 5 }, () =>
+      newRound(Array.from({ length: 13 }, (_, index) => index), () => 0),
+    );
+    Object.assign(rounds[0], {
+      numbers: [5, 4, 0],
+      usedIndices: [0, 1],
+      startIndex: 0,
+      currentResult: 1,
+      operatorCounts: { add: 3, subtract: 3, multiply: 3, divide: 0 },
+      startedAt: new Date(now - 1000),
+      expiresAt: new Date(now + 119000),
+    });
+    const session = {
+      teamId: team.id,
+      domainId: team.domainId,
+      sessionGeneration: 0,
+      version: 2,
+      currentRound: 0,
+      startedAt: new Date(now - 1000),
+      rounds,
+    };
+    vi.spyOn(Session, "findOne").mockReturnValue(
+      query({ email: "leader@example.test", role: "participant" }),
+    );
+    vi.spyOn(Account, "findOne").mockReturnValue(
+      query({ ownerId: team.id }),
+    );
+    vi.spyOn(Team, "findOne").mockResolvedValue(team);
+    vi.spyOn(Domain, "findById").mockReturnValue(query({ _id: team.domainId }));
+    vi.spyOn(BiddingControl, "findOneAndUpdate").mockReturnValue(
+      query({
+        status: "active",
+        sessionGeneration: 0,
+        statementsReleasedAt: null,
+      }),
+    );
+    vi.spyOn(BiddingSession, "findOne").mockResolvedValue(session);
+    const save = vi.spyOn(BiddingSession, "findOneAndUpdate").mockImplementation(
+      (_filter, update) =>
+        query({
+          ...session,
+          ...update.$set,
+          version: session.version + 1,
+        }),
+    );
+
+    const base = await listen();
+    const response = await fetch(`${base}/participant/bidding/round/finish`, {
+      method: "POST",
+      headers: {
+        Cookie: "kquest_participant=leader-session",
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+    });
+    const result = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(result.session.currentRound).toBe(1);
+    expect(result.session.rounds[0]).toMatchObject({
+      finishReason: "no-valid-moves",
+      score: 1,
+    });
+    expect(save).toHaveBeenCalledOnce();
+
+    session.currentRound = 0;
+    Object.assign(session.rounds[0], {
+      usedIndices: [0],
+      currentResult: 5,
+      operatorCounts: { add: 0, subtract: 0, multiply: 0, divide: 0 },
+      finishedAt: null,
+      finishReason: null,
+      score: null,
+    });
+    const premature = await fetch(
+      `${base}/participant/bidding/round/finish`,
+      {
+        method: "POST",
+        headers: {
+          Cookie: "kquest_participant=leader-session",
+          "Content-Type": "application/json",
+        },
+        body: "{}",
+      },
+    );
+    expect(premature.status).toBe(409);
+    expect(await premature.json()).toMatchObject({
+      message: "At least one valid number and operator move remains.",
+    });
+    expect(save).toHaveBeenCalledOnce();
   });
 
   it("rejects a participant account that is not the registered team leader", async () => {

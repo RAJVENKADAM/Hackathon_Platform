@@ -12,6 +12,7 @@ const ROUND_SETS = Object.freeze(
     Object.freeze(Array.from({ length: 13 }, (_, index) => round * 13 + index)),
   ),
 );
+const MAX_SCORE_CENTS = BigInt(Math.floor(Number.MAX_SAFE_INTEGER / 5));
 
 function shuffled(values, random = Math.random) {
   const result = values.slice();
@@ -61,18 +62,13 @@ function applyMove(round, operator, numberIndex, timestamp) {
   if (round.operatorCounts[operator] >= 3) throw new Error("That operator has already been used three times.");
 
   const operand = round.numbers[numberIndex];
-  if (operator === "divide" && operand === 0) throw new Error("Division by zero is not allowed.");
   const result = calculate(round.currentResult, operator, operand);
-  if (!Number.isSafeInteger(result)) throw new Error("This move would not produce a safe integer result.");
 
   round.usedIndices.push(numberIndex);
   round.operatorCounts[operator] += 1;
   round.operations.push({ operator, numberIndex, operand, result, at: timestamp });
   round.currentResult = result;
   if (round.operations.length === 12) {
-    if (Object.values(round.operatorCounts).some((count) => count !== 3)) {
-      throw new Error("Each operator must be used exactly three times.");
-    }
     round.finishedAt = timestamp;
     round.finishReason = "completed";
     round.score = result;
@@ -81,16 +77,86 @@ function applyMove(round, operator, numberIndex, timestamp) {
 }
 
 function calculate(current, operator, operand) {
-  if (operator === "add") return current + operand;
-  if (operator === "subtract") return current - operand;
-  if (operator === "multiply") return current * operand;
-  if (operator === "divide") {
+  const currentCents = toCents(current);
+  if (currentCents === null || !Number.isSafeInteger(operand))
+    throw new Error("This move would exceed the supported score range.");
+  const currentValue = BigInt(currentCents);
+  const numberValue = BigInt(operand);
+  let resultCents;
+  if (operator === "add") resultCents = currentValue + numberValue * 100n;
+  else if (operator === "subtract") resultCents = currentValue - numberValue * 100n;
+  else if (operator === "multiply") resultCents = currentValue * numberValue;
+  else if (operator === "divide") {
     if (operand === 0) throw new Error("Division by zero is not allowed.");
-    const result = current / operand;
-    if (!Number.isInteger(result)) throw new Error("Division must produce an integer.");
-    return result;
-  }
-  throw new Error("Choose a valid operator.");
+    const divisor = numberValue < 0n ? -numberValue : numberValue;
+    const magnitude = currentValue < 0n ? -currentValue : currentValue;
+    let quotient = magnitude / divisor;
+    const remainder = magnitude % divisor;
+    if (remainder * 2n >= divisor) quotient += 1n;
+    resultCents = (currentValue < 0n) !== (numberValue < 0n)
+      ? -quotient
+      : quotient;
+  } else throw new Error("Choose a valid operator.");
+  if (resultCents > MAX_SCORE_CENTS || resultCents < -MAX_SCORE_CENTS)
+    throw new Error("This move would exceed the supported score range.");
+  return Number((Number(resultCents) / 100).toFixed(2));
+}
+
+function toCents(value) {
+  if (!Number.isFinite(value)) return null;
+  const cents = Math.round(value * 100);
+  if (
+    !Number.isSafeInteger(cents) ||
+    Math.abs(value * 100 - cents) > 0.000001 ||
+    BigInt(Math.abs(cents)) > MAX_SCORE_CENTS
+  )
+    return null;
+  return cents;
+}
+
+function sumBiddingScores(scores) {
+  const total = scores.reduce((sum, score) => {
+    const cents = toCents(score);
+    if (cents === null) throw new Error("A round score is invalid.");
+    return sum + BigInt(cents);
+  }, 0n);
+  if (total > BigInt(Number.MAX_SAFE_INTEGER) || total < -BigInt(Number.MAX_SAFE_INTEGER))
+    throw new Error("The total BITS score exceeds the supported range.");
+  return Number((Number(total) / 100).toFixed(2));
+}
+
+function roundAvailability(round) {
+  const used = new Set(round.usedIndices);
+  const moves = round.numbers.map((number, index) => {
+    if (used.has(index))
+      return { index, number, used: true, validOperators: [], reasons: {} };
+    const validOperators = [];
+    const reasons = {};
+    for (const operator of Object.keys(OPERATORS)) {
+      if (round.operatorCounts[operator] >= 3) {
+        reasons[operator] = "This operator has reached its three-use limit.";
+        continue;
+      }
+      try {
+        calculate(round.currentResult, operator, number);
+        validOperators.push(operator);
+      } catch (error) {
+        reasons[operator] = error.message;
+      }
+    }
+    return { index, number, used: false, validOperators, reasons };
+  });
+  const unused = moves.filter((move) => !move.used);
+  const canFinishEarly =
+    round.startedAt !== null &&
+    round.finishedAt === null &&
+    unused.length > 0 &&
+    unused.every((move) => move.validOperators.length === 0);
+  return {
+    moves,
+    canFinishEarly,
+    unusableNumbers: canFinishEarly ? unused : [],
+  };
 }
 
 function expireRound(round, timestamp) {
@@ -127,6 +193,8 @@ module.exports = {
   chooseStartingNumber,
   applyMove,
   calculate,
+  sumBiddingScores,
+  roundAvailability,
   expireRound,
   sortRankingRows,
   pendingSelectionQueue,
