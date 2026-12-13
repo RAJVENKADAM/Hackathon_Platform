@@ -95,7 +95,8 @@
       const control = data.control;
       const actions = html`${control.status === 'idle' ? html`<button class="btn btn-primary" data-bidding-start>${icon('play', { size: 15 })} Start Bidding</button>` : ''}
         ${control.status === 'active' && !control.statementsReleasedAt ? html`<button class="btn btn-primary" data-bidding-release>${icon('unlock', { size: 15 })} Release Problem Statements</button>` : ''}
-        ${control.statementsReleasedAt ? html`<button class="btn btn-ghost" data-bidding-reopen>${icon('rotate-ccw', { size: 15 })} Reopen / Resume</button>` : ''}`;
+        ${control.statementsReleasedAt ? html`<button class="btn btn-ghost" data-bidding-reopen>${icon('rotate-ccw', { size: 15 })} Reopen / Resume</button>` : ''}
+        ${control.status === 'active' ? html`<button class="btn btn-danger" data-bidding-reset>Reset Bidding</button>` : ''}`;
       const domainViews = data.domains.map((domain) => html`<section class="panel bidding-admin-domain">
         <div class="panel-h"><div><span class="eyebrow">${domain.openInnovation ? 'Open-ended domain' : 'Mathematical game'}</span><h2>${domain.name}</h2></div><span class="muted">${domain.teams.length} approved teams</span></div>
         ${domain.openInnovation
@@ -134,6 +135,15 @@
     });
     HX.on(el, 'click', '[data-bidding-start]', guard(async (_event, button) => act(button, '/admin/bidding/start')));
     HX.on(el, 'click', '[data-bidding-reopen]', guard(async (_event, button) => act(button, '/admin/bidding/reopen')));
+    HX.on(el, 'click', '[data-bidding-reset]', guard(async (_event, button) => {
+      if (!(await HX.confirm({
+        title: 'Reset bidding and assignments?',
+        message: 'This clears all round progress and scores, removes assignments made by bidding, restores their Problem Statement capacity, and returns bidding to Not started. This cannot be undone. The audit history is retained.',
+        confirmLabel: 'Reset bidding',
+        tone: 'danger',
+      }))) return;
+      await act(button, '/admin/bidding/reset');
+    }));
     HX.on(el, 'click', '[data-bidding-release]', guard(async (_event, button) => {
       if (!(await HX.confirm({ title: 'Release Problem Statements?', message: 'This snapshots domain rankings and opens the ranked allocation queue. Incomplete teams will not block release.', confirmLabel: 'Release statements' }))) return;
       await act(button, '/admin/bidding/release');

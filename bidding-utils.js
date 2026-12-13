@@ -9,7 +9,7 @@ const OPERATORS = Object.freeze({
 
 const ROUND_SETS = Object.freeze(
   Array.from({ length: 5 }, (_, round) =>
-    Object.freeze(Array.from({ length: 13 }, (_, index) => index + round)),
+    Object.freeze(Array.from({ length: 13 }, (_, index) => round * 13 + index)),
   ),
 );
 

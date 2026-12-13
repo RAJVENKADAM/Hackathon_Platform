@@ -16,6 +16,7 @@ const {
 describe("mathematical bidding round rules", () => {
   it("defines five different sets of thirteen unique numbers", () => {
     expect(ROUND_SETS).toHaveLength(5);
+    expect(new Set(ROUND_SETS.flat()).size).toBe(65);
     for (const numberSet of ROUND_SETS) {
       expect(numberSet).toHaveLength(13);
       expect(new Set(numberSet).size).toBe(13);

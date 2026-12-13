@@ -4,6 +4,7 @@
   const { html, raw, icon, $ } = HX;
   const P = HX.pages;
   const OPERATORS = { add: "+", subtract: "−", multiply: "×", divide: "÷" };
+  const OPERATOR_KEYS = { add: "+", subtract: "-", multiply: "*", divide: "/" };
   const previewBiddingResult = (current, operator, operand) => {
     if (operator === "divide" && (operand === 0 || current % operand !== 0))
       return null;
@@ -1038,7 +1039,7 @@
                         ? html`<div class="bidding-start-row"><p class="muted">${selectedStart === null ? "Choose your own starting number." : "Starting value: " + round.numbers[selectedStart]}</p><button class="btn btn-primary" type="button" data-start-round ${selectedStart === null || actionPending ? raw("disabled") : ""}>${actionPending ? "Starting…" : "Start 2-minute round"}</button></div>`
                         : ""}
                       ${running
-                        ? html`<div class="bidding-live"><div class="bidding-result"><span class="eyebrow">Live result</span><strong>${round.currentResult}</strong></div><div class="bidding-operators">${Object.keys(OPERATORS).map((operator) => html`<button class="bidding-operator ${activeOperator === operator ? "active" : ""}" type="button" data-operator="${operator}" aria-pressed="${activeOperator === operator}" ${round.operatorCounts[operator] >= 3 || !gameOpen || actionPending ? raw("disabled") : ""}><span>${OPERATORS[operator]}</span><b>${3 - round.operatorCounts[operator]} left</b></button>`)}</div><p class="muted">${activeOperator === "divide" ? "Choose a nonzero tile that divides the current result evenly. Decimal results are disabled." : activeOperator ? "Choose an unused number tile to apply " + OPERATORS[activeOperator] + ". Unsafe integer results are disabled." : "Choose an operator, then an unused number tile."}</p></div>`
+                        ? html`<div class="bidding-live"><div class="bidding-result"><span class="eyebrow">Live result</span><strong>${round.currentResult}</strong></div><div class="bidding-operators">${Object.keys(OPERATORS).map((operator) => html`<button class="bidding-operator ${activeOperator === operator ? "active" : ""}" type="button" data-operator="${operator}" aria-pressed="${activeOperator === operator}" aria-keyshortcuts="${OPERATOR_KEYS[operator]}" ${round.operatorCounts[operator] >= 3 || !gameOpen || actionPending ? raw("disabled") : ""}><span>${OPERATORS[operator]}</span><b>${3 - round.operatorCounts[operator]} left · ${OPERATOR_KEYS[operator]}</b></button>`)}</div><p class="muted">${activeOperator === "divide" ? "Choose a nonzero tile that divides the current result evenly. Decimal results are disabled." : activeOperator ? "Choose an unused number tile to apply " + OPERATORS[activeOperator] + ". Unsafe integer results are disabled." : "Choose an operator, then an unused number tile. Keyboard: +  -  *  /."}</p></div>`
                         : ""}
                       ${round.finishedAt && session.currentRound < 5
                         ? html`<div class="bidding-start-row"><p class="muted">Round result: <b>${round.score} BITS</b> · ${round.finishReason === "timeout" ? "Time expired" : "Completed"}</p><button class="btn btn-primary" type="button" data-next-round ${!gameOpen || actionPending ? raw("disabled") : ""}>${actionPending ? "Starting…" : "Proceed to round " + (session.currentRound + 1)}</button></div>`
@@ -1105,6 +1106,44 @@
           if (button && el.contains(button)) handler(event, button);
         }, { signal: controller.signal });
       };
+      el.addEventListener("keydown", (event) => {
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.target.closest("input, textarea, select, [contenteditable='true']"))
+          return;
+        const keyOperators = {
+          "+": "add",
+          "-": "subtract",
+          "*": "multiply",
+          "/": "divide",
+          "×": "multiply",
+          "÷": "divide",
+        };
+        const codeOperators = {
+          NumpadAdd: "add",
+          NumpadSubtract: "subtract",
+          NumpadMultiply: "multiply",
+          NumpadDivide: "divide",
+        };
+        const operator = keyOperators[event.key] || codeOperators[event.code];
+        const session = data && data.session;
+        const round = session && session.currentRound < 5
+          ? session.rounds[session.currentRound]
+          : null;
+        if (
+          !operator ||
+          !round ||
+          !round.startedAt ||
+          round.finishedAt ||
+          !data.control ||
+          data.control.status !== "active" ||
+          data.control.statementsReleasedAt ||
+          actionPending ||
+          round.operatorCounts[operator] >= 3
+        ) return;
+        event.preventDefault();
+        activeOperator = operator;
+        draw();
+      }, { signal: controller.signal });
       on("[data-number]", async (_event, button) => {
         const session = data && data.session;
         const round = session && session.currentRound < 5

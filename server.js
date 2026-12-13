@@ -519,6 +519,8 @@ const biddingControlSchema = new mongoose.Schema(
     statementsReleasedAt: { type: Date, default: null },
     statementsReleasedBy: { type: String, default: "" },
     rankings: { type: mongoose.Schema.Types.Mixed, default: {} },
+    allocationVersion: { type: Number, default: 0 },
+    sessionGeneration: { type: Number, default: 0 },
   },
   { versionKey: false },
 );
@@ -548,6 +550,7 @@ const biddingSessionSchema = new mongoose.Schema(
   {
     teamId: { type: String, unique: true, required: true },
     domainId: { type: String, required: true },
+    sessionGeneration: { type: Number, default: 0 },
     roundOrder: { type: [Number], required: true },
     rounds: { type: [biddingRoundSchema], required: true },
     currentRound: { type: Number, default: 0 },
@@ -1272,18 +1275,52 @@ async function createBiddingSession(
   );
   return session;
 }
-async function getOrCreateBiddingSession(team, mongoSession) {
+async function getOrCreateBiddingSession(
+  team,
+  mongoSession = null,
+  sessionGeneration = 0,
+) {
   const query = BiddingSession.findOne({ teamId: team.id });
   if (mongoSession) query.session(mongoSession);
   let session = await query;
+  if (
+    session &&
+    (session.sessionGeneration || 0) !== sessionGeneration
+  ) {
+    const staleFilter = {
+      teamId: team.id,
+      ...biddingGenerationFilter(
+        "sessionGeneration",
+        session.sessionGeneration || 0,
+      ),
+    };
+    const deletion = BiddingSession.deleteOne(staleFilter);
+    if (mongoSession) deletion.session(mongoSession);
+    await deletion;
+    const retry = BiddingSession.findOne({ teamId: team.id });
+    if (mongoSession) retry.session(mongoSession);
+    session = await retry;
+  }
+  if (session && (session.sessionGeneration || 0) !== sessionGeneration)
+    throw fail(409, "Bidding was reset. Refresh and retry.");
   if (session) return session;
   try {
-    return await createBiddingSession(team, {}, mongoSession);
+    return await createBiddingSession(
+      team,
+      { sessionGeneration },
+      mongoSession,
+    );
   } catch (error) {
     if (error.code !== 11000) throw error;
     const retry = BiddingSession.findOne({ teamId: team.id });
     if (mongoSession) retry.session(mongoSession);
-    return retry;
+    session = await retry;
+    if (
+      !session ||
+      (session.sessionGeneration || 0) !== sessionGeneration
+    )
+      throw fail(409, "Bidding was reset. Refresh and retry.");
+    return session;
   }
 }
 function sessionUpdateData(session) {
@@ -1294,8 +1331,13 @@ function sessionUpdateData(session) {
   return data;
 }
 async function saveBiddingSession(session, expectedVersion, mongoSession) {
+  const sessionGeneration = session.sessionGeneration || 0;
   const query = BiddingSession.findOneAndUpdate(
-    { teamId: session.teamId, version: expectedVersion },
+    {
+      teamId: session.teamId,
+      version: expectedVersion,
+      ...biddingGenerationFilter("sessionGeneration", sessionGeneration),
+    },
     { $set: sessionUpdateData(session), $inc: { version: 1 } },
     { new: true, runValidators: true },
   );
@@ -1304,6 +1346,19 @@ async function saveBiddingSession(session, expectedVersion, mongoSession) {
   if (!updated)
     throw fail(409, "Your game changed on another request. Refresh and retry.");
   return updated;
+}
+function biddingGenerationFilter(field, generation) {
+  const fieldValue = (value) => ({ [field]: value });
+  if (generation !== 0) return fieldValue(generation);
+  return {
+    $or: [
+      fieldValue(0),
+      { [field]: { $exists: false } },
+    ],
+  };
+}
+function biddingSessionGenerationFilter(sessionGeneration) {
+  return biddingGenerationFilter("sessionGeneration", sessionGeneration);
 }
 function finishBiddingRound(session, timestamp) {
   const index = session.currentRound;
@@ -1381,7 +1436,7 @@ function sessionBits(session) {
     0,
   );
 }
-async function rankedBiddingTeams(domainId, snapshot) {
+async function rankedBiddingTeams(domainId, snapshot, sessionGeneration = 0) {
   const teams = await Team.find({
     domainId,
     approvalStatus: "approved",
@@ -1394,7 +1449,13 @@ async function rankedBiddingTeams(domainId, snapshot) {
         teamId: { $in: teams.map((team) => team.id) },
       }).lean()
     : [];
-  const byId = new Map(sessions.map((item) => [item.teamId, item]));
+  const byId = new Map(
+    sessions
+      .filter(
+        (item) => (item.sessionGeneration || 0) === sessionGeneration,
+      )
+      .map((item) => [item.teamId, item]),
+  );
   const frozen = snapshot && snapshot[domainId];
   const ranks = new Map(
     Array.isArray(frozen)
@@ -2956,9 +3017,16 @@ api.get(
     if (domain.openInnovation)
       throw fail(403, "Open Innovation teams submit their own problem statement instead.");
     const control = await biddingControl();
+    const sessionGeneration = control.sessionGeneration || 0;
     let session = await BiddingSession.findOne({ teamId: team.id });
+    if (session && (session.sessionGeneration || 0) !== sessionGeneration)
+      session = null;
     if (!session && control.status === "active" && !control.statementsReleasedAt)
-      session = await getOrCreateBiddingSession(team);
+      session = await getOrCreateBiddingSession(
+        team,
+        null,
+        sessionGeneration,
+      );
     let changed = false;
     if (
       session &&
@@ -2972,6 +3040,7 @@ api.get(
     const ranking = await rankedBiddingTeams(
       team.domainId,
       control.rankings,
+      sessionGeneration,
     );
     const problems = control.statementsReleasedAt
       ? (await resourceRows("problems"))
@@ -3043,7 +3112,11 @@ api.post(
     const control = await biddingControl();
     if (control.status !== "active" || control.statementsReleasedAt)
       throw fail(409, "Bidding is not currently open.");
-    let session = await getOrCreateBiddingSession(team);
+    let session = await getOrCreateBiddingSession(
+      team,
+      null,
+      control.sessionGeneration || 0,
+    );
     const expectedVersion = session.version || 0;
     const timestamp = Date.now();
     if (expireCurrentBiddingRound(session, timestamp)) {
@@ -3079,7 +3152,11 @@ api.post(
     if (control.status !== "active" || control.statementsReleasedAt)
       throw fail(409, "Bidding is not currently open.");
     let session = await BiddingSession.findOne({ teamId: team.id });
-    if (!session) throw fail(409, "Start the first round before submitting a move.");
+    if (
+      !session ||
+      (session.sessionGeneration || 0) !== (control.sessionGeneration || 0)
+    )
+      throw fail(409, "Start the current round before submitting a move.");
     const expectedVersion = session.version || 0;
     const timestamp = Date.now();
     if (expireCurrentBiddingRound(session, timestamp)) {
@@ -3113,7 +3190,11 @@ api.post(
     const control = await biddingControl();
     if (!control.statementsReleasedAt)
       throw fail(409, "Problem Statements have not been released.");
-    const ranking = await rankedBiddingTeams(team.domainId, control.rankings);
+    const ranking = await rankedBiddingTeams(
+      team.domainId,
+      control.rankings,
+      control.sessionGeneration || 0,
+    );
     const pending = ranking.filter(
       (entry) => entry.allocationStatus === "pending" && !entry.problemId,
     );
@@ -3122,6 +3203,21 @@ api.post(
     const problemId = String(req.body.problemId || "");
     if (!problemId) throw fail(422, "Choose a Problem Statement.");
     const assignedProblem = await withBiddingTransaction(async (mongoSession) => {
+        const allocationControl = await BiddingControl.findOneAndUpdate(
+          {
+            _id: "main",
+            status: "active",
+            statementsReleasedAt: control.statementsReleasedAt,
+            ...biddingGenerationFilter(
+              "sessionGeneration",
+              control.sessionGeneration || 0,
+            ),
+          },
+          { $inc: { allocationVersion: 1 } },
+          { new: true, session: mongoSession },
+        ).lean();
+        if (!allocationControl)
+          throw fail(409, "Problem allocation changed. Refresh and retry.");
         const problem = await Resource.findOneAndUpdate(
           {
             bucket: "problems",
@@ -3157,12 +3253,24 @@ api.post(
         let session = await BiddingSession.findOne({ teamId: team.id }).session(
           mongoSession,
         );
-        if (!session) session = await getOrCreateBiddingSession(team, mongoSession);
+        if (
+          !session ||
+          (session.sessionGeneration || 0) !==
+            (control.sessionGeneration || 0)
+        )
+          session = await getOrCreateBiddingSession(
+            team,
+            mongoSession,
+            control.sessionGeneration || 0,
+          );
         const assignedSession = await BiddingSession.findOneAndUpdate(
           {
             teamId: team.id,
             allocationStatus: "pending",
             version: session.version || 0,
+            ...biddingSessionGenerationFilter(
+              control.sessionGeneration || 0,
+            ),
           },
           {
             $set: {
@@ -4402,7 +4510,9 @@ api.get(
         .select({ id: 1, name: 1, domainId: 1, problemId: 1, problemAssignment: 1 })
         .sort({ name: 1 })
         .lean(),
-      BiddingSession.find().lean(),
+      BiddingSession.find({
+        ...biddingSessionGenerationFilter(control.sessionGeneration || 0),
+      }).lean(),
       resourceRows("problems"),
       BiddingAudit.find().sort({ at: -1 }).limit(50).lean(),
     ]);
@@ -4411,7 +4521,11 @@ api.get(
       domains.map(async (domain) => {
         const ranking = domain.openInnovation
           ? []
-          : await rankedBiddingTeams(domain._id, control.rankings);
+          : await rankedBiddingTeams(
+              domain._id,
+              control.rankings,
+              control.sessionGeneration || 0,
+            );
         const ordered = new Map(ranking.map((team, index) => [team.id, index + 1]));
         return {
           id: domain._id,
@@ -4463,6 +4577,128 @@ api.get(
       })),
       audit,
     });
+  }),
+);
+api.post(
+  "/admin/bidding/reset",
+  asyncRoute(async (req, res) => {
+    const admin = await requireRole(req, "admin");
+    await biddingControl();
+    const timestamp = now();
+    const result = await withBiddingTransaction(async (mongoSession) => {
+      const current = await BiddingControl.findById("main")
+        .session(mongoSession)
+        .lean();
+      if (!current || (current.status !== "active" && !current.statementsReleasedAt))
+        throw fail(409, "There is no active bidding session to reset.");
+
+      const assignedTeams = await Team.find({
+        approvalStatus: "approved",
+        "problemAssignment.status": "assigned",
+      })
+        .select({ id: 1, problemId: 1 })
+        .session(mongoSession)
+        .lean();
+      const problemIds = [
+        ...new Set(assignedTeams.map((team) => team.problemId).filter(Boolean)),
+      ];
+      for (const problemId of problemIds) {
+        const problem = await Resource.findOne({
+          bucket: "problems",
+          id: problemId,
+        })
+          .session(mongoSession)
+          .lean();
+        if (
+          !problem ||
+          !problem.data ||
+          !Number.isSafeInteger(problem.data.capacity)
+        )
+          throw fail(409, "Cannot reset because an assigned Problem Statement or its capacity is unavailable.");
+        const otherAssignments = await Team.countDocuments({
+          approvalStatus: "approved",
+          problemId,
+          "problemAssignment.status": { $ne: "assigned" },
+        }).session(mongoSession);
+        if (otherAssignments > problem.data.capacity)
+          throw fail(409, "Cannot reset because remaining Problem Statement capacity is inconsistent.");
+        const remainingCapacity = problem.data.capacity - otherAssignments;
+        await Resource.updateOne(
+          { bucket: "problems", id: problemId },
+          { $set: { "data.remainingCapacity": remainingCapacity } },
+          { session: mongoSession },
+        );
+      }
+
+      if (assignedTeams.length) {
+        await Team.updateMany(
+          {
+            id: { $in: assignedTeams.map((team) => team.id) },
+            "problemAssignment.status": "assigned",
+          },
+          {
+            $set: {
+              problemId: "",
+              customProblem: null,
+              problemAssignment: null,
+            },
+          },
+          { session: mongoSession },
+        );
+      }
+      const deletedSessions = await BiddingSession.deleteMany(
+        {},
+        { session: mongoSession },
+      );
+      const updatedControl = await BiddingControl.findOneAndUpdate(
+        {
+          _id: "main",
+          status: current.status,
+          startedAt: current.startedAt,
+          statementsReleasedAt: current.statementsReleasedAt,
+          ...biddingGenerationFilter(
+            "sessionGeneration",
+            current.sessionGeneration || 0,
+          ),
+        },
+        {
+          $set: {
+            status: "idle",
+            startedAt: null,
+            startedBy: "",
+            statementsReleasedAt: null,
+            statementsReleasedBy: "",
+            rankings: {},
+            allocationVersion: (current.allocationVersion || 0) + 1,
+            sessionGeneration: (current.sessionGeneration || 0) + 1,
+          },
+        },
+        { new: true, session: mongoSession },
+      ).lean();
+      if (!updatedControl)
+        throw fail(409, "Bidding state changed while resetting. Refresh and retry.");
+
+      await recordBiddingAudit(
+        {
+          actor: admin.email,
+          action: "bidding-reset",
+          detail: {
+            resetAt: timestamp,
+            progressCleared: true,
+            sessionsDeleted: deletedSessions.deletedCount,
+            assignmentsRemoved: assignedTeams.length,
+            capacitiesRestored: problemIds.length,
+          },
+        },
+        mongoSession,
+      );
+      return {
+        sessionsDeleted: deletedSessions.deletedCount,
+        assignmentsRemoved: assignedTeams.length,
+        capacitiesRestored: problemIds.length,
+      };
+    });
+    res.json(result);
   }),
 );
 api.post(
@@ -4555,7 +4791,11 @@ api.post(
     const control = await biddingControl();
     if (control.status !== "active" || control.statementsReleasedAt)
       throw fail(409, "Bidding must be active to skip a round.");
-    let session = await getOrCreateBiddingSession(team);
+    let session = await getOrCreateBiddingSession(
+      team,
+      null,
+      control.sessionGeneration || 0,
+    );
     if (session.currentRound >= 5)
       throw fail(409, "The team has completed all five rounds.");
     const expectedVersion = session.version || 0;
@@ -4670,7 +4910,11 @@ api.post(
     );
     const rankings = {};
     for (const domain of domains) {
-      const ranked = await rankedBiddingTeams(domain._id);
+      const ranked = await rankedBiddingTeams(
+        domain._id,
+        null,
+        current.sessionGeneration || 0,
+      );
       rankings[domain._id] = ranked.map((team) => ({
         teamId: team.id,
         started: team.started,
@@ -4682,7 +4926,15 @@ api.post(
     const timestamp = now();
     const control = await withBiddingTransaction(async (mongoSession) => {
       const updated = await BiddingControl.findOneAndUpdate(
-        { _id: "main", status: "active", statementsReleasedAt: null },
+        {
+          _id: "main",
+          status: "active",
+          statementsReleasedAt: null,
+          ...biddingGenerationFilter(
+            "sessionGeneration",
+            current.sessionGeneration || 0,
+          ),
+        },
         {
           $set: {
             statementsReleasedAt: timestamp,
@@ -4729,13 +4981,21 @@ api.post(
     const control = await biddingControl();
     if (!control.statementsReleasedAt)
       throw fail(409, "Release Problem Statements before handling the queue.");
-    const ranking = await rankedBiddingTeams(team.domainId, control.rankings);
+    const ranking = await rankedBiddingTeams(
+      team.domainId,
+      control.rankings,
+      control.sessionGeneration || 0,
+    );
     const pending = ranking.filter(
       (entry) => entry.allocationStatus === "pending" && !entry.problemId,
     );
     if (!pending.length || pending[0].id !== team.id)
       throw fail(409, "Only the first pending team can be handled.");
-    const session = await getOrCreateBiddingSession(team);
+    const session = await getOrCreateBiddingSession(
+      team,
+      null,
+      control.sessionGeneration || 0,
+    );
     const handledAt = now();
     await withBiddingTransaction(async (mongoSession) => {
       const updated = await BiddingSession.findOneAndUpdate(
@@ -4743,6 +5003,9 @@ api.post(
           teamId: team.id,
           allocationStatus: "pending",
           version: session.version || 0,
+          ...biddingSessionGenerationFilter(
+            control.sessionGeneration || 0,
+          ),
         },
         {
           $set: { allocationStatus: "handled", handledAt },
