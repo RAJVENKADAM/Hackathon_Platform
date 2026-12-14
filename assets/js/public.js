@@ -491,21 +491,31 @@
                       </div>
                     </div>
                   </div>
+                  <div class="kq-ticket-cert">
+                    <div class="kq-ticket-cert-copy">
+                      <strong>Refreshments for every participant</strong>
+                      <span>Refreshments will be provided for all participants. We will support you with your food orders.</span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        ${c.prize && c.prize.items && c.prize.items.length
-          ? html`<section class="section band">
+        ${html`<section class="section band">
               <div class="container">
                 <span class="eyebrow">Rewards</span>
                 <h2 style="margin-top:18px;max-width:18ch">
-                  ${c.prize.headline || "What the best teams take home"}
+                  ${(c.prize && c.prize.headline) || "Rewards for the winning teams"}
                 </h2>
                 <div class="prizes">
-                  ${c.prize.items.map(
+                  ${(c.prize && c.prize.items && c.prize.items.length
+                    ? c.prize.items
+                    : [
+                        { label: "First prize", value: "₹16,000 prize pool" },
+                        { label: "Second prize", value: "Free registration for our college symposium 2027" },
+                      ]).map(
                     (p) =>
                       html`<div class="prize">
                         <span>${p.label}</span><b>${p.value}</b>
@@ -513,8 +523,7 @@
                   )}
                 </div>
               </div>
-            </section>`
-          : ""}
+            </section>`}
 
         <section class="section section-alt">
           <div class="container">

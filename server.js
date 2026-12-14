@@ -209,6 +209,7 @@ const teamSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     nameCanonical: { type: String, required: true },
     size: { type: Number, required: true },
+    registrationOption: { type: String, enum: ["with_food", "without_food"], default: "with_food" },
     domainId: { type: String, required: true },
     mentor: { type: mentorSchema, default: null },
     repoUrl: { type: String, default: "" },
@@ -1873,7 +1874,9 @@ function publicTeam(team, config) {
     section: member.section,
     role: member.role,
   }));
-  const fee = (Number(config.registrationFee) || 0) * team.size;
+  const fee = team.size * (team.registrationOption === "without_food"
+    ? (Number(config.registrationWithoutFoodFee) || Number(config.registrationFee) || 349)
+    : (Number(config.registrationWithFoodFee) || 499));
   return Object.assign(team.toObject ? team.toObject() : team, {
     members,
     fee,
@@ -2392,7 +2395,24 @@ api.post(
     });
     if (new Set(people.map((person) => person.email)).size !== people.length)
       throw fail(409, "Every team member must use a different email address.");
-    const total = size * (Number(event.registrationFee) || 0);
+    const registrationOption =
+      body.registrationOption === "without_food"
+        ? "without_food"
+        : body.registrationOption === "with_food"
+          ? "with_food"
+          : null;
+    const withFoodFee =
+      Number(event.registrationWithFoodFee) || 499;
+    const withoutFoodFee =
+      Number(event.registrationWithoutFoodFee) ||
+      Number(event.registrationFee) ||
+      349;
+    const selectedFee = registrationOption === "without_food"
+      ? withoutFoodFee
+      : registrationOption === "with_food"
+        ? withFoodFee
+        : (Number(event.registrationFee) || 0);
+    const total = size * selectedFee;
     if (total > 0) {
       required(body.payment || {}, [
         "payerName",
@@ -2449,6 +2469,7 @@ api.post(
         name: String(body.teamName).trim(),
         nameCanonical: String(body.teamName).trim().toLowerCase(),
         size,
+        registrationOption: registrationOption || "with_food",
         domainId: domain._id,
         members: people,
         payment,
@@ -2945,7 +2966,9 @@ api.get(
         role: member.role,
       },
       team: Object.assign({}, team, {
-        fee: (Number(cfg.registrationFee) || 0) * team.size,
+        fee: team.size * (team.registrationOption === "without_food"
+          ? (Number(cfg.registrationWithoutFoodFee) || Number(cfg.registrationFee) || 349)
+          : (Number(cfg.registrationWithFoodFee) || 499)),
         challenge: challenge.challenge,
         challengeState: challenge.state,
       }),
@@ -3724,7 +3747,9 @@ api.get(
     res.json(
       teams.map((team) =>
         Object.assign(team, {
-          fee: (Number(cfg.registrationFee) || 0) * team.size,
+          fee: team.size * (team.registrationOption === "without_food"
+            ? (Number(cfg.registrationWithoutFoodFee) || Number(cfg.registrationFee) || 349)
+            : (Number(cfg.registrationWithFoodFee) || 499)),
           domainName: domainNames.get(team.domainId) || "Domain unavailable",
           challengeState: challenge.state,
         }),
@@ -5485,6 +5510,15 @@ async function start() {
               edition: "2027",
               registrationStatus: "open",
               registrationFee: 0,
+              registrationWithFoodFee: 499,
+              registrationWithoutFoodFee: 349,
+              prize: {
+                headline: "Rewards for the winning teams",
+                items: [
+                  { label: "First prize", value: "₹16,000 prize pool" },
+                  { label: "Second prize", value: "Free registration for our college symposium 2027" },
+                ],
+              },
               teamSizeMin: 2,
               teamSizeMax: 4,
               registrationDeadline: null,

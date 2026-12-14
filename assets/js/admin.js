@@ -212,7 +212,7 @@
     const sections = [
       ['Edition', 'The event name is fixed as KQuest. Set only the edition year.', [{ name: 'edition', label: 'Year', type: 'number', required: true, min: 2027, max: 9999 }]],
       ['Dates & registration', 'All times in IST. Every team shares one 24-hour event window.', [{ name: 'eventDate', label: 'Event begins', type: 'datetime' }, { name: 'eventDuration', label: 'Global challenge duration (hours)', type: 'number', min: 24, max: 24, required: true, readonly: true, default: 24 }, { name: 'registrationStatus', label: 'Registration status', type: 'select', options: ['upcoming', 'open', 'closed', 'ended'], required: true }, { name: 'registrationDeadline', label: 'Registration deadline', type: 'datetime' }, { name: 'challengeOpensAt', label: 'Global hackathon start', type: 'datetime', hint: 'The global 24-hour challenge starts at this time. Leave blank to use Event begins.' }]],
-      ['Teams & fee', '', [{ name: 'registrationFee', label: 'Fee per person (₹)', type: 'number', min: 0, hint: 'Leave empty if not decided. Total = registered members × fee.' }, { name: 'teamSizeMin', label: 'Minimum team size', type: 'number', min: 1, required: true }, { name: 'teamSizeMax', label: 'Maximum team size', type: 'number', min: 1, required: true }]],
+      ['Teams & fee', '', [{ name: 'registrationWithFoodFee', label: 'Registration with food (₹ per person)', type: 'number', min: 0, required: true, default: 499 }, { name: 'registrationWithoutFoodFee', label: 'Registration without food (₹ per person)', type: 'number', min: 0, required: true, default: 349 }, { name: 'teamSizeMin', label: 'Minimum team size', type: 'number', min: 1, required: true }, { name: 'teamSizeMax', label: 'Maximum team size', type: 'number', min: 1, required: true }]],
       ['Payment instructions', 'Shown to team leaders. No online gateway is used.', [{ name: 'pay_payee', label: 'Payee name' }, { name: 'pay_upi', label: 'UPI ID' }, { name: 'pay_bank', label: 'Bank details', type: 'textarea', full: true }, { name: 'pay_instr', label: 'Instructions', type: 'textarea', full: true }]],
       ['Prizes', 'Leave empty to hide the prize section.', [{ name: 'prizeHeadline', label: 'Prize headline', full: true }, { name: 'prizeItems', label: 'Prizes', type: 'list', full: true, hint: 'One per line: Label | Value' }]],
       ['Contact', 'Set up to three contacts. Only names and mobile numbers appear publicly.', [
@@ -296,7 +296,9 @@
           registrationStatus: v.registrationStatus,
           registrationDeadline: v.registrationDeadline,
           challengeOpensAt: v.challengeOpensAt,
-          registrationFee: v.registrationFee,
+          registrationFee: v.registrationWithoutFoodFee,
+          registrationWithFoodFee: v.registrationWithFoodFee,
+          registrationWithoutFoodFee: v.registrationWithoutFoodFee,
           teamSizeMin: v.teamSizeMin,
           teamSizeMax: v.teamSizeMax,
           openInnovationRules: c.openInnovationRules,
