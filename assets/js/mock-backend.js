@@ -37,7 +37,7 @@
           eventDate: istIso(45, 9), registrationStatus: 'open', registrationDeadline: istIso(30, 23),
           venue: '', registrationFee: 349, registrationWithFoodFee: 499, registrationWithoutFoodFee: 349, teamSizeMin: 2, teamSizeMax: 4, eventDuration: 24,
           heroHeadline: '', heroDescription: '', heroCTA: 'Register your team', secondaryCTA: 'Explore domains',
-          prize: { headline: 'Rewards for the winning teams', items: [{ label: 'First prize', value: '₹16,000 prize pool' }, { label: 'Second prize', value: 'Free registration for our college symposium 2027' }] }, eligibility: [], rules: [], evaluation: [],
+          prize: { headline: 'Rewards for the winning teams', items: [{ label: 'First prize', value: '₹20,000 prize pool' }, { label: 'Second prize', value: 'Free registration for our college symposium 2027' }] }, eligibility: [], rules: [], evaluation: [],
           payment: { payee: '', upiId: '', bankDetails: '', instructions: '' },
           contact: { people: [] },
           problemSelectionLocked: false, membershipLocked: false, challengeOpensAt: null,
