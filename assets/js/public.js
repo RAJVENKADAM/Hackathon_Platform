@@ -282,7 +282,7 @@
           <div class="container hero-in">
             <div class="hero-meta">
               <span class="status status-${st.tone}">${st.label}</span>
-              <span class="eyebrow">Expect the Unexpected moment</span>
+              <span class="eyebrow">Expect the Unexpected moments between hackathon</span>
               <span class="eyebrow">1 winner and 1 runner-up from each domain</span>
             </div>
             <h1 class="hero-name">
