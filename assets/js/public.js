@@ -391,7 +391,7 @@
               <div class="kq-fan-under-card" aria-hidden="true">
                 <div class="kq-fan-under-grid"></div>
                 <div class="kq-fan-under-bottom">
-                  <span class="kq-fan-under-badge">₹20,000 TOTAL PRIZE POOL</span>
+                  <span class="kq-fan-under-badge">₹16,000 TOTAL PRIZE POOL</span>
                   <span class="kq-fan-under-note"
                     >ACROSS ALL DOMAINS</span
                   >
@@ -417,7 +417,7 @@
                   <div
                     class="kq-bullion-card"
                     role="img"
-                    aria-label="20,000 rupee total prize pool across all domains"
+                    aria-label="16,000 rupee total prize pool across all domains"
                   >
                     <div class="kq-bullion-sheen" aria-hidden="true"></div>
                     <div class="kq-bullion-top">
@@ -448,7 +448,7 @@
 
                     <div class="kq-bullion-amount">
                       <span class="kq-bullion-rs" aria-hidden="true">₹</span>
-                      <strong>20,000</strong>
+                      <strong>16,000</strong>
                     </div>
 
                     <div class="kq-bullion-bottom">
@@ -465,7 +465,7 @@
                     <p class="kq-ticket-desc">
                       Compete strictly within your chosen track. The top-ranked
                       team in each domain is recognized as a winner, with a
-                      total prize pool of ₹20,000 across all domains.
+                      total prize pool of ₹16,000 across all domains.
                     </p>
 
                     <div class="kq-ticket-cert">

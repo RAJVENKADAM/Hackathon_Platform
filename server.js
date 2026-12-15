@@ -5496,7 +5496,7 @@ async function start() {
               prize: {
                 headline: "Rewards for the winning teams",
                 items: [
-                  { label: "First prize", value: "₹20,000 prize pool" },
+                  { label: "First prize", value: "₹16,000 prize pool" },
                   { label: "Second prize", value: "Free registration for our college symposium 2027" },
                 ],
               },
