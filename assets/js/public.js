@@ -283,6 +283,7 @@
             <div class="hero-meta">
               <span class="status status-${st.tone}">${st.label}</span>
               <span class="eyebrow">Expect the Unexpected moment</span>
+              <span class="eyebrow">1 winner and 1 runner-up from each domain</span>
             </div>
             <h1 class="hero-name">
               <span class="brand-k">K</span>Quest ${year}
@@ -407,7 +408,7 @@
                     <span class="kq-ticket-dot" aria-hidden="true"></span>
                     <span>PRIZES &amp; RECOGNITION</span>
                   </div>
-                  <span class="kq-ticket-track">1 WINNER PER DOMAIN</span>
+                  <span class="kq-ticket-track">1 WINNER + 1 RUNNER-UP PER DOMAIN</span>
                 </header>
 
                 <!-- Main Split Content -->
