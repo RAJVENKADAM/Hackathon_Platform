@@ -466,7 +466,12 @@
                       </div>
                     </div>
 
-                    <span class="kq-food-support-tag">Food ordering support</span>
+                    <div class="kq-ticket-cert">
+                      <div class="kq-ticket-cert-copy">
+                        <strong>Food ordering support</strong>
+                        <span>We will support participants with food ordering.</span>
+                      </div>
+                    </div>
 
                     <div class="kq-ticket-cert">
                       <div class="kq-ticket-cert-copy">
