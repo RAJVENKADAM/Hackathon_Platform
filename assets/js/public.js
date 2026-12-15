@@ -283,7 +283,6 @@
             <div class="hero-meta">
               <span class="status status-${st.tone}">${st.label}</span>
               <span class="eyebrow">Expect the Unexpected moments between hackathon</span>
-              <span class="eyebrow">1 winner and 1 runner-up from each domain</span>
             </div>
             <h1 class="hero-name">
               <span class="brand-k">K</span>Quest ${year}
@@ -383,7 +382,7 @@
           </div>
         </section>
 
-        <section class="section kq-fan-section" aria-label="Prizes">
+        <section class="section kq-fan-section" aria-label="Prize pool and participant support">
           <div class="container">
             <!-- Isolated Hover Stage (Prevents affecting surrounding sections) -->
             <div class="kq-fan-wrapper reveal">
@@ -406,9 +405,8 @@
                 <header class="kq-ticket-header">
                   <div class="kq-ticket-label">
                     <span class="kq-ticket-dot" aria-hidden="true"></span>
-                    <span>PRIZES &amp; RECOGNITION</span>
+                    <span>PRIZE POOL</span>
                   </div>
-                  <span class="kq-ticket-track">1 WINNER + 1 RUNNER-UP PER DOMAIN</span>
                 </header>
 
                 <!-- Main Split Content -->
@@ -421,7 +419,7 @@
                   >
                     <div class="kq-bullion-sheen" aria-hidden="true"></div>
                     <div class="kq-bullion-top">
-                      <span>GRAND PURSE</span>
+                      <span>PRIZE POOL</span>
                       <svg
                         viewBox="0 0 24 24"
                         width="21"
@@ -460,49 +458,28 @@
                   <div class="kq-ticket-divider" aria-hidden="true"></div>
 
                   <!-- Right: Editorial Copy & Certificate Strip -->
-                  <div class="kq-ticket-info">
-                    <h2 class="kq-ticket-title">One winner in every domain</h2>
-                    <p class="kq-ticket-desc">
-                      Compete strictly within your chosen track. The top-ranked
-                      team in each domain is recognized as a winner, with a
-                      total prize pool of ₹16,000 across all domains.
-                    </p>
+                  <div class="kq-ticket-info kq-support-list">
+                    <div class="kq-ticket-cert">
+                      <div class="kq-ticket-cert-copy">
+                        <strong>Registration fee</strong>
+                        <span>₹350 per participant</span>
+                      </div>
+                    </div>
+
+                    <span class="kq-food-support-tag">Food ordering support</span>
 
                     <div class="kq-ticket-cert">
-                      <div class="kq-ticket-cert-badge" aria-hidden="true">
-                        <svg
-                          viewBox="0 0 24 24"
-                          width="22"
-                          height="22"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="1.8"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                        >
-                          <circle cx="12" cy="8" r="6" />
-                          <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
-                        </svg>
+                      <div class="kq-ticket-cert-copy">
+                        <strong>Refreshments</strong>
+                        <span>Refreshments will be provided for all participants.</span>
                       </div>
+                    </div>
+
+                    <div class="kq-ticket-cert">
                       <div class="kq-ticket-cert-copy">
                         <strong>Participant certificate for all</strong>
-                        <span
-                          >Every participant receives an official KQuest
-                          certificate.</span
-                        >
+                        <span>Every participant receives an official KQuest certificate.</span>
                       </div>
-                    </div>
-                  </div>
-                  <div class="kq-ticket-cert">
-                    <div class="kq-ticket-cert-copy">
-                      <strong>Registration fee: ₹350 per participant</strong>
-                      <span>We will support on-the-spot food ordering. Accommodation is available.</span>
-                    </div>
-                  </div>
-                  <div class="kq-ticket-cert">
-                    <div class="kq-ticket-cert-copy">
-                      <strong>Refreshments for every participant</strong>
-                      <span>Refreshments will be provided for all participants. We will support you with your food orders.</span>
                     </div>
                   </div>
                 </div>
