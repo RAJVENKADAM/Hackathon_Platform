@@ -282,6 +282,7 @@
           <div class="container hero-in">
             <div class="hero-meta">
               <span class="status status-${st.tone}">${st.label}</span>
+              <span class="eyebrow">Expect the Unexpected moment</span>
             </div>
             <h1 class="hero-name">
               <span class="brand-k">K</span>Quest ${year}
@@ -389,7 +390,7 @@
               <div class="kq-fan-under-card" aria-hidden="true">
                 <div class="kq-fan-under-grid"></div>
                 <div class="kq-fan-under-bottom">
-                  <span class="kq-fan-under-badge">₹12,000 TOTAL PRIZE POOL</span>
+                  <span class="kq-fan-under-badge">₹20,000 TOTAL PRIZE POOL</span>
                   <span class="kq-fan-under-note"
                     >ACROSS ALL DOMAINS</span
                   >
@@ -415,7 +416,7 @@
                   <div
                     class="kq-bullion-card"
                     role="img"
-                    aria-label="12,000 rupee total prize pool across all domains"
+                    aria-label="20,000 rupee total prize pool across all domains"
                   >
                     <div class="kq-bullion-sheen" aria-hidden="true"></div>
                     <div class="kq-bullion-top">
@@ -446,7 +447,7 @@
 
                     <div class="kq-bullion-amount">
                       <span class="kq-bullion-rs" aria-hidden="true">₹</span>
-                      <strong>12,000</strong>
+                      <strong>20,000</strong>
                     </div>
 
                     <div class="kq-bullion-bottom">
@@ -463,7 +464,7 @@
                     <p class="kq-ticket-desc">
                       Compete strictly within your chosen track. The top-ranked
                       team in each domain is recognized as a winner, with a
-                      total prize pool of ₹12,000 across all domains.
+                      total prize pool of ₹20,000 across all domains.
                     </p>
 
                     <div class="kq-ticket-cert">
@@ -502,28 +503,6 @@
             </div>
           </div>
         </section>
-
-        ${html`<section class="section band">
-              <div class="container">
-                <span class="eyebrow">Rewards</span>
-                <h2 style="margin-top:18px;max-width:18ch">
-                  ${(c.prize && c.prize.headline) || "Rewards for the winning teams"}
-                </h2>
-                <div class="prizes">
-                  ${(c.prize && c.prize.items && c.prize.items.length
-                    ? c.prize.items
-                    : [
-                        { label: "First prize", value: "₹20,000 prize pool" },
-                        { label: "Second prize", value: "Free registration for our college symposium 2027" },
-                      ]).map(
-                    (p) =>
-                      html`<div class="prize">
-                        <span>${p.label}</span><b>${p.value}</b>
-                      </div>`,
-                  )}
-                </div>
-              </div>
-            </section>`}
 
         <section class="section section-alt">
           <div class="container">
