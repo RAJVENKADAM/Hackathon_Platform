@@ -109,7 +109,7 @@
     },
     {
       q: "Is there a registration fee?",
-      a: "The registration fee is calculated per participant. The applicable fee and payment instructions are available on the registration page.",
+      a: "Registration is ₹350 per participant. We will support on-the-spot food ordering; accommodation is available.",
     },
     {
       q: "How is the registration fee paid?",
@@ -491,6 +491,12 @@
                           certificate.</span
                         >
                       </div>
+                    </div>
+                  </div>
+                  <div class="kq-ticket-cert">
+                    <div class="kq-ticket-cert-copy">
+                      <strong>Registration fee: ₹350 per participant</strong>
+                      <span>We will support on-the-spot food ordering. Accommodation is available.</span>
                     </div>
                   </div>
                   <div class="kq-ticket-cert">

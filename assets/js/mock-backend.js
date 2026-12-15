@@ -35,7 +35,7 @@
           eventName: 'Knowledge Quest', eventShortName: 'KQuest', tagline: '', edition: '', eventLogo: null,
           eventDescription: '',
           eventDate: istIso(45, 9), registrationStatus: 'open', registrationDeadline: istIso(30, 23),
-          venue: '', registrationFee: 349, registrationWithFoodFee: 499, registrationWithoutFoodFee: 349, teamSizeMin: 2, teamSizeMax: 4, eventDuration: 24,
+          venue: '', registrationFee: 350, teamSizeMin: 2, teamSizeMax: 4, eventDuration: 24,
           heroHeadline: '', heroDescription: '', heroCTA: 'Register your team', secondaryCTA: 'Explore domains',
           prize: { headline: 'Rewards for the winning teams', items: [{ label: 'First prize', value: '₹20,000 prize pool' }, { label: 'Second prize', value: 'Free registration for our college symposium 2027' }] }, eligibility: [], rules: [], evaluation: [],
           payment: { payee: '', upiId: '', bankDetails: '', instructions: '' },
@@ -126,9 +126,7 @@
     return maxTeams;
   };
   const allMembers = (ed) => teamsOf(ed).flatMap((t) => t.members.map((m) => Object.assign({ team: t }, m)));
-  const fee = (t, ed) => (Number(t.size) || 0) * (t.registrationOption === 'without_food'
-    ? (Number(ed.cfg.registrationWithoutFoodFee) || Number(ed.cfg.registrationFee) || 349)
-    : (Number(ed.cfg.registrationWithFoodFee) || 499));
+  const fee = (t) => (Number(t.size) || 0) * 350;
   function audit(ctx, action, target, detail) {
     db.audit.unshift({ id: uid('au'), at: now(), actor: ctx && ctx.auth ? ctx.auth.role : 'system', action, target: target || '', detail: detail || '' });
     db.audit = db.audit.slice(0, 500);
@@ -338,16 +336,7 @@
     if (!domain) fl.domainId = 'Select a valid domain';
     const roster = (b.members || []);
     if (roster.length !== size - 1) fl.members = 'Provide details for ' + (size - 1) + ' member(s)';
-    const registrationOption = b.registrationOption === 'without_food'
-      ? 'without_food'
-      : b.registrationOption === 'with_food'
-        ? 'with_food'
-        : null;
-    const total = size * (registrationOption === 'without_food'
-      ? (Number(ed.cfg.registrationWithoutFoodFee) || Number(ed.cfg.registrationFee) || 349)
-      : registrationOption === 'with_food'
-        ? (Number(ed.cfg.registrationWithFoodFee) || 499)
-        : (Number(ed.cfg.registrationFee) || 0));
+    const total = size * 350;
     if (total > 0) { req(b.payment || {}, ['payerName', 'reference', 'amount', 'date']); if (Number((b.payment || {}).amount) !== total) fl.amount = 'Amount must equal the calculated fee'; }
     fail(fl);
     if (domainCapacity(domain, ed).isFull)
@@ -362,7 +351,7 @@
     const taken = emails.find(emailUsed);
     if (taken) throw E(409, 'One or more emails in this application are already in use.');
     const statusToken = uid('st');
-    const t = { id: uid('tm'), editionId: ed.id, ref: 'APP-' + Math.random().toString(36).slice(2, 8).toUpperCase(), teamId: null, name: b.teamName.trim(), size, registrationOption: registrationOption || 'with_food', domainId: b.domainId, createdAt: now(),
+    const t = { id: uid('tm'), editionId: ed.id, ref: 'APP-' + Math.random().toString(36).slice(2, 8).toUpperCase(), teamId: null, name: b.teamName.trim(), size, domainId: b.domainId, createdAt: now(),
       statusToken, paymentStatus: total > 0 ? 'pending' : 'not_required', approvalStatus: 'pending', payment: total > 0 ? b.payment : null, correction: null, rejectionReason: null,
       members: [], roster: roster.map((m) => ({ name: m.name, email: m.email.toLowerCase(), phone: m.phone })), events: [], history: [], mentorExecId: null, problemId: null, customProblem: null, repoUrl: null, challenge: null, submission: null, membershipLocked: false };
     t.members.push(person(b, { role: 'leader' })); t.history.push({ at: now(), text: 'Application submitted with full roster' });

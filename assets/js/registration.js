@@ -191,11 +191,9 @@
   /* ============================= LEADER ============================= */
   P['reg-leader'] = async ({ el }) => {
     HX.setTitle('Register a team'); const c = HX.ed || {}, es = HX.eventState(); if (es.key !== 'open') return closedView(el, es);
-    const opts = await HX.api.get('/public/options'); const fee = Number(c.registrationFee) || 0;
-    const withoutFoodFee = Number(c.registrationWithoutFoodFee) || Number(c.registrationFee) || 349;
-    const withFoodFee = Number(c.registrationWithFoodFee) || 499;
+    const opts = await HX.api.get('/public/options'); const fee = 350;
     const sizes = []; for (let n = c.teamSizeMin || 1; n <= (c.teamSizeMax || 4); n++) sizes.push({ value: n, label: n + (n === 1 ? ' member' : ' members') });
-    const st = { members: [], registrationOption: 'with_food' };
+    const st = { members: [] };
     const memberEmailResults = new Map();
     const getMemberEmailStatus = (email) => {
       const normalizedEmail = String(email || '').trim().toLowerCase();
@@ -215,16 +213,12 @@
       memberEmailResults.set(normalizedEmail, { promise: pending });
       return pending;
     };
-    const selectedFee = () => st.registrationOption === 'without_food' ? withoutFoodFee : withFoodFee;
+    const selectedFee = () => fee;
     const total = () => (Number(st.teamSize) || 0) * selectedFee();
     const pay = c.payment || {};
     const teamFields = () => [
       { name: 'teamName', label: 'Team name', required: true, maxlength: 40, full: true },
       { name: 'teamSize', label: 'Team size', type: 'select', required: true, options: sizes, hint: 'Including you.' },
-      { name: 'registrationOption', label: 'Registration option', type: 'select', required: true, full: true, options: [
-        { value: 'with_food', label: 'With food — ₹499 per person' },
-        { value: 'without_food', label: 'Without food — ₹349 per person' }
-      ], hint: 'All participants will receive refreshments. We will support you with your food orders.' },
       { name: 'domainId', label: 'Domain', type: 'select', required: true, options: opts.domains.map((d) => {
         const capacity = d.isFull ? 'Full' : d.availableTeams == null ? 'Open' : d.availableTeams + (d.availableTeams === 1 ? ' team spot' : ' team spots') + ' available';
         return { value: d.id, label: d.name + ' — ' + capacity };
@@ -408,16 +402,16 @@
         } },
       { title: 'Payment', desc: selectedFee() ? 'Pay outside this site and provide the transaction reference. Organisers verify payment manually.' : 'No registration fee is configured for this edition.',
         fields: () => (total() ? [{ name: 'payerName', label: 'Payer name (exactly as shown in bank account/transaction)', required: true, hint: 'Enter the name exactly as it appears on the bank account or transaction record.' }, { name: 'payRef', label: 'Transaction / UTR reference', required: true }, { name: 'payAmount', label: 'Amount paid (₹)', type: 'number', required: true, default: total(), min: 0 }, { name: 'payDate', label: 'Payment date', type: 'date', required: true }] : []),
-        render: (s) => html`<div style="grid-column:1/-1"><div class="fee"><div class="fee-row"><span>Registered members</span><span class="mono">${s.teamSize}</span></div><div class="fee-row"><span>Registration option</span><span>${s.registrationOption === 'without_food' ? 'Without food' : 'With food'}</span></div><div class="fee-row"><span>Fee per person</span><span class="mono">${selectedFee() ? HX.fmt.money(selectedFee()) : 'Not configured'}</span></div><div class="fee-row"><span>Total payable</span><span class="mono">${HX.fmt.money(total())}</span></div></div>
-          <p class="field-hint">Refreshments will be provided for all participants. We will support you with your food orders.</p>
+        render: (s) => html`<div style="grid-column:1/-1"><div class="fee"><div class="fee-row"><span>Registered members</span><span class="mono">${s.teamSize}</span></div><div class="fee-row"><span>Fee per person</span><span class="mono">${HX.fmt.money(selectedFee())}</span></div><div class="fee-row"><span>Total payable</span><span class="mono">${HX.fmt.money(total())}</span></div></div>
+          <p class="field-hint">We will support you with on-the-spot food ordering. Accommodation is available.</p>
           ${total() ? html`<div class="pay-info">${pay.payee ? html`<div><span><small>Payee</small><b>${pay.payee}</b></span></div>` : ''}${pay.upiId ? html`<div><span><small>UPI ID</small><b>${pay.upiId}</b></span><button type="button" class="btn btn-ghost btn-sm" data-copy="${pay.upiId}">${icon('copy', { size: 14 })} Copy</button></div>` : ''}${pay.bankDetails ? html`<div><span><small>Bank details</small><b style="white-space:pre-line">${pay.bankDetails}</b></span></div>` : ''}${pay.instructions ? html`<div><span><small>Instructions</small>${pay.instructions}</span></div>` : ''}${!pay.payee && !pay.upiId && !pay.bankDetails ? html`<div class="muted">Payment instructions have not been published yet. Contact the organisers before paying.</div>` : ''}</div>` : ''}</div>${HX.fields.render(total() ? [{ name: 'payerName', label: 'Payer name (exactly as shown in bank account/transaction)', required: true, hint: 'Enter the name exactly as it appears on the bank account or transaction record.' }, { name: 'payRef', label: 'Transaction / UTR reference', required: true }, { name: 'payAmount', label: 'Amount paid (₹)', type: 'number', required: true, default: total(), min: 0 }, { name: 'payDate', label: 'Payment date', type: 'date', required: true }] : [], Object.assign({ payAmount: total() }, s))}`,
         bind: (form) => form.addEventListener('click', (e) => { const b = e.target.closest('[data-copy]'); if (b) HX.copy(b.dataset.copy); }),
         check: (s) => (total() && Number(s.payAmount) !== total() ? 'Amount paid must equal the total payable (' + HX.fmt.money(total()) + ').' : null) },
       { title: 'Review', confirm: 'I confirm the information is accurate and every team member listed is aware of this registration.', desc: 'Check everything. Your application goes to the organisers for review and approval.',
-        render: (s) => html`${review([['Team', [['Team name', s.teamName], ['Size', s.teamSize], ['Registration option', s.registrationOption === 'without_food' ? 'Without food — ₹349 per person' : 'With food — ₹499 per person'], ['Domain', (opts.domains.find((d) => d.id === s.domainId) || {}).name]]], ['Team leader', person(s)], ['Members', s.members.length ? s.members.map((m, k) => ['Member ' + (k + 2), m.name + ' · ' + m.email + ' · ' + m.phone]) : [['—', 'No other members']]], ['Payment', [['Amount', HX.fmt.money(total())], ['Reference', s.payRef], ['Date', s.payDate]]]])}` }
+        render: (s) => html`${review([['Team', [['Team name', s.teamName], ['Size', s.teamSize], ['Fee per participant', HX.fmt.money(selectedFee())], ['Domain', (opts.domains.find((d) => d.id === s.domainId) || {}).name]]], ['Team leader', person(s)], ['Members', s.members.length ? s.members.map((m, k) => ['Member ' + (k + 2), m.name + ' · ' + m.email + ' · ' + m.phone]) : [['—', 'No other members']]], ['Payment', [['Amount', HX.fmt.money(total())], ['Reference', s.payRef], ['Date', s.payDate]]]])}` }
     ];
     wizard(el, { title: 'Team leader registration', steps, state: st, draftKey: 'kquest.registration.team-draft', sensitiveStep: 1, submitLabel: 'Submit application', needs: ['Name, email and phone of every member', 'Payment instructions are shown in the Payment step.'],
-      submit: (s) => HX.api.post('/register/leader', { password: s.password, teamName: s.teamName, teamSize: s.teamSize, registrationOption: s.registrationOption, domainId: s.domainId, name: s.name, email: s.email, phone: s.phone, college: s.college, department: s.department, year: s.year, members: s.members, payment: total() ? { payerName: s.payerName, reference: s.payRef, amount: s.payAmount, date: s.payDate } : null }),
+      submit: (s) => HX.api.post('/register/leader', { password: s.password, teamName: s.teamName, teamSize: s.teamSize, domainId: s.domainId, name: s.name, email: s.email, phone: s.phone, college: s.college, department: s.department, year: s.year, members: s.members, payment: total() ? { payerName: s.payerName, reference: s.payRef, amount: s.payAmount, date: s.payDate } : null }),
       success: (host, r) => {
         HX.mount(host, HX.pendingApplicationView(r.teamName, false));
       } });

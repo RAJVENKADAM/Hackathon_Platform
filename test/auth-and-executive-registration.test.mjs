@@ -29,7 +29,11 @@ afterEach(async () => {
 });
 
 function query(value) {
-  return { lean: () => Promise.resolve(value) };
+  const result = {
+    lean: () => Promise.resolve(value),
+    select: () => result,
+  };
+  return result;
 }
 
 async function request(method, path, body, cookie) {
@@ -52,7 +56,19 @@ async function request(method, path, body, cookie) {
 
 describe("retired portals and team approval", () => {
   it("accepts a six-character team leader password without requiring a section", async () => {
-    vi.spyOn(models.Config, "findOne").mockReturnValue(query(null));
+    vi.spyOn(models.Config, "findOne").mockReturnValue(
+      query({
+        value: {
+          edition: {
+            cfg: {
+              registrationFee: 349,
+              registrationWithFoodFee: 499,
+              registrationWithoutFoodFee: 349,
+            },
+          },
+        },
+      }),
+    );
     vi.spyOn(models.Domain, "findById").mockReturnValue(
       query({ _id: "dm_ai", reservationsInitialized: true }),
     );
@@ -85,9 +101,19 @@ describe("retired portals and team approval", () => {
       department: "Computer Science",
       year: "3rd year",
       members: [],
+      payment: {
+        payerName: "Team Leader",
+        reference: "PAYMENT-350",
+        amount: 350,
+        date: "2026-12-15",
+      },
     });
 
     expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ fee: 350 });
+    expect(models.Team.create.mock.calls[0][0].payment).toMatchObject({
+      amount: 350,
+    });
     expect(models.Team.create.mock.calls[0][0].members[0]).not.toHaveProperty(
       "section",
     );
