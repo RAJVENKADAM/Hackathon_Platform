@@ -35,9 +35,9 @@
           eventName: 'Knowledge Quest', eventShortName: 'KQuest', tagline: '', edition: '', eventLogo: null,
           eventDescription: '',
           eventDate: istIso(45, 9), registrationStatus: 'open', registrationDeadline: istIso(30, 23),
-          venue: '', registrationFee: 350, teamSizeMin: 2, teamSizeMax: 4, eventDuration: 24,
+          venue: '', registrationFee: 250, teamSizeMin: 2, teamSizeMax: 4, eventDuration: 24,
           heroHeadline: '', heroDescription: '', heroCTA: 'Register your team', secondaryCTA: 'Explore domains',
-          prize: { headline: 'Rewards for the winning teams', items: [{ label: 'First prize', value: '₹16,000 prize pool' }, { label: 'Second prize', value: 'Free registration for our college symposium 2027' }] }, eligibility: [], rules: [], evaluation: [],
+          prize: { headline: 'Rewards for the winning teams', items: [{ label: 'First prize', value: '₹12,000 prize pool' }, { label: 'Second prize', value: 'Free registration for our college symposium 2027' }] }, eligibility: [], rules: [], evaluation: [],
           payment: { payee: '', upiId: '', bankDetails: '', instructions: '' },
           contact: { people: [] },
           problemSelectionLocked: false, membershipLocked: false, challengeOpensAt: null,
@@ -126,7 +126,7 @@
     return maxTeams;
   };
   const allMembers = (ed) => teamsOf(ed).flatMap((t) => t.members.map((m) => Object.assign({ team: t }, m)));
-  const fee = (t) => (Number(t.size) || 0) * 350;
+  const fee = (t) => (Number(t.size) || 0) * 250;
   function audit(ctx, action, target, detail) {
     db.audit.unshift({ id: uid('au'), at: now(), actor: ctx && ctx.auth ? ctx.auth.role : 'system', action, target: target || '', detail: detail || '' });
     db.audit = db.audit.slice(0, 500);
@@ -336,7 +336,7 @@
     if (!domain) fl.domainId = 'Select a valid domain';
     const roster = (b.members || []);
     if (roster.length !== size - 1) fl.members = 'Provide details for ' + (size - 1) + ' member(s)';
-    const total = size * 350;
+    const total = size * 250;
     if (total > 0) { req(b.payment || {}, ['payerName', 'reference', 'amount', 'date']); if (Number((b.payment || {}).amount) !== total) fl.amount = 'Amount must equal the calculated fee'; }
     fail(fl);
     if (domainCapacity(domain, ed).isFull)

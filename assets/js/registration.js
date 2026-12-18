@@ -191,7 +191,7 @@
   /* ============================= LEADER ============================= */
   P['reg-leader'] = async ({ el }) => {
     HX.setTitle('Register a team'); const c = HX.ed || {}, es = HX.eventState(); if (es.key !== 'open') return closedView(el, es);
-    const opts = await HX.api.get('/public/options'); const fee = 350;
+    const opts = await HX.api.get('/public/options'); const fee = 250;
     const sizes = []; for (let n = c.teamSizeMin || 1; n <= (c.teamSizeMax || 4); n++) sizes.push({ value: n, label: n + (n === 1 ? ' member' : ' members') });
     const st = { members: [] };
     const memberEmailResults = new Map();

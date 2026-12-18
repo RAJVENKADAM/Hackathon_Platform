@@ -109,7 +109,7 @@
     },
     {
       q: "Is there a registration fee?",
-      a: "Registration is ₹350 per participant. We will support on-the-spot food ordering; accommodation is available.",
+      a: "Registration is ₹250 per participant. We will support on-the-spot food ordering; accommodation is available.",
     },
     {
       q: "How is the registration fee paid?",
@@ -390,7 +390,7 @@
               <div class="kq-fan-under-card" aria-hidden="true">
                 <div class="kq-fan-under-grid"></div>
                 <div class="kq-fan-under-bottom">
-                  <span class="kq-fan-under-badge">₹16,000 TOTAL PRIZE POOL</span>
+                  <span class="kq-fan-under-badge">₹12,000 TOTAL PRIZE POOL</span>
                   <span class="kq-fan-under-note"
                     >ACROSS ALL DOMAINS</span
                   >
@@ -415,7 +415,7 @@
                   <div
                     class="kq-bullion-card"
                     role="img"
-                    aria-label="16,000 rupee total prize pool across all domains"
+                    aria-label="12,000 rupee total prize pool across all domains"
                   >
                     <div class="kq-bullion-sheen" aria-hidden="true"></div>
                     <div class="kq-bullion-top">
@@ -446,7 +446,7 @@
 
                     <div class="kq-bullion-amount">
                       <span class="kq-bullion-rs" aria-hidden="true">₹</span>
-                      <strong>16,000</strong>
+                      <strong>12,000</strong>
                     </div>
 
                     <div class="kq-bullion-bottom">
@@ -462,7 +462,7 @@
                     <div class="kq-ticket-cert">
                       <div class="kq-ticket-cert-copy">
                         <strong>Registration fee</strong>
-                        <span>₹350 per participant</span>
+                        <span>₹250 per participant</span>
                       </div>
                     </div>
 
