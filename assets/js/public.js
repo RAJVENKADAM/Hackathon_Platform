@@ -494,8 +494,9 @@
                       <div class="kq-ticket-cert-copy">
                         <strong>Accommodation support</strong>
                         <span
-                          >Separate accommodation support teams assist boys and
-                          girls, subject to availability.</span
+                          >Separate accommodation arrangements are supported for
+                          boys and girls, with boys' and girls' accommodation
+                          coordinated independently, subject to availability.</span
                         >
                       </div>
                     </div>
