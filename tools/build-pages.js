@@ -51,9 +51,9 @@ const SEO = {
     description:
       "Join KQuest 2027, a 24-hour student hackathon at Knowledge Institute of Technology (KIOT) in Salem, Tamil Nadu, featuring innovation challenges, prizes and team-based project development.",
     canonical: "/",
-    heading: "KQuest 2027 — KIOT Hackathon, Salem, Tamil Nadu",
+    heading: "KQuest: KIOT Student Hackathon",
     intro:
-      "Initiated by KIOT's Department of Information Technology with Techtastic and the IEEE CIS Student Chapter, KQuest is a 24-hour hackathon in Salem where student teams turn ideas into working solutions.",
+      "Initiated by KIOT's Department of Information Technology with Techtastic and the IEEE CIS Student Chapter, KQuest is a 24-hour hackathon where teams turn ideas into working solutions.",
   },
   timeline: {
     title: "KQuest Team Workspace Schedule | KIOT Hackathon",
@@ -78,7 +78,7 @@ const SEO = {
     description:
       "Learn about KQuest 2027 at Knowledge Institute of Technology in Salem, including eligibility, team registration, 24-hour development, project judging and participation guidelines.",
     canonical: "/about.html",
-    heading: "About KQuest 2027 — KIOT Hackathon, Salem, Tamil Nadu",
+    heading: "About the KQuest KIOT Hackathon",
     intro:
       "KQuest brings students together to explore real-world challenges and build working solutions through collaboration, creativity and hands-on learning.",
   },
@@ -87,7 +87,7 @@ const SEO = {
     description:
       "Read KQuest 2027 answers about eligibility, team registration, the ₹350 fee, accommodation support, refreshments, problem statements, submissions, judging and the 24-hour challenge.",
     canonical: "/faq.html",
-    heading: "KQuest 2027 — KIOT Hackathon FAQs, Salem, Tamil Nadu",
+    heading: "KQuest Hackathon FAQs",
     intro:
       "Answers to common questions about joining KQuest, registering a team, the challenge format and event requirements.",
   },
@@ -96,7 +96,7 @@ const SEO = {
     description:
       "Contact the KQuest 2027 organising team at Knowledge Institute of Technology in Salem for reliable help with team registration, accommodation and event information.",
     canonical: "/contact.html",
-    heading: "Contact KQuest 2027 — KIOT Organisers, Salem, Tamil Nadu",
+    heading: "Contact the KQuest Organisers",
     intro:
       "Use the official contact details published on this page for questions about KQuest registration and event information.",
   },
@@ -105,7 +105,7 @@ const SEO = {
     description:
       "Register a team for KQuest 2027 at Knowledge Institute of Technology, Salem. Complete the leader application, add your roster and submit the ₹350 per-person fee details.",
     canonical: "/register/",
-    heading: "KQuest 2027 — KIOT Team Registration, Salem, Tamil Nadu",
+    heading: "Register for KQuest",
     intro: "Team leaders complete the application and add the full team roster.",
   },
   "reg-leader": {
@@ -113,7 +113,7 @@ const SEO = {
     description:
       "Create a KQuest 2027 team at Knowledge Institute of Technology in Salem. Submit leader details, the full roster and the ₹350 per-person registration payment reference.",
     canonical: "/register/leader.html",
-    heading: "KQuest 2027 — KIOT Team Leader Registration, Salem",
+    heading: "Team leader registration",
     intro: "Create your team profile and submit registration details for organiser review.",
   },
   "reg-member": {
@@ -121,7 +121,7 @@ const SEO = {
     description:
       "Join an existing KQuest 2027 team at Knowledge Institute of Technology in Salem using the team invitation details shared by your team leader.",
     canonical: "/register/member.html",
-    heading: "KQuest 2027 — Join a KIOT Team in Salem, Tamil Nadu",
+    heading: "Join a team",
     intro: "Use the team invitation details shared by your team leader.",
   },
 };
@@ -159,24 +159,6 @@ function fallbackMarkup(seo, root) {
   <a class="btn btn-ghost" href="${root}register/leader.html">Register</a>
 </nav>`
       : "";
-  const extra =
-    seo.canonical === "/"
-      ? `<section class="section" aria-labelledby="event-overview">
-  <div class="container">
-    <h2 id="event-overview">24-hour college hackathon in Salem</h2>
-    <p>KQuest 2027 is a team-based student innovation challenge hosted at Knowledge Institute of Technology (KIOT), with a ₹16,000 prize pool, ₹350 registration fee per participant and refreshments for all participants.</p>
-  </div>
-</section>`
-      : seo.canonical === "/faq.html"
-        ? `<section class="section" aria-labelledby="faq-overview">
-  <div class="container-sm">
-    <h2 id="faq-overview">KQuest 2027 participation questions</h2>
-    <article><h3>Is there a registration fee?</h3><p>The registration fee is ₹350 per participant. Food expenses are not included. Preferred food ordering support and separate accommodation coordination for boys and girls are available through the support team, subject to availability.</p></article>
-    <article><h3>Are refreshments included?</h3><p>Refreshments will be provided for all participants with no separate registration charge.</p></article>
-    <article><h3>How do teams register?</h3><p>The team leader completes the online form, adds the full roster, submits the payment reference and waits for organiser verification.</p></article>
-  </div>
-</section>`
-        : "";
   return `<section class="page-intro">
   <div class="container">
     <span class="eyebrow">KQuest · KIOT Hackathon</span>
@@ -184,7 +166,7 @@ function fallbackMarkup(seo, root) {
     <p class="lede">${escapeHtml(seo.intro)}</p>
 ${links ? `<div class="section">${links}</div>` : ""}
   </div>
-</section>${extra}`;
+</section>`;
 }
 
 function page(dir, key, title, kind, area, authRole) {

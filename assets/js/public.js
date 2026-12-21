@@ -197,7 +197,7 @@
   };
   /* =============================== HOME =============================== */
   P.home = async ({ el }) => {
-    HX.setTitle("KQuest 2027 Hackathon | KIOT, Salem, Tamil Nadu");
+    HX.setTitle("");
     const c = HX.ed;
     if (!c) {
       HX.mount(el, comingSoon());
@@ -284,8 +284,7 @@
               <span class="status status-${st.tone}">${st.label}</span>
             </div>
             <h1 class="hero-name">
-              <span class="brand-k">K</span>Quest ${year} — KIOT Hackathon,
-              Salem, Tamil Nadu
+              <span class="brand-k">K</span>QUEST ${year}
             </h1>
             <p class="lede">
               Initiated by KIOT's Department of Information Technology with
@@ -900,7 +899,7 @@
 
   /* =============================== ABOUT =============================== */
   P.about = async ({ el }) => {
-    HX.setTitle("About KQuest 2027 | KIOT Hackathon in Salem");
+    HX.setTitle("About");
 
     const list = (items) =>
       html`<ul class="checks">
@@ -1102,7 +1101,7 @@
         <div class="container about">
           <aside class="about-aside">
             <div class="about-intro">
-              <h1>About KQuest 2027 — KIOT Hackathon, Salem, Tamil Nadu</h1>
+              <h1>About KQuest</h1>
               <p>
                 Discover KQuest: its purpose, participation process, team
                 structure, project development, evaluation criteria, and event
@@ -1243,7 +1242,7 @@
 
   /* =============================== FAQ =============================== */
   P.faq = async ({ el }) => {
-    HX.setTitle("KQuest 2027 FAQs | KIOT Hackathon, Salem");
+    HX.setTitle("FAQ");
     const qs = FAQS;
     const draw = (t) => {
       const f = qs.filter(
@@ -1271,9 +1270,9 @@
     HX.mount(
       el,
       html`${pageHead(
-          "FAQ",
-          "KQuest 2027 — KIOT Hackathon FAQs, Salem, Tamil Nadu",
-        )}
+        "FAQ",
+        "Questions, answered",
+      )}
         <section class="section" style="padding-top:40px">
           <div class="container-sm">
             ${qs.length > 4
@@ -1302,14 +1301,14 @@
 
   /* =============================== CONTACT =============================== */
   P.contact = async ({ el }) => {
-    HX.setTitle("Contact KQuest 2027 | KIOT, Salem, Tamil Nadu");
+    HX.setTitle("Contact");
     const people = HX.contactPeople();
     HX.mount(
       el,
       html`<div class="contact-page">
         ${pageHead(
           "Contact",
-          "Contact KQuest 2027 — KIOT Organisers, Salem, Tamil Nadu",
+          "Contact the KQuest team",
           "Need help with registration, your team, or event details? Call one of our contacts below.",
         )}
         <section class="section contact-section">

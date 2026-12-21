@@ -181,7 +181,7 @@ describe("production static frontend package", () => {
       expect(homePage).toContain(
         '<meta property="og:url" content="https://kquest.example/">',
       );
-      expect(homePage).toContain("KQuest 2027 — KIOT Hackathon, Salem, Tamil Nadu");
+      expect(homePage).toContain("KQuest: KIOT Student Hackathon");
       expect(homePage).toContain('name="description"');
       expect(homePage).toContain(
         '<meta property="og:image" content="https://kquest.example/assets/images/branding/logo.png">',

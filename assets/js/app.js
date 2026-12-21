@@ -227,8 +227,7 @@
     return { key: "closed", label: "Registration closed", tone: "warn" };
   };
   HX.setTitle = (t) => {
-    if (!t) return;
-    document.title = t;
+    document.title = "KQUEST 2027";
   };
 
   /* ------------------------------ UI snippets ------------------------------ */
