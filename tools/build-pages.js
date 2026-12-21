@@ -270,7 +270,7 @@ ${JSON.stringify({
       acceptedAnswer: {
         "@type": "Answer",
         text:
-          "The registration fee is ₹350 per participant. Food expenses are not included. Preferred food ordering support and separate accommodation coordination for boys and girls are available through the support team, subject to availability.",
+          "The registration fee is ₹350 per participant. Food expenses are not included. Preferred food ordering support is available. Separate accommodations will be provided for boys and girls.",
       },
     },
     {

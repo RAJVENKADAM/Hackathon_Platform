@@ -109,7 +109,7 @@
     },
     {
       q: "Is there a registration fee?",
-      a: "The registration fee is ₹350 per participant. Food expenses are not included. We can support preferred food ordering, and refreshments will be provided to all participants. Accommodation support is available with separate coordination for boys and girls.",
+      a: "The registration fee is ₹350 per participant. Food expenses are not included. Preferred food ordering support is available, and refreshments will be provided to all participants. Separate accommodations will be provided for boys and girls.",
     },
     {
       q: "How is the registration fee paid?",
@@ -492,11 +492,10 @@
 
                     <div class="kq-ticket-cert">
                       <div class="kq-ticket-cert-copy">
-                        <strong>Accommodation support</strong>
+                        <strong>Accommodation</strong>
                         <span
-                          >Separate accommodation arrangements are supported for
-                          boys and girls, with boys' and girls' accommodation
-                          coordinated independently, subject to availability.</span
+                          >Separate accommodations will be provided for boys and
+                          girls.</span
                         >
                       </div>
                     </div>
