@@ -111,6 +111,19 @@ function finalizeSeoUrls(directory, origin) {
           /(<meta property="og:url" content=")(\/[^"]*)(")/,
           (_match, prefix, route, suffix) => prefix + origin + route + suffix,
         );
+      html = html
+        .replace(
+          /(<meta property="og:image" content=")(\/[^"]*)(")/,
+          (_match, prefix, route, suffix) => prefix + origin + route + suffix,
+        )
+        .replace(
+          /(<meta name="twitter:image" content=")(\/[^"]*)(")/,
+          (_match, prefix, route, suffix) => prefix + origin + route + suffix,
+        )
+        .replace(
+          /"url": "\/register\/leader\.html"/,
+          `"url": "${origin}/register/leader.html"`,
+        );
     } else {
       html = html.replace(
         /<meta property="og:url" content="\/[^"]*">\n?/g,

@@ -146,8 +146,8 @@
     const f = $('#hx-footer'); if (!f) return; const soc = (HX.site.content || {}).social || {};
     const socials = Object.keys(soc).filter((k) => soc[k]);
     HX.mount(f, html`<div class="container foot-top"><div class="foot-brand"><div class="foot-word"><i class="brand-k">K</i>Quest ${HX.brand.year()}</div>${(HX.site.content.footer || {}).blurb ? html`<p class="foot-blurb">${HX.site.content.footer.blurb}</p>` : ''}</div>
-      <div class="foot-cols"><div><h4>Event</h4>${NAV.filter((n) => n[2] === 'about').map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div><div><h4>Participate</h4><a href="${HX.url('participant/login.html')}">Login</a>${NAV.filter((n) => n[2] === 'faq').map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div>
-      ${socials.length ? html`<div class="foot-social"><h4>Follow</h4>${socials.map((k) => html`<a href="${soc[k]}" rel="noopener" target="_blank">${k[0].toUpperCase() + k.slice(1)}</a>`)}</div>` : ''}</div></div>
+      <div class="foot-cols"><div><strong>Event</strong>${NAV.filter((n) => n[2] === 'about').map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div><div><strong>Participate</strong><a href="${HX.url('participant/login.html')}">Login</a>${NAV.filter((n) => n[2] === 'faq').map((n) => html`<a href="${HX.url(n[0])}">${n[1]}</a>`)}</div>
+      ${socials.length ? html`<div class="foot-social"><strong>Follow</strong>${socials.map((k) => html`<a href="${soc[k]}" rel="noopener" target="_blank">${k[0].toUpperCase() + k.slice(1)}</a>`)}</div>` : ''}</div></div>
       <div class="container foot-bot"><span>© ${new Date().getFullYear()} ${HX.brand.name()}</span></div>`);
   }
 

@@ -109,7 +109,7 @@
     },
     {
       q: "Is there a registration fee?",
-      a: "Registration is ₹250 per participant. We will support on-the-spot food ordering; accommodation is available.",
+      a: "The registration fee is ₹350 per participant. Food expenses are not included. We can support preferred food ordering, and refreshments will be provided to all participants. Accommodation support is available with separate coordination for boys and girls.",
     },
     {
       q: "How is the registration fee paid?",
@@ -197,7 +197,7 @@
   };
   /* =============================== HOME =============================== */
   P.home = async ({ el }) => {
-    HX.setTitle("");
+    HX.setTitle("KQuest 2027 Hackathon | KIOT, Salem, Tamil Nadu");
     const c = HX.ed;
     if (!c) {
       HX.mount(el, comingSoon());
@@ -282,10 +282,10 @@
           <div class="container hero-in">
             <div class="hero-meta">
               <span class="status status-${st.tone}">${st.label}</span>
-              <span class="eyebrow">Expect the Unexpected moments between hackathon</span>
             </div>
             <h1 class="hero-name">
-              <span class="brand-k">K</span>Quest ${year}
+              <span class="brand-k">K</span>Quest ${year} — KIOT Hackathon,
+              Salem, Tamil Nadu
             </h1>
             <p class="lede">
               Initiated by KIOT's Department of Information Technology with
@@ -382,7 +382,10 @@
           </div>
         </section>
 
-        <section class="section kq-fan-section" aria-label="Prize pool and participant support">
+        <section
+          class="section kq-fan-section"
+          aria-label="Prize pool and participant support"
+        >
           <div class="container">
             <!-- Isolated Hover Stage (Prevents affecting surrounding sections) -->
             <div class="kq-fan-wrapper reveal">
@@ -390,10 +393,10 @@
               <div class="kq-fan-under-card" aria-hidden="true">
                 <div class="kq-fan-under-grid"></div>
                 <div class="kq-fan-under-bottom">
-                  <span class="kq-fan-under-badge">₹12,000 TOTAL PRIZE POOL</span>
-                  <span class="kq-fan-under-note"
-                    >ACROSS ALL DOMAINS</span
+                  <span class="kq-fan-under-badge"
+                    >₹16,000 TOTAL PRIZE POOL</span
                   >
+                  <span class="kq-fan-under-note">ACROSS ALL DOMAINS</span>
                 </div>
               </div>
 
@@ -415,7 +418,7 @@
                   <div
                     class="kq-bullion-card"
                     role="img"
-                    aria-label="12,000 rupee total prize pool across all domains"
+                    aria-label="16,000 rupee total prize pool across all domains"
                   >
                     <div class="kq-bullion-sheen" aria-hidden="true"></div>
                     <div class="kq-bullion-top">
@@ -446,7 +449,7 @@
 
                     <div class="kq-bullion-amount">
                       <span class="kq-bullion-rs" aria-hidden="true">₹</span>
-                      <strong>12,000</strong>
+                      <strong>16,000</strong>
                     </div>
 
                     <div class="kq-bullion-bottom">
@@ -459,31 +462,52 @@
 
                   <!-- Right: Editorial Copy & Certificate Strip -->
                   <div class="kq-ticket-info kq-support-list">
+                    <h2 class="sr">Prizes and participant support</h2>
                     <div class="kq-ticket-cert">
                       <div class="kq-ticket-cert-copy">
                         <strong>Registration fee</strong>
-                        <span>₹250 per participant</span>
+                        <span>₹350 per participant</span>
                       </div>
                     </div>
 
                     <div class="kq-ticket-cert">
                       <div class="kq-ticket-cert-copy">
                         <strong>Food ordering support</strong>
-                        <span>We will support participants with food ordering.</span>
+                        <span
+                          >Food expenses are not included in the registration
+                          fee. Our support team can assist with preferred food
+                          ordering.</span
+                        >
                       </div>
                     </div>
 
                     <div class="kq-ticket-cert">
                       <div class="kq-ticket-cert-copy">
                         <strong>Refreshments</strong>
-                        <span>Refreshments will be provided for all participants.</span>
+                        <span
+                          >Refreshments will be provided for all participants at
+                          no separate registration charge.</span
+                        >
+                      </div>
+                    </div>
+
+                    <div class="kq-ticket-cert">
+                      <div class="kq-ticket-cert-copy">
+                        <strong>Accommodation support</strong>
+                        <span
+                          >Separate accommodation support teams assist boys and
+                          girls, subject to availability.</span
+                        >
                       </div>
                     </div>
 
                     <div class="kq-ticket-cert">
                       <div class="kq-ticket-cert-copy">
                         <strong>Participant certificate for all</strong>
-                        <span>Every participant receives an official KQuest certificate.</span>
+                        <span
+                          >Every participant receives an official KQuest
+                          certificate.</span
+                        >
                       </div>
                     </div>
                   </div>
@@ -787,15 +811,60 @@
         <section class="section" style="padding-top:0">
           <div class="container">
             <article class="panel assigned-problem">
-              <div class="panel-h"><div><span class="eyebrow">Your team · ${participant.domain ? participant.domain.name : "Registered domain"}</span><h2>Your Problem Statement</h2></div>${HX.badge(participant.assignmentStatus === "assigned" ? "Assigned" : participant.assignmentStatus === "submitted" ? "Submitted" : "Awaiting allocation", participant.assignmentStatus === "assigned" || participant.assignmentStatus === "submitted" ? "ok" : "warn")}</div>
+              <div class="panel-h">
+                <div>
+                  <span class="eyebrow"
+                    >Your team ·
+                    ${participant.domain
+                      ? participant.domain.name
+                      : "Registered domain"}</span
+                  >
+                  <h2>Your Problem Statement</h2>
+                </div>
+                ${HX.badge(
+                  participant.assignmentStatus === "assigned"
+                    ? "Assigned"
+                    : participant.assignmentStatus === "submitted"
+                      ? "Submitted"
+                      : "Awaiting allocation",
+                  participant.assignmentStatus === "assigned" ||
+                    participant.assignmentStatus === "submitted"
+                    ? "ok"
+                    : "warn",
+                )}
+              </div>
               <div class="panel-pad">
                 ${participant.problem
-                  ? html`<h3>${participant.problem.title}</h3><p class="muted assigned-problem-description">${participant.problem.description}</p>${participant.problem.outcome ? html`<h4>Expected outcome</h4><p class="muted">${participant.problem.outcome}</p>` : ""}${participant.problem.constraints ? html`<h4>Constraints</h4><p class="muted">${participant.problem.constraints}</p>` : ""}`
+                  ? html`<h3>${participant.problem.title}</h3>
+                      <p class="muted assigned-problem-description">
+                        ${participant.problem.description}
+                      </p>
+                      ${participant.problem.outcome
+                        ? html`<h4>Expected outcome</h4>
+                            <p class="muted">${participant.problem.outcome}</p>`
+                        : ""}${participant.problem.constraints
+                        ? html`<h4>Constraints</h4>
+                            <p class="muted">
+                              ${participant.problem.constraints}
+                            </p>`
+                        : ""}`
                   : participant.team.customProblem
-                    ? html`<h3>${participant.team.customProblem.title}</h3><p class="muted assigned-problem-description">${participant.team.customProblem.description}</p>`
-                    : html`<p class="muted">${participant.domain && participant.domain.openInnovation ? "Submit your team problem from the Bidding page." : "Your team will see its assigned statement here after allocation."}</p>`}
-                ${participant.domain && participant.domain.openInnovation && participant.assignmentStatus !== "submitted"
-                  ? html`<a class="btn btn-primary btn-sm" href="bidding.html">Enter problem statement</a>`
+                    ? html`<h3>${participant.team.customProblem.title}</h3>
+                        <p class="muted assigned-problem-description">
+                          ${participant.team.customProblem.description}
+                        </p>`
+                    : html`<p class="muted">
+                        ${participant.domain &&
+                        participant.domain.openInnovation
+                          ? "Submit your team problem from the Bidding page."
+                          : "Your team will see its assigned statement here after allocation."}
+                      </p>`}
+                ${participant.domain &&
+                participant.domain.openInnovation &&
+                participant.assignmentStatus !== "submitted"
+                  ? html`<a class="btn btn-primary btn-sm" href="bidding.html"
+                      >Enter problem statement</a
+                    >`
                   : ""}
               </div>
             </article>
@@ -831,7 +900,7 @@
 
   /* =============================== ABOUT =============================== */
   P.about = async ({ el }) => {
-    HX.setTitle("About");
+    HX.setTitle("About KQuest 2027 | KIOT Hackathon in Salem");
 
     const list = (items) =>
       html`<ul class="checks">
@@ -1033,7 +1102,7 @@
         <div class="container about">
           <aside class="about-aside">
             <div class="about-intro">
-              <h1>About KQuest</h1>
+              <h1>About KQuest 2027 — KIOT Hackathon, Salem, Tamil Nadu</h1>
               <p>
                 Discover KQuest: its purpose, participation process, team
                 structure, project development, evaluation criteria, and event
@@ -1174,7 +1243,7 @@
 
   /* =============================== FAQ =============================== */
   P.faq = async ({ el }) => {
-    HX.setTitle("FAQ");
+    HX.setTitle("KQuest 2027 FAQs | KIOT Hackathon, Salem");
     const qs = FAQS;
     const draw = (t) => {
       const f = qs.filter(
@@ -1201,7 +1270,10 @@
     };
     HX.mount(
       el,
-      html`${pageHead("FAQ", "Questions, answered")}
+      html`${pageHead(
+          "FAQ",
+          "KQuest 2027 — KIOT Hackathon FAQs, Salem, Tamil Nadu",
+        )}
         <section class="section" style="padding-top:40px">
           <div class="container-sm">
             ${qs.length > 4
@@ -1230,14 +1302,14 @@
 
   /* =============================== CONTACT =============================== */
   P.contact = async ({ el }) => {
-    HX.setTitle("Contact");
+    HX.setTitle("Contact KQuest 2027 | KIOT, Salem, Tamil Nadu");
     const people = HX.contactPeople();
     HX.mount(
       el,
       html`<div class="contact-page">
         ${pageHead(
           "Contact",
-          "Contact the KQuest team",
+          "Contact KQuest 2027 — KIOT Organisers, Salem, Tamil Nadu",
           "Need help with registration, your team, or event details? Call one of our contacts below.",
         )}
         <section class="section contact-section">

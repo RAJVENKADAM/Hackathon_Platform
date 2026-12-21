@@ -173,7 +173,7 @@ describe("production static frontend package", () => {
         '<meta name="kquest-api-base" content="https://api.kquest.example/api/v1">',
       );
       expect(homePage).toContain(
-        "<title>KQuest KIOT Hackathon | 24-Hour Student Innovation Challenge</title>",
+        "<title>KQuest 2027 Hackathon | KIOT, Salem, Tamil Nadu</title>",
       );
       expect(homePage).toContain(
         '<link rel="canonical" href="https://kquest.example/">',
@@ -181,8 +181,16 @@ describe("production static frontend package", () => {
       expect(homePage).toContain(
         '<meta property="og:url" content="https://kquest.example/">',
       );
-      expect(homePage).toContain("KQuest: KIOT Student Hackathon");
+      expect(homePage).toContain("KQuest 2027 — KIOT Hackathon, Salem, Tamil Nadu");
       expect(homePage).toContain('name="description"');
+      expect(homePage).toContain(
+        '<meta property="og:image" content="https://kquest.example/assets/images/branding/logo.png">',
+      );
+      expect(homePage).toContain(
+        '<meta name="twitter:image" content="https://kquest.example/assets/images/branding/logo.png">',
+      );
+      expect(homePage).toContain('"@type": "Event"');
+      expect(homePage).toContain('"@type": "Offer"');
       const publicPages = [
         "index.html",
         "about.html",
@@ -198,7 +206,10 @@ describe("production static frontend package", () => {
         expect(html).toMatch(/<title>[^<]+<\/title>/);
         expect(html).toContain('<meta name="description"');
         expect(html).toContain('<meta property="og:title"');
-        expect(html).toContain('<meta name="twitter:card" content="summary">');
+        expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
+        if (!["timeline.html", "problem-statements.html"].includes(relativePath)) {
+          expect(html).toContain('<meta name="robots" content="index, follow">');
+        }
         expect(html).toMatch(/<main[^>]*>[\s\S]*<h1>[^<]+<\/h1>/);
         canonicalUrls.push(
           html.match(/<link rel="canonical" href="([^"]+)">/)[1],

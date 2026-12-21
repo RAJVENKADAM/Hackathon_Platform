@@ -103,16 +103,16 @@ describe("retired portals and team approval", () => {
       members: [],
       payment: {
         payerName: "Team Leader",
-        reference: "PAYMENT-250",
-        amount: 250,
+        reference: "PAYMENT-350",
+        amount: 350,
         date: "2026-12-15",
       },
     });
 
     expect(response.status).toBe(201);
-    expect(await response.json()).toMatchObject({ fee: 250 });
+    expect(await response.json()).toMatchObject({ fee: 350 });
     expect(models.Team.create.mock.calls[0][0].payment).toMatchObject({
-      amount: 250,
+      amount: 350,
     });
     expect(models.Team.create.mock.calls[0][0].members[0]).not.toHaveProperty(
       "section",

@@ -227,9 +227,8 @@
     return { key: "closed", label: "Registration closed", tone: "warn" };
   };
   HX.setTitle = (t) => {
-    document.title = [t, HX.brand.name(), "KIOT Hackathon"]
-      .filter(Boolean)
-      .join(" | ");
+    if (!t) return;
+    document.title = t;
   };
 
   /* ------------------------------ UI snippets ------------------------------ */
@@ -792,7 +791,7 @@ ${Array.isArray(v) ? v.join("\n") : v}</textarea
                 ><small
                   >${d.fileHint || "PDF, JPG, PNG or WebP · max 5 MB"}</small
                 ></span
-              ><img class="file-thumb" alt="" hidden
+              ><img class="file-thumb" alt="Uploaded document preview" width="96" height="96" hidden
             /></label>
           </div>`;
         else if (t === "datetime")

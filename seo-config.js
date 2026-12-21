@@ -41,7 +41,22 @@ function publicSiteOrigin(env = process.env) {
 
 function renderSitemap(origin) {
   const urls = PUBLIC_SITEMAP_PATHS.map(
-    (route) => `  <url><loc>${origin}${route}</loc></url>`,
+    (route) => {
+      const priority =
+        route === "/"
+          ? "1.0"
+          : route === "/about.html"
+            ? "0.8"
+            : "0.7";
+      return [
+        "  <url>",
+        `    <loc>${origin}${route}</loc>`,
+        "    <lastmod>2026-12-21</lastmod>",
+        "    <changefreq>weekly</changefreq>",
+        `    <priority>${priority}</priority>`,
+        "  </url>",
+      ].join("\n");
+    },
   );
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',

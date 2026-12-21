@@ -50,7 +50,7 @@ const {
 const app = express();
 const api = express.Router();
 const scrypt = promisify(crypto.scrypt);
-const REGISTRATION_FEE = 250;
+const REGISTRATION_FEE = 350;
 api.use((req, res, next) => {
   res.set("Cache-Control", "no-store, private");
   next();
@@ -5496,8 +5496,7 @@ async function start() {
               prize: {
                 headline: "Rewards for the winning teams",
                 items: [
-                  { label: "First prize", value: "₹12,000 prize pool" },
-                  { label: "Second prize", value: "Free registration for our college symposium 2027" },
+                  { label: "Prize pool", value: "₹16,000 prize pool" },
                 ],
               },
               teamSizeMin: 2,
