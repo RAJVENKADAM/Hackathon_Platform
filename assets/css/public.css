@@ -2896,60 +2896,6 @@ body[data-theme="light"] .kq-fan-section,
   font-family: var(--font-ui);
 }
 
-/* Bottom-Left Stacked Card (Hidden at rest, V-fans on hover) */
-.kq-fan-under-card {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  top: 16px;
-  bottom: 22px;
-  z-index: 1;
-  border-radius: 16px;
-  background: var(--kt-under-bg);
-  border: 1.5px solid var(--kt-under-border);
-  box-shadow: 0 20px 44px -16px rgba(0, 0, 0, 0.65);
-  display: flex;
-  align-items: flex-end;
-  padding: 0.75rem 1.75rem;
-  pointer-events: none;
-  opacity: 0;
-  transform-origin: 86% 85%;
-  transform: rotate(0deg) translate(0, 0);
-  transition:
-    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.26s ease;
-}
-
-.kq-fan-under-grid {
-  position: absolute;
-  inset: 0;
-  border-radius: 16px;
-  background-image:
-    linear-gradient(to right, rgba(235, 195, 92, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(235, 195, 92, 0.06) 1px, transparent 1px);
-  background-size: 48px 48px;
-}
-
-.kq-fan-under-bottom {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--kt-gold-text);
-}
-
-.kq-fan-under-badge {
-  padding: 0.2rem 0.55rem;
-  border-radius: 5px;
-  background: rgba(235, 195, 92, 0.16);
-  border: 1px solid rgba(235, 195, 92, 0.35);
-}
-
 /* Main Top Ticket Card (Lifts left edge & tilts slightly right) */
 .kq-ticket-card {
   position: relative;
@@ -2974,12 +2920,6 @@ body[data-theme="light"] .kq-fan-section,
   transform: rotate(1.8deg) translateY(-6px);
   border-color: rgba(235, 195, 92, 0.48);
   box-shadow: 0 32px 68px -18px rgba(0, 0, 0, 0.85);
-}
-
-.kq-fan-wrapper:hover .kq-fan-under-card,
-.kq-fan-wrapper:focus-within .kq-fan-under-card {
-  opacity: 1;
-  transform: rotate(-2.4deg) translate(-6px, 12px);
 }
 
 /* Subtle Architectural Grid Overlay */
@@ -3174,6 +3114,39 @@ body[data-theme="light"] .kq-fan-section,
   gap: 0.85rem;
 }
 
+.kq-support-card {
+  margin-top: 14px;
+  overflow: hidden;
+  border: 1px solid var(--kt-cert-border);
+  border-radius: 14px;
+  background: var(--kt-cert-bg);
+  box-shadow: var(--kt-shadow);
+}
+
+.kq-support-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.28fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.05rem 1.35rem;
+  border-bottom: 1px solid var(--kt-cert-border);
+}
+
+.kq-support-row:last-child {
+  border-bottom: 0;
+}
+
+.kq-support-row strong {
+  color: var(--kt-title);
+  font-size: 0.92rem;
+}
+
+.kq-support-row span {
+  color: var(--kt-desc);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
 .kq-ticket-cert-badge {
   flex-shrink: 0;
   width: 44px;
@@ -3233,9 +3206,6 @@ body[data-theme="light"] .kq-fan-section,
     transform: rotate(1deg) translateY(-4px);
   }
 
-  .kq-fan-wrapper:hover .kq-fan-under-card {
-    transform: rotate(-1.4deg) translate(-3px, 10px);
-  }
 }
 
 @media (max-width: 480px) {
@@ -3249,7 +3219,9 @@ body[data-theme="light"] .kq-fan-section,
     align-items: flex-start;
   }
 
-  .kq-fan-under-note {
-    display: none;
+  .kq-support-row {
+    grid-template-columns: 1fr;
+    gap: 0.35rem;
+    padding: 1rem 1.15rem;
   }
 }

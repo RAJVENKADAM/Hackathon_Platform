@@ -388,17 +388,6 @@
           <div class="container">
             <!-- Isolated Hover Stage (Prevents affecting surrounding sections) -->
             <div class="kq-fan-wrapper reveal">
-              <!-- Underneath Stacked Card (Fans out bottom-left in a V-shape on hover) -->
-              <div class="kq-fan-under-card" aria-hidden="true">
-                <div class="kq-fan-under-grid"></div>
-                <div class="kq-fan-under-bottom">
-                  <span class="kq-fan-under-badge"
-                    >₹16,000 TOTAL PRIZE POOL</span
-                  >
-                  <span class="kq-fan-under-note">ACROSS ALL DOMAINS</span>
-                </div>
-              </div>
-
               <!-- Main Top Ticket Card (Lifts left side & rotates slightly clockwise on hover) -->
               <div class="kq-ticket-card">
                 <div class="kq-ticket-grid" aria-hidden="true"></div>
@@ -459,57 +448,50 @@
                   <!-- Perforated Divider with Top & Bottom Notches -->
                   <div class="kq-ticket-divider" aria-hidden="true"></div>
 
-                  <!-- Right: Editorial Copy & Certificate Strip -->
-                  <div class="kq-ticket-info kq-support-list">
-                    <h2 class="sr">Prizes and participant support</h2>
-                    <div class="kq-ticket-cert">
-                      <div class="kq-ticket-cert-copy">
-                        <strong>Registration fee</strong>
-                        <span>₹350 per participant</span>
-                      </div>
-                    </div>
-
-                    <div class="kq-ticket-cert">
-                      <div class="kq-ticket-cert-copy">
-                        <strong>Food ordering support</strong>
-                        <span
-                          >Food expenses are not included in the registration
-                          fee. Our support team can assist with preferred food
-                          ordering.</span
-                        >
-                      </div>
-                    </div>
-
-                    <div class="kq-ticket-cert">
-                      <div class="kq-ticket-cert-copy">
-                        <strong>Refreshments</strong>
-                        <span
-                          >Refreshments will be provided for all participants at
-                          no separate registration charge.</span
-                        >
-                      </div>
-                    </div>
-
-                    <div class="kq-ticket-cert">
-                      <div class="kq-ticket-cert-copy">
-                        <strong>Accommodation</strong>
-                        <span
-                          >Separate accommodations will be provided for boys and
-                          girls.</span
-                        >
-                      </div>
-                    </div>
-
-                    <div class="kq-ticket-cert">
-                      <div class="kq-ticket-cert-copy">
-                        <strong>Participant certificate for all</strong>
-                        <span
-                          >Every participant receives an official KQuest
-                          certificate.</span
-                        >
-                      </div>
-                    </div>
+                  <!-- Right: Prize highlight copy -->
+                  <div class="kq-ticket-info">
+                    <h2 class="kq-ticket-title">Ideas deserve recognition</h2>
+                    <p class="kq-ticket-desc">
+                      Compete across the challenge domains for a share of the
+                      total cash prize pool and showcase what your team can build.
+                    </p>
                   </div>
+                </div>
+              </div>
+
+              <div class="kq-support-card" aria-label="Participant details">
+                <div class="kq-support-row">
+                  <strong>Registration fee</strong>
+                  <span>₹350 per participant</span>
+                </div>
+                <div class="kq-support-row">
+                  <strong>Food ordering support</strong>
+                  <span
+                    >Food expenses are not included in the registration fee.
+                    Our support team can assist with preferred food
+                    ordering.</span
+                  >
+                </div>
+                <div class="kq-support-row">
+                  <strong>Refreshments</strong>
+                  <span
+                    >Refreshments will be provided for all participants at no
+                    separate registration charge.</span
+                  >
+                </div>
+                <div class="kq-support-row">
+                  <strong>Accommodation</strong>
+                  <span
+                    >Separate accommodations will be provided for boys and
+                    girls.</span
+                  >
+                </div>
+                <div class="kq-support-row">
+                  <strong>Participant certificate</strong>
+                  <span
+                    >Every participant receives an official KQuest
+                    certificate.</span
+                  >
                 </div>
               </div>
             </div>
