@@ -89,11 +89,11 @@
   const FAQS = [
     {
       q: "Who can participate in the hackathon?",
-      a: "The hackathon is open to eligible students from recognised colleges and institutions. Please refer to the eligibility guidelines for complete details.",
+      a: "Participation is open only to students from external colleges. Students from all departments are eligible.",
     },
     {
       q: "Can students from different colleges form a team?",
-      a: "Yes. Students from different colleges may form a team, subject to the team size and eligibility requirements.",
+      a: "Yes. Teams may include students from different external colleges, subject to the team size requirements.",
     },
     {
       q: "What is the permitted team size?",
@@ -961,11 +961,11 @@
         "Eligibility",
         "Who can participate",
         list([
-          "Participants must satisfy the eligibility requirements announced for the event.",
-          "Team formation must follow the team size and composition guidelines provided during registration.",
-          "All registration details and participant information must be accurate and complete.",
-          "Each participant must be associated with the appropriate registered team.",
-          "Participants are responsible for ensuring that their team registration is complete before the deadline.",
+          "Participation is open only to students from external colleges.",
+          "Students from any department or discipline can join.",
+          "Each participant must register as part of an eligible team.",
+          "Team size must follow the composition guidelines provided during registration.",
+          "Participant and registration details must be accurate and complete.",
           "All registrations are subject to verification by the organising committee.",
           "Participants must follow the official event guidelines throughout the hackathon.",
         ]),
