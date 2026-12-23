@@ -2839,8 +2839,7 @@
 /* =========================================================
    KQuest Championship Ticket — V-Fan Money Stack (kq-fan-*)
    ========================================================= */
-.kq-fan-section,
-.kq-support-section {
+.kq-fan-section {
   --kt-bg: #121417;
   --kt-border: rgba(235, 195, 92, 0.26);
   --kt-shadow: 0 28px 64px -20px rgba(0, 0, 0, 0.8);
@@ -2867,12 +2866,7 @@
 body[data-theme="light"] .kq-fan-section,
 [data-theme="light"] .kq-fan-section,
 .light-mode .kq-fan-section,
-.theme-light .kq-fan-section,
-:root[data-theme="light"] .kq-support-section,
-body[data-theme="light"] .kq-support-section,
-[data-theme="light"] .kq-support-section,
-.light-mode .kq-support-section,
-.theme-light .kq-support-section {
+.theme-light .kq-fan-section {
   --kt-bg: #ffffff;
   --kt-border: rgba(182, 132, 24, 0.32);
   --kt-shadow:
@@ -2916,17 +2910,6 @@ body[data-theme="light"] .kq-support-section,
 }
 
 /* Subtle Architectural Grid Overlay */
-.kq-ticket-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(to right, var(--kt-grid) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--kt-grid) 1px, transparent 1px);
-  background-size: 64px 64px;
-  pointer-events: none;
-  z-index: 0;
-}
-
 /* Top Header Bar */
 .kq-ticket-header {
   position: relative;
@@ -2963,49 +2946,16 @@ body[data-theme="light"] .kq-support-section,
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: minmax(280px, 360px) 1px 1fr;
-  gap: 2.5rem;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: clamp(1.25rem, 3vw, 3rem);
   align-items: center;
-  padding: 2.25rem;
+  padding: clamp(1.25rem, 3vw, 2.5rem);
 }
 
-/* Left Metallic Gold Bullion Card */
 .kq-bullion-card {
   position: relative;
-  overflow: hidden;
-  border-radius: 14px;
-  padding: 1.55rem 1.75rem;
-  background: linear-gradient(135deg, #f8e49c 0%, #dfb144 48%, #b9851b 100%);
-  border: 1.5px solid rgba(255, 244, 204, 0.72);
-  color: #362406;
-  box-shadow:
-    0 18px 36px -14px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 rgba(255, 255, 255, 0.75);
-}
-
-.kq-bullion-sheen {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    115deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.36) 46%,
-    transparent 68%
-  );
-  transform: translateX(-25%);
-  transition: transform 0.65s ease;
-  pointer-events: none;
-}
-
-.kq-bullion-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.76rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  color: #4a330a;
-  margin-bottom: 1.05rem;
+  padding: 0;
+  color: var(--kt-title);
 }
 
 .kq-bullion-amount {
@@ -3018,7 +2968,7 @@ body[data-theme="light"] .kq-support-section,
 .kq-bullion-rs {
   font-size: clamp(2.1rem, 3.5vw, 2.65rem);
   font-weight: 700;
-  color: #5c400d;
+  color: var(--kt-gold-text);
   transform: translateY(-3px);
 }
 
@@ -3027,141 +2977,45 @@ body[data-theme="light"] .kq-support-section,
   font-weight: 900;
   line-height: 0.95;
   letter-spacing: -0.04em;
-  color: #362406;
+  color: var(--kt-gold-text);
   font-variant-numeric: tabular-nums;
 }
 
 .kq-bullion-bottom {
   padding-top: 0.85rem;
-  border-top: 1px solid rgba(54, 36, 6, 0.18);
+  border-top: 1px solid var(--kt-cert-border);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.1em;
-  color: #4a330a;
+  color: var(--kt-gold-text);
 }
 
-/* Perforated Ticket Divider & Cutout Notches */
-.kq-ticket-divider {
-  position: relative;
-  width: 1px;
-  height: 100%;
-  min-height: 195px;
-  border-left: 2px dashed var(--kt-perf-dash);
-}
-
-.kq-ticket-divider::before,
-.kq-ticket-divider::after {
-  content: "";
-  position: absolute;
-  left: -13px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--kt-notch-cutout);
-  border: 1px solid var(--kt-border);
-}
-
-.kq-ticket-divider::before {
-  top: -49px;
-}
-
-.kq-ticket-divider::after {
-  bottom: -49px;
-}
-
-/* Right Column: Editorial Headline & Certificate Strip */
-.kq-ticket-title {
-  margin: 0 0 0.75rem;
-  font-family: var(--font-ui);
-  font-size: clamp(1.65rem, 3vw, 2.25rem);
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  color: var(--kt-title);
-}
-
-.kq-ticket-desc {
-  margin: 0 0 1.65rem;
-  font-size: 1rem;
-  line-height: 1.65;
-  color: var(--kt-desc);
-  max-width: 52ch;
-}
-
-.kq-ticket-cert {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.95rem 1.2rem;
-  border-radius: 12px;
-  background: var(--kt-cert-bg);
-  border: 1px solid var(--kt-cert-border);
-}
-
-.kq-support-list {
-  display: grid;
-  gap: 0.85rem;
-}
-
-.kq-support-section {
-  padding-top: 18px;
-  padding-bottom: clamp(28px, 5vw, 64px);
-}
-
-.kq-fan-section,
-.kq-support-section {
+.kq-fan-section {
   min-height: 100svh;
   display: flex;
   align-items: center;
 }
 
-.kq-fan-section > .container,
-.kq-support-section > .container {
+.kq-fan-section > .container {
   width: min(100%, 1500px);
-}
-
-.kq-support-stage {
-  position: relative;
-  width: 100%;
+  max-width: 1500px;
 }
 
 .kq-support-card {
-  margin-top: 14px;
+  display: grid;
+  gap: clamp(0.7rem, 1.4vh, 1.1rem);
   width: 100%;
-  overflow: hidden;
-  position: relative;
-  z-index: 4;
-  border: 1px solid var(--kt-under-border);
+  padding: clamp(1rem, 2vw, 1.75rem);
+  border: 1px solid var(--kt-cert-border);
   border-radius: 14px;
-  background: var(--kt-under-bg);
-  box-shadow: var(--kt-shadow);
-  transition:
-    border-color 0.3s ease,
-    box-shadow 0.42s ease;
+  background: var(--kt-cert-bg);
 }
 
 .kq-support-row {
-  display: grid;
-  grid-template-columns: minmax(180px, 0.28fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 1.25rem;
-  padding: 1.05rem 1.35rem;
-  border-bottom: 1px solid var(--kt-cert-border);
-  transition:
-    background 0.25s ease,
-    transform 0.25s ease;
-}
-
-.kq-support-row:last-child {
-  border-bottom: 0;
-}
-
-.kq-support-row strong {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  color: var(--kt-title);
-  font-size: 0.92rem;
+  gap: 0.85rem;
+  min-height: 34px;
 }
 
 .kq-support-icon {
@@ -3177,43 +3031,10 @@ body[data-theme="light"] .kq-support-section,
   box-shadow: none;
 }
 
-.kq-support-row .kq-support-icon {
-  color: var(--kt-gold-text);
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-
-.kq-support-row span {
+.kq-support-row > span:not(.kq-support-icon) {
   color: var(--kt-desc);
-  font-size: 0.88rem;
-  line-height: 1.55;
-}
-
-.kq-ticket-cert-badge {
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  background: var(--kt-cert-icon-bg);
-  color: var(--kt-cert-icon-fg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
-}
-
-.kq-ticket-cert-copy strong {
-  display: block;
-  font-size: 0.98rem;
-  font-weight: 700;
-  color: var(--kt-title);
-  margin-bottom: 0.18rem;
-}
-
-.kq-ticket-cert-copy span {
-  display: block;
-  font-size: 0.86rem;
-  color: var(--kt-desc);
+  font-size: clamp(0.86rem, 1.05vw, 1rem);
+  line-height: 1.4;
 }
 
 /* Organisers */
@@ -3300,7 +3121,7 @@ body[data-theme="light"] .kq-support-section,
 
 @media (min-width: 861px) {
   .kq-fan-section {
-    padding-block: 48px;
+    padding-block: 24px;
   }
 
   .kq-fan-wrapper {
@@ -3308,45 +3129,45 @@ body[data-theme="light"] .kq-support-section,
     margin-inline: auto;
   }
 
+  .kq-ticket-card {
+    max-height: calc(100svh - 48px);
+  }
+
+  .kq-ticket-header {
+    padding: 0.9rem clamp(1.25rem, 3vw, 2.5rem);
+  }
+
   .kq-ticket-body {
-    grid-template-columns: minmax(260px, 320px) 1px 1fr;
-    gap: 1.75rem;
-    padding: 1.35rem 1.75rem;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: clamp(1.5rem, 4vw, 4rem);
+    padding: clamp(1.25rem, 3vw, 2.5rem);
   }
 
   .kq-bullion-card {
-    padding: 1.2rem 1.35rem;
+    padding: 0;
   }
 
   .kq-bullion-amount {
-    margin-bottom: 0.85rem;
+    margin-bottom: 1rem;
   }
 
   .kq-bullion-amount strong {
-    font-size: clamp(2.75rem, 4vw, 3.35rem);
+    font-size: clamp(3.75rem, 7vw, 7rem);
   }
 
   .kq-bullion-rs {
-    font-size: clamp(1.8rem, 2.5vw, 2.15rem);
-  }
-
-  .kq-ticket-desc {
-    margin-bottom: 0;
+    font-size: clamp(2.4rem, 4vw, 3.5rem);
   }
 
   .kq-support-card {
-    margin-top: 10px;
-  }
-
-  .kq-support-row {
-    padding: 0.72rem 1.1rem;
+    gap: clamp(0.8rem, 1.7vh, 1.25rem);
+    padding: clamp(1.1rem, 2.1vw, 2rem);
   }
 }
 
 /* Responsive Breakpoints */
 @media (max-width: 860px) {
-  .kq-fan-section,
-  .kq-support-section {
+  .kq-fan-section {
     min-height: auto;
   }
 
@@ -3360,25 +3181,12 @@ body[data-theme="light"] .kq-support-section,
 
   .kq-ticket-body {
     grid-template-columns: 1fr;
-    gap: 1.75rem;
-    padding: 1.5rem 1.35rem 1.75rem;
+    gap: 1.25rem;
+    padding: 1.25rem;
   }
 
   .kq-bullion-card {
-    max-width: 400px;
-  }
-
-  .kq-ticket-divider {
-    width: 100%;
-    height: 1px;
-    min-height: 1px;
-    border-left: none;
-    border-top: 2px dashed var(--kt-perf-dash);
-  }
-
-  .kq-ticket-divider::before,
-  .kq-ticket-divider::after {
-    display: none;
+    max-width: none;
   }
 
 }
@@ -3389,18 +3197,14 @@ body[data-theme="light"] .kq-support-section,
   }
 
   .kq-ticket-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.35rem;
+    padding: 0.85rem 1rem;
   }
 
-  .kq-ticket-cert {
-    align-items: flex-start;
+  .kq-ticket-body {
+    padding: 1rem;
   }
 
-  .kq-support-row {
-    grid-template-columns: 1fr;
-    gap: 0.35rem;
-    padding: 1rem 1.15rem;
+  .kq-support-card {
+    padding: 0.9rem;
   }
 }

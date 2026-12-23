@@ -464,13 +464,13 @@
           </div>
         </section>
 
-        <section class="section kq-fan-section" aria-label="Prize pool">
+        <section
+          class="section kq-fan-section"
+          aria-label="Prize pool and participant details"
+        >
           <div class="container">
             <div class="kq-fan-wrapper reveal">
               <div class="kq-ticket-card">
-                <div class="kq-ticket-grid" aria-hidden="true"></div>
-
-                <!-- Top Header Bar -->
                 <header class="kq-ticket-header">
                   <div class="kq-ticket-label">
                     <span class="kq-ticket-dot" aria-hidden="true"></span>
@@ -478,41 +478,10 @@
                   </div>
                 </header>
 
-                <!-- Main Split Content -->
                 <div class="kq-ticket-body">
-                  <!-- Left: Brushed Gold Bullion Card -->
                   <div
                     class="kq-bullion-card"
-                    role="img"
-                    aria-label="16,000 rupee total prize pool across all domains"
                   >
-                    <div class="kq-bullion-sheen" aria-hidden="true"></div>
-                    <div class="kq-bullion-top">
-                      <span>PRIZE POOL</span>
-                      <svg
-                        viewBox="0 0 24 24"
-                        width="21"
-                        height="21"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.75"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-                        <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-                        <path d="M4 22h16" />
-                        <path
-                          d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"
-                        />
-                        <path
-                          d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"
-                        />
-                        <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-                      </svg>
-                    </div>
-
                     <div class="kq-bullion-amount">
                       <span class="kq-bullion-rs" aria-hidden="true">₹</span>
                       <strong>16,000</strong>
@@ -523,155 +492,108 @@
                     </div>
                   </div>
 
-                  <!-- Perforated Divider with Top & Bottom Notches -->
-                  <div class="kq-ticket-divider" aria-hidden="true"></div>
-
-                  <!-- Right: Prize highlight copy -->
-                  <div class="kq-ticket-info">
-                    <h2 class="kq-ticket-title">Ideas deserve recognition</h2>
-                    <p class="kq-ticket-desc">
-                      Compete across the challenge domains for a share of the
-                      total cash prize pool and showcase what your team can
-                      build.
-                    </p>
+                  <div class="kq-support-card" aria-label="Participant details">
+                    <div class="kq-support-row">
+                      <span class="kq-support-icon" aria-hidden="true">
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="18"
+                          height="18"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.9"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M6 3h12v18H6z" />
+                          <path d="M9 7h6M9 11h6M9 15h3" />
+                          <path
+                            d="M15 15c-.7 1-1.7 1.5-3 1.5A2.5 2.5 0 0 1 9.5 14"
+                          />
+                        </svg>
+                      </span>
+                      <span>Registration fee: ₹350 per participant</span>
+                    </div>
+                    <div class="kq-support-row">
+                      <span class="kq-support-icon" aria-hidden="true">
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="18"
+                          height="18"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.9"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path
+                            d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 3v18M17 3c-3 2-3 7 0 8"
+                          />
+                        </svg>
+                      </span>
+                      <span
+                        >Food ordering support available; food costs excluded</span
+                      >
+                    </div>
+                    <div class="kq-support-row">
+                      <span class="kq-support-icon" aria-hidden="true">
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="18"
+                          height="18"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.9"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path
+                            d="M4 9h13v4a6.5 6.5 0 0 1-13 0zM17 11h2.5a2.5 2.5 0 0 1 0 5H17M7 3v3M11 3v3"
+                          />
+                        </svg>
+                      </span>
+                      <span>Refreshments provided for all participants</span>
+                    </div>
+                    <div class="kq-support-row">
+                      <span class="kq-support-icon" aria-hidden="true">
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="18"
+                          height="18"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.9"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path
+                            d="M3 20V7M3 16h18v4M6 16v-5h7a5 5 0 0 1 5 5M8 11V8h3v3"
+                          />
+                        </svg>
+                      </span>
+                      <span>Separate accommodation for boys and girls</span>
+                    </div>
+                    <div class="kq-support-row">
+                      <span class="kq-support-icon" aria-hidden="true">
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="18"
+                          height="18"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.9"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <circle cx="12" cy="8" r="5" />
+                          <path
+                            d="m8.5 12-1.5 9 5-3 5 3-1.5-9M10 8l1.5 1.5L14 6.5"
+                          />
+                        </svg>
+                      </span>
+                      <span>Official KQuest participant certificate</span>
+                    </div>
                   </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section
-          class="section kq-support-section"
-          aria-label="Participant details"
-        >
-          <div class="container">
-            <div class="kq-support-stage reveal">
-              <div class="kq-support-card" aria-label="Participant details">
-                <div class="kq-support-row">
-                  <strong>
-                    <span class="kq-support-icon" aria-hidden="true">
-                      <svg
-                        viewBox="0 0 24 24"
-                        width="18"
-                        height="18"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.9"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <path d="M6 3h12v18H6z" />
-                        <path d="M9 7h6M9 11h6M9 15h3" />
-                        <path
-                          d="M15 15c-.7 1-1.7 1.5-3 1.5A2.5 2.5 0 0 1 9.5 14"
-                        />
-                      </svg>
-                    </span>
-                    Registration fee
-                  </strong>
-                  <span>₹350 per participant</span>
-                </div>
-                <div class="kq-support-row">
-                  <strong>
-                    <span class="kq-support-icon" aria-hidden="true">
-                      <svg
-                        viewBox="0 0 24 24"
-                        width="18"
-                        height="18"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.9"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <path
-                          d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 3v18M17 3c-3 2-3 7 0 8"
-                        />
-                      </svg>
-                    </span>
-                    Food ordering support
-                  </strong>
-                  <span
-                    >Food expenses are not included in the registration fee. Our
-                    support team can assist with preferred food ordering.</span
-                  >
-                </div>
-                <div class="kq-support-row">
-                  <strong>
-                    <span class="kq-support-icon" aria-hidden="true">
-                      <svg
-                        viewBox="0 0 24 24"
-                        width="18"
-                        height="18"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.9"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <path
-                          d="M4 9h13v4a6.5 6.5 0 0 1-13 0zM17 11h2.5a2.5 2.5 0 0 1 0 5H17M7 3v3M11 3v3"
-                        />
-                      </svg>
-                    </span>
-                    Refreshments
-                  </strong>
-                  <span
-                    >Refreshments will be provided for all participants at no
-                    separate registration charge.</span
-                  >
-                </div>
-                <div class="kq-support-row">
-                  <strong>
-                    <span class="kq-support-icon" aria-hidden="true">
-                      <svg
-                        viewBox="0 0 24 24"
-                        width="18"
-                        height="18"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.9"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <path
-                          d="M3 20V7M3 16h18v4M6 16v-5h7a5 5 0 0 1 5 5M8 11V8h3v3"
-                        />
-                      </svg>
-                    </span>
-                    Accommodation
-                  </strong>
-                  <span
-                    >Separate accommodations will be provided for boys and
-                    girls.</span
-                  >
-                </div>
-                <div class="kq-support-row">
-                  <strong>
-                    <span class="kq-support-icon" aria-hidden="true">
-                      <svg
-                        viewBox="0 0 24 24"
-                        width="18"
-                        height="18"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.9"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <circle cx="12" cy="8" r="5" />
-                        <path
-                          d="m8.5 12-1.5 9 5-3 5 3-1.5-9M10 8l1.5 1.5L14 6.5"
-                        />
-                      </svg>
-                    </span>
-                    Participant certificate
-                  </strong>
-                  <span
-                    >Every participant receives an official KQuest
-                    certificate.</span
-                  >
                 </div>
               </div>
             </div>
