@@ -547,13 +547,6 @@
         >
           <div class="container">
             <div class="kq-support-stage reveal">
-              <div class="kq-money-fan" aria-hidden="true">
-                <span></span>
-                <span></span>
-                <span></span>
-                <span></span>
-                <span></span>
-              </div>
               <div class="kq-support-card" aria-label="Participant details">
                 <div class="kq-support-row">
                   <strong>
