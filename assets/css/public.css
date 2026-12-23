@@ -2954,6 +2954,7 @@ body[data-theme="light"] .kq-fan-section,
 
 .kq-bullion-card {
   position: relative;
+  isolation: isolate;
   overflow: visible;
   padding: 1.35rem 1.5rem;
   border: 1.5px solid rgba(255, 244, 204, 0.72);
@@ -2969,6 +2970,21 @@ body[data-theme="light"] .kq-fan-section,
     box-shadow 0.45s ease;
 }
 
+.kq-bullion-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 1px solid rgba(255, 237, 174, 0.86);
+  border-radius: inherit;
+  background: linear-gradient(145deg, #d6a33b, #9f6b13);
+  box-shadow: 0 10px 24px -12px rgba(42, 27, 4, 0.75);
+  opacity: 0;
+  transform: translate(-10px, 10px);
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
 .kq-bullion-card:hover,
 .kq-bullion-card:focus-within,
 .kq-bullion-card:active {
@@ -2976,6 +2992,12 @@ body[data-theme="light"] .kq-fan-section,
   box-shadow:
     0 25px 42px -18px rgba(0, 0, 0, 0.62),
     inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.kq-bullion-card:hover::before,
+.kq-bullion-card:focus-within::before,
+.kq-bullion-card:active::before {
+  opacity: 1;
 }
 
 .kq-bullion-sheen {
@@ -3061,6 +3083,15 @@ body[data-theme="light"] .kq-fan-section,
 .kq-fan-section > .container {
   width: min(100%, 1500px);
   max-width: 1500px;
+}
+
+.kq-prize-quote {
+  margin: 1.1rem 0 0;
+  color: var(--kt-gold-text);
+  font-size: clamp(0.95rem, 1.25vw, 1.1rem);
+  font-style: italic;
+  line-height: 1.5;
+  text-align: center;
 }
 
 .kq-support-card {
@@ -3281,6 +3312,7 @@ body[data-theme="light"] .kq-fan-section,
 
 @media (prefers-reduced-motion: reduce) {
   .kq-bullion-card,
+  .kq-bullion-card::before,
   .kq-bullion-sheen {
     transition: none;
   }

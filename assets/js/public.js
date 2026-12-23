@@ -622,6 +622,9 @@
                   </div>
                 </div>
               </div>
+              <blockquote class="kq-prize-quote">
+                Great ideas deserve to be built and rewarded.
+              </blockquote>
             </div>
           </div>
         </section>
