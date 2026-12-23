@@ -2839,7 +2839,8 @@
 /* =========================================================
    KQuest Championship Ticket — V-Fan Money Stack (kq-fan-*)
    ========================================================= */
-.kq-fan-section {
+.kq-fan-section,
+.kq-support-section {
   --kt-bg: #121417;
   --kt-border: rgba(235, 195, 92, 0.26);
   --kt-shadow: 0 28px 64px -20px rgba(0, 0, 0, 0.8);
@@ -2866,7 +2867,12 @@
 body[data-theme="light"] .kq-fan-section,
 [data-theme="light"] .kq-fan-section,
 .light-mode .kq-fan-section,
-.theme-light .kq-fan-section {
+.theme-light .kq-fan-section,
+:root[data-theme="light"] .kq-support-section,
+body[data-theme="light"] .kq-support-section,
+[data-theme="light"] .kq-support-section,
+.light-mode .kq-support-section,
+.theme-light .kq-support-section {
   --kt-bg: #ffffff;
   --kt-border: rgba(182, 132, 24, 0.32);
   --kt-shadow:
@@ -2892,7 +2898,8 @@ body[data-theme="light"] .kq-fan-section,
 /* Isolated Stage: Reserves internal space so surrounding sections never move */
 .kq-fan-wrapper {
   position: relative;
-  padding: 16px 8px 22px;
+  width: 100%;
+  padding: 0;
   font-family: var(--font-ui);
 }
 
@@ -2900,29 +2907,14 @@ body[data-theme="light"] .kq-fan-section,
   content: "";
   position: absolute;
   z-index: 0;
-  inset: 32px 18px 116px;
+  inset: 10px -10px -10px;
   border-radius: 18px;
   background:
     radial-gradient(circle at 50% 100%, rgba(232, 194, 102, 0.2), transparent 36%),
     var(--kt-bg);
-  border: 1px solid transparent;
-  box-shadow: 0 0 0 rgba(0, 0, 0, 0);
-  opacity: 0;
-  transform: translateY(10px) scale(0.985);
-  transition:
-    opacity 0.35s ease,
-    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.35s ease,
-    box-shadow 0.42s ease;
+  border: 1px solid var(--kt-border);
+  box-shadow: 0 18px 44px -30px rgba(232, 194, 102, 0.38);
   pointer-events: none;
-}
-
-.kq-fan-wrapper:hover::before,
-.kq-fan-wrapper:focus-within::before {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  border-color: var(--kt-border);
-  box-shadow: 0 24px 56px -30px rgba(232, 194, 102, 0.42);
 }
 
 /* Main Top Ticket Card (Lifts left edge & tilts slightly right) */
@@ -2935,20 +2927,6 @@ body[data-theme="light"] .kq-fan-section,
   border: 1px solid var(--kt-border);
   box-shadow: var(--kt-shadow);
   color: var(--kt-title);
-  transform-origin: 86% 90%;
-  transform: rotate(0deg) translateY(0);
-  transition:
-    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.42s ease,
-    border-color 0.3s ease;
-}
-
-/* Hover Trigger: V-Shape Split Between Top Card & Bottom-Left Card */
-.kq-fan-wrapper:hover .kq-ticket-card,
-.kq-fan-wrapper:focus-within .kq-ticket-card {
-  transform: rotate(1.8deg) translateY(-6px);
-  border-color: rgba(235, 195, 92, 0.48);
-  box-shadow: 0 32px 68px -18px rgba(0, 0, 0, 0.85);
 }
 
 /* Subtle Architectural Grid Overlay */
@@ -3031,10 +3009,6 @@ body[data-theme="light"] .kq-fan-section,
   transform: translateX(-25%);
   transition: transform 0.65s ease;
   pointer-events: none;
-}
-
-.kq-fan-wrapper:hover .kq-bullion-sheen {
-  transform: translateX(35%);
 }
 
 .kq-bullion-top {
@@ -3143,11 +3117,21 @@ body[data-theme="light"] .kq-fan-section,
   gap: 0.85rem;
 }
 
+.kq-support-section {
+  padding-top: 18px;
+  padding-bottom: clamp(28px, 5vw, 64px);
+}
+
+.kq-support-stage {
+  position: relative;
+  width: 100%;
+}
+
 .kq-money-fan {
   position: absolute;
   z-index: 5;
-  left: 50%;
-  bottom: 96px;
+  left: 16%;
+  top: -58px;
   width: 160px;
   height: 70px;
   transform: translateX(-50%);
@@ -3179,43 +3163,44 @@ body[data-theme="light"] .kq-fan-section,
     opacity 0.25s ease;
 }
 
-.kq-fan-wrapper:hover .kq-money-fan span,
-.kq-fan-wrapper:focus-within .kq-money-fan span {
+.kq-support-stage:hover .kq-money-fan span,
+.kq-support-stage:focus-within .kq-money-fan span {
   opacity: 1;
 }
 
-.kq-fan-wrapper:hover .kq-money-fan span:nth-child(1),
-.kq-fan-wrapper:focus-within .kq-money-fan span:nth-child(1) {
+.kq-support-stage:hover .kq-money-fan span:nth-child(1),
+.kq-support-stage:focus-within .kq-money-fan span:nth-child(1) {
   transform: translateX(-50%) translate(-56px, -8px) rotate(-32deg) scale(0.9);
   transition-delay: 0.02s;
 }
 
-.kq-fan-wrapper:hover .kq-money-fan span:nth-child(2),
-.kq-fan-wrapper:focus-within .kq-money-fan span:nth-child(2) {
+.kq-support-stage:hover .kq-money-fan span:nth-child(2),
+.kq-support-stage:focus-within .kq-money-fan span:nth-child(2) {
   transform: translateX(-50%) translate(-30px, -23px) rotate(-16deg) scale(0.94);
   transition-delay: 0.06s;
 }
 
-.kq-fan-wrapper:hover .kq-money-fan span:nth-child(3),
-.kq-fan-wrapper:focus-within .kq-money-fan span:nth-child(3) {
+.kq-support-stage:hover .kq-money-fan span:nth-child(3),
+.kq-support-stage:focus-within .kq-money-fan span:nth-child(3) {
   transform: translateX(-50%) translateY(-30px) rotate(0deg) scale(1);
   transition-delay: 0.1s;
 }
 
-.kq-fan-wrapper:hover .kq-money-fan span:nth-child(4),
-.kq-fan-wrapper:focus-within .kq-money-fan span:nth-child(4) {
+.kq-support-stage:hover .kq-money-fan span:nth-child(4),
+.kq-support-stage:focus-within .kq-money-fan span:nth-child(4) {
   transform: translateX(-50%) translate(30px, -23px) rotate(16deg) scale(0.94);
   transition-delay: 0.14s;
 }
 
-.kq-fan-wrapper:hover .kq-money-fan span:nth-child(5),
-.kq-fan-wrapper:focus-within .kq-money-fan span:nth-child(5) {
+.kq-support-stage:hover .kq-money-fan span:nth-child(5),
+.kq-support-stage:focus-within .kq-money-fan span:nth-child(5) {
   transform: translateX(-50%) translate(56px, -8px) rotate(32deg) scale(0.9);
   transition-delay: 0.18s;
 }
 
 .kq-support-card {
   margin-top: 14px;
+  width: 100%;
   overflow: hidden;
   position: relative;
   z-index: 4;
@@ -3224,14 +3209,11 @@ body[data-theme="light"] .kq-fan-section,
   background: var(--kt-under-bg);
   box-shadow: var(--kt-shadow);
   transition:
-    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
     border-color 0.3s ease,
     box-shadow 0.42s ease;
 }
 
-.kq-fan-wrapper:hover .kq-support-card,
-.kq-fan-wrapper:focus-within .kq-support-card {
-  transform: translateY(-3px);
+.kq-support-stage:hover .kq-support-card {
   border-color: var(--kt-gold-text);
   box-shadow: 0 24px 52px -18px rgba(211, 158, 39, 0.38);
 }
@@ -3455,11 +3437,12 @@ body[data-theme="light"] .kq-fan-section,
 /* Responsive Breakpoints */
 @media (max-width: 860px) {
   .kq-fan-wrapper::before {
-    inset: 24px 10px 116px;
+    inset: 8px -6px -8px;
   }
 
   .kq-money-fan {
-    bottom: 104px;
+    left: 12%;
+    top: -54px;
   }
 
   .kq-organisers-grid {
@@ -3493,15 +3476,12 @@ body[data-theme="light"] .kq-fan-section,
     display: none;
   }
 
-  .kq-fan-wrapper:hover .kq-ticket-card {
-    transform: rotate(1deg) translateY(-4px);
-  }
-
 }
 
 @media (max-width: 480px) {
   .kq-money-fan {
-    bottom: 112px;
+    left: 8%;
+    top: -52px;
     transform: translateX(-50%) scale(0.78);
   }
 

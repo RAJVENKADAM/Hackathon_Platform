@@ -63,7 +63,7 @@
         { id: 'og_1', name: 'Knowledge Institute of Technology', short: 'KIOT', role: 'Autonomous · Salem, Tamil Nadu', description: 'Host institution', url: '', order: 1 },
         { id: 'og_2', name: 'Department of Information Technology', short: 'IT', role: 'Organising department', description: 'Knowledge Institute of Technology', url: '', order: 2 },
         { id: 'og_3', name: 'TechTastic', short: 'TT', role: 'Student club', description: 'Students Club of Department of Information Technology', url: '', order: 3 },
-        { id: 'og_4', name: 'Institute of Electrical and Electronics Engineers Computational Intelligence Society Student Chapter', short: 'CIS', role: 'Student chapter', description: 'Students Club of Department of Information Technology', url: '', order: 4 }
+        { id: 'og_4', name: 'IEEE CIS Student Chapter', short: 'CIS', role: 'Student chapter', description: 'Students Club of Department of Information Technology', url: '', order: 4 }
       ],
       content: {
         footer: { blurb: '' },

@@ -220,7 +220,7 @@
         name: "Department of Information Technology",
         description: "Knowledge Institute of Technology",
         placeholder: "IT",
-        staticFiles: ["it.jpg", "it.jpeg", "it.png", "it.webp"],
+        staticFiles: ["kiot.jpeg", "kiot.jpg", "kiot.png", "kiot.webp"],
       },
       {
         id: "og_3",
@@ -231,7 +231,7 @@
       },
       {
         id: "og_4",
-        name: "Institute of Electrical and Electronics Engineers Computational Intelligence Society Student Chapter",
+        name: "IEEE CIS Student Chapter",
         description: "Students Club of Department of Information Technology",
         placeholder: "IE",
         staticFiles: ["ieee.jpg", "ieee.jpeg", "ieee.png", "ieee.webp"],
@@ -464,14 +464,9 @@
           </div>
         </section>
 
-        <section
-          class="section kq-fan-section"
-          aria-label="Prize pool and participant support"
-        >
+        <section class="section kq-fan-section" aria-label="Prize pool">
           <div class="container">
-            <!-- Isolated Hover Stage (Prevents affecting surrounding sections) -->
             <div class="kq-fan-wrapper reveal">
-              <!-- Main Top Ticket Card (Lifts left side & rotates slightly clockwise on hover) -->
               <div class="kq-ticket-card">
                 <div class="kq-ticket-grid" aria-hidden="true"></div>
 
@@ -542,7 +537,16 @@
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </section>
 
+        <section
+          class="section kq-support-section"
+          aria-label="Participant details"
+        >
+          <div class="container">
+            <div class="kq-support-stage reveal">
               <div class="kq-money-fan" aria-hidden="true">
                 <span></span>
                 <span></span>
@@ -550,7 +554,6 @@
                 <span></span>
                 <span></span>
               </div>
-
               <div class="kq-support-card" aria-label="Participant details">
                 <div class="kq-support-row">
                   <strong>
