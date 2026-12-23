@@ -1927,6 +1927,7 @@ api.get(
     res.json({
       serverTime: Date.now(),
       edition,
+      organisers: await resourceRows("organisers"),
       sponsors: await resourceRows("sponsors"),
       content: site.content || { footer: {}, social: {} },
       counts: {

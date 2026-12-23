@@ -213,28 +213,28 @@
         name: "Knowledge Institute of Technology",
         description: "Autonomous · Salem, Tamil Nadu",
         placeholder: "KI",
-        placeholderFile: "kiot.jpeg",
+        staticFiles: ["kiot.jpg", "kiot.jpeg", "kiot.png", "kiot.webp"],
       },
       {
         id: "og_2",
         name: "Department of Information Technology",
         description: "Knowledge Institute of Technology",
         placeholder: "IT",
-        placeholderFile: "kiot.jpeg",
+        staticFiles: ["it.jpg", "it.jpeg", "it.png", "it.webp"],
       },
       {
         id: "og_3",
         name: "TechTastic",
         description: "Students Club of Department of Information Technology",
         placeholder: "TT",
-        placeholderFile: "techtastic.jpeg",
+        staticFiles: ["techtastic.jpg", "techtastic.jpeg", "techtastic.png", "techtastic.webp"],
       },
       {
         id: "og_4",
-        name: "IEE CIS Student Chapter",
+        name: "Institute of Electrical and Electronics Engineers Computational Intelligence Society Student Chapter",
         description: "Students Club of Department of Information Technology",
         placeholder: "IE",
-        placeholderFile: "ieee.jpeg",
+        staticFiles: ["ieee.jpg", "ieee.jpeg", "ieee.png", "ieee.webp"],
       },
     ];
     const publicOrganisers = (HX.site && HX.site.organisers) || [];
@@ -245,6 +245,13 @@
           organiser.name === card.name ||
           organiser.short === card.placeholder,
       )?.logo;
+    const organiserImageSources = (card) =>
+      [
+        organiserLogo(card),
+        ...card.staticFiles.map(
+          (file) => `${HX.url("assets/images/branding")}/${file}`,
+        ),
+      ].filter(Boolean);
     const formatEventDateRange = (value) => {
       if (!value) return "To be announced";
       const start = Date.parse(value);
@@ -370,19 +377,22 @@
               ${organiserCards.map(
                 (card) =>
                   html`<article class="kq-organiser reveal">
-                    ${organiserLogo(card)
-                      ? html`<img
-                          class="kq-organiser-logo"
-                          src="${organiserLogo(card)}"
-                          alt="${card.name} logo"
-                        />`
-                      : html`<div
-                          class="kq-organiser-logo kq-organiser-placeholder"
-                          role="img"
-                          aria-label="${card.placeholderFile} placeholder"
-                        >
-                          ${card.placeholder}
-                        </div>`}
+                    <div class="kq-organiser-logo-wrap">
+                      <img
+                        class="kq-organiser-logo"
+                        src="${organiserImageSources(card)[0] || ""}"
+                        data-logo-sources="${organiserImageSources(card).join("|")}"
+                        alt="${card.name} logo"
+                      />
+                      <div
+                        class="kq-organiser-logo kq-organiser-placeholder"
+                        role="img"
+                        aria-label="${card.name} placeholder"
+                        hidden
+                      >
+                        ${card.placeholder}
+                      </div>
+                    </div>
                     <h3>${card.name}</h3>
                     <p>${card.description}</p>
                   </article>`,
@@ -699,6 +709,27 @@
         </section>
       `,
     );
+    $$(".kq-organiser-logo[data-logo-sources]", el).forEach((logo) => {
+      const sources = (logo.dataset.logoSources || "")
+        .split("|")
+        .filter(Boolean);
+      const placeholder = logo.nextElementSibling;
+      let sourceIndex = 0;
+      logo.addEventListener("load", () => {
+        logo.hidden = false;
+        if (placeholder) placeholder.hidden = true;
+      });
+      logo.addEventListener("error", () => {
+        sourceIndex += 1;
+        if (sourceIndex < sources.length) {
+          logo.src = sources[sourceIndex];
+        } else {
+          logo.hidden = true;
+          if (placeholder) placeholder.hidden = false;
+        }
+      });
+      if (logo.src) logo.src = sources[0] || "";
+    });
     const countdown = $(".hero-countdown", el);
     const milestoneLabel = $("[data-countdown-label]", countdown);
     const milestoneDate = $("[data-countdown-date]", countdown);
