@@ -207,6 +207,45 @@
     const faqs = FAQS;
     const st = HX.eventState(),
       year = HX.brand.year();
+    const organiserCards = [
+      {
+        id: "og_1",
+        name: "Knowledge Institute of Technology",
+        description: "Autonomous · Salem, Tamil Nadu",
+        placeholder: "KI",
+        placeholderFile: "kiot.jpg",
+      },
+      {
+        id: "og_2",
+        name: "Department of Information Technology",
+        description: "Knowledge Institute of Technology",
+        placeholder: "IT",
+        placeholderFile: "it.jpg",
+      },
+      {
+        id: "og_3",
+        name: "TechTastic",
+        description: "Students Club of Department of Information Technology",
+        placeholder: "TT",
+        placeholderFile: "techtastic.jpg",
+      },
+      {
+        id: "og_4",
+        name: "Institute of Electrical and Electronics Engineers Computational Intelligence Society Student Chapter",
+        description: "Students Club of Department of Information Technology",
+        placeholder: "IE",
+        placeholderFile: "ieee.jpg",
+      },
+    ];
+    const publicOrganisers =
+      (HX.site && HX.site.organisers) || [];
+    const organiserLogo = (card) =>
+      publicOrganisers.find(
+        (organiser) =>
+          organiser.id === card.id ||
+          organiser.name === card.name ||
+          organiser.short === card.placeholder,
+      )?.logo;
     const formatEventDateRange = (value) => {
       if (!value) return "To be announced";
       const start = Date.parse(value);
@@ -287,7 +326,7 @@
               <span class="brand-k">K</span>QUEST ${year}
             </h1>
             <p class="lede">
-              Initiated by KIOT's Department of Information Technology with
+              Initiated by Knowledge Institute of Technology's Department of Information Technology with
               Techtastic and the IEEE CIS Student Chapter, KQuest is a 24-hour
               hackathon where teams turn ideas into working solutions.
             </p>
@@ -315,6 +354,36 @@
               ></p>
             </aside>
             <div class="row hero-cta">${regCta("btn-lg", "Register")}</div>
+          </div>
+        </section>
+
+        <section class="section kq-organisers-section" aria-labelledby="organisers-title">
+          <div class="container">
+            <div class="kq-organisers-head reveal">
+              <span class="eyebrow">Behind KQuest</span>
+              <h2 id="organisers-title">Organising Institutions and Clubs</h2>
+            </div>
+            <div class="kq-organisers-grid">
+              ${organiserCards.map(
+                (card) => html`<article class="kq-organiser reveal">
+                  ${organiserLogo(card)
+                    ? html`<img
+                        class="kq-organiser-logo"
+                        src="${organiserLogo(card)}"
+                        alt="${card.name} logo"
+                      />`
+                    : html`<div
+                        class="kq-organiser-logo kq-organiser-placeholder"
+                        role="img"
+                        aria-label="${card.placeholderFile} placeholder"
+                      >
+                        ${card.placeholder}
+                      </div>`}
+                  <h3>${card.name}</h3>
+                  <p>${card.description}</p>
+                </article>`,
+              )}
+            </div>
           </div>
         </section>
 
@@ -459,13 +528,37 @@
                 </div>
               </div>
 
+              <div class="kq-money-fan" aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+              </div>
+
               <div class="kq-support-card" aria-label="Participant details">
                 <div class="kq-support-row">
-                  <strong>Registration fee</strong>
+                  <strong>
+                    <span class="kq-support-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 3h12v18H6z" />
+                        <path d="M9 7h6M9 11h6M9 15h3" />
+                        <path d="M15 15c-.7 1-1.7 1.5-3 1.5A2.5 2.5 0 0 1 9.5 14" />
+                      </svg>
+                    </span>
+                    Registration fee
+                  </strong>
                   <span>₹350 per participant</span>
                 </div>
                 <div class="kq-support-row">
-                  <strong>Food ordering support</strong>
+                  <strong>
+                    <span class="kq-support-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 3v18M17 3c-3 2-3 7 0 8" />
+                      </svg>
+                    </span>
+                    Food ordering support
+                  </strong>
                   <span
                     >Food expenses are not included in the registration fee.
                     Our support team can assist with preferred food
@@ -473,21 +566,43 @@
                   >
                 </div>
                 <div class="kq-support-row">
-                  <strong>Refreshments</strong>
+                  <strong>
+                    <span class="kq-support-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 9h13v4a6.5 6.5 0 0 1-13 0zM17 11h2.5a2.5 2.5 0 0 1 0 5H17M7 3v3M11 3v3" />
+                      </svg>
+                    </span>
+                    Refreshments
+                  </strong>
                   <span
                     >Refreshments will be provided for all participants at no
                     separate registration charge.</span
                   >
                 </div>
                 <div class="kq-support-row">
-                  <strong>Accommodation</strong>
+                  <strong>
+                    <span class="kq-support-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 20V7M3 16h18v4M6 16v-5h7a5 5 0 0 1 5 5M8 11V8h3v3" />
+                      </svg>
+                    </span>
+                    Accommodation
+                  </strong>
                   <span
                     >Separate accommodations will be provided for boys and
                     girls.</span
                   >
                 </div>
                 <div class="kq-support-row">
-                  <strong>Participant certificate</strong>
+                  <strong>
+                    <span class="kq-support-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="8" r="5" />
+                        <path d="m8.5 12-1.5 9 5-3 5 3-1.5-9M10 8l1.5 1.5L14 6.5" />
+                      </svg>
+                    </span>
+                    Participant certificate
+                  </strong>
                   <span
                     >Every participant receives an official KQuest
                     certificate.</span
@@ -898,7 +1013,7 @@
         "Turning ideas into practical solutions",
         html`<p>
             KQuest is a student hackathon hosted at Knowledge Institute of
-            Technology (KIOT), Salem, bringing together students to explore
+            Technology, Salem, bringing together students to explore
             technology, innovation, and real-world problem-solving.
           </p>
           <p>
@@ -1065,9 +1180,9 @@
         "Rules",
         "Maintain integrity, safety, and fair participation",
         list([
-          "Only registered participants may compete. Follow KIOT check-in, attendance, and venue-access procedures.",
+          "Only registered participants may compete. Follow Knowledge Institute of Technology check-in, attendance, and venue-access procedures.",
           "Follow campus safety instructions. Do not enter restricted areas or use college equipment without permission.",
-          "Alcohol, smoking/vaping, illegal substances, weapons, and other prohibited items are not allowed on KIOT premises. Violations may lead to removal, disqualification, and campus-policy action.",
+          "Alcohol, smoking/vaping, illegal substances, weapons, and other prohibited items are not allowed on Knowledge Institute of Technology premises. Violations may lead to removal, disqualification, and campus-policy action.",
           "Treat participants, faculty, mentors, organisers, and judges respectfully. Harassment, discrimination, threats, and disruption are prohibited.",
           "Protect campus property, keep work areas clean, and report damage or hazards. Unsafe activity is not permitted.",
           "Submit original work and credit external code, libraries, data, and tools. Plagiarism and copying another team's work are prohibited.",
