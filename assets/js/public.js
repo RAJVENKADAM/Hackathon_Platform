@@ -213,32 +213,31 @@
         name: "Knowledge Institute of Technology",
         description: "Autonomous · Salem, Tamil Nadu",
         placeholder: "KI",
-        placeholderFile: "kiot.jpg",
+        placeholderFile: "kiot.jpeg",
       },
       {
         id: "og_2",
         name: "Department of Information Technology",
         description: "Knowledge Institute of Technology",
         placeholder: "IT",
-        placeholderFile: "it.jpg",
+        placeholderFile: "kiot.jpeg",
       },
       {
         id: "og_3",
         name: "TechTastic",
         description: "Students Club of Department of Information Technology",
         placeholder: "TT",
-        placeholderFile: "techtastic.jpg",
+        placeholderFile: "techtastic.jpeg",
       },
       {
         id: "og_4",
-        name: "Institute of Electrical and Electronics Engineers Computational Intelligence Society Student Chapter",
+        name: "IEE CIS Student Chapter",
         description: "Students Club of Department of Information Technology",
         placeholder: "IE",
-        placeholderFile: "ieee.jpg",
+        placeholderFile: "ieee.jpeg",
       },
     ];
-    const publicOrganisers =
-      (HX.site && HX.site.organisers) || [];
+    const publicOrganisers = (HX.site && HX.site.organisers) || [];
     const organiserLogo = (card) =>
       publicOrganisers.find(
         (organiser) =>
@@ -326,9 +325,10 @@
               <span class="brand-k">K</span>QUEST ${year}
             </h1>
             <p class="lede">
-              Initiated by Knowledge Institute of Technology's Department of Information Technology with
-              Techtastic and the IEEE CIS Student Chapter, KQuest is a 24-hour
-              hackathon where teams turn ideas into working solutions.
+              Initiated by Knowledge Institute of Technology's Department of
+              Information Technology with Techtastic and the IEEE CIS Student
+              Chapter, KQuest is a 24-hour hackathon where teams turn ideas into
+              working solutions.
             </p>
             <dl class="hero-dates" aria-label="Hackathon dates">
               ${dates.map(
@@ -357,7 +357,10 @@
           </div>
         </section>
 
-        <section class="section kq-organisers-section" aria-labelledby="organisers-title">
+        <section
+          class="section kq-organisers-section"
+          aria-labelledby="organisers-title"
+        >
           <div class="container">
             <div class="kq-organisers-head reveal">
               <span class="eyebrow">Behind KQuest</span>
@@ -365,23 +368,24 @@
             </div>
             <div class="kq-organisers-grid">
               ${organiserCards.map(
-                (card) => html`<article class="kq-organiser reveal">
-                  ${organiserLogo(card)
-                    ? html`<img
-                        class="kq-organiser-logo"
-                        src="${organiserLogo(card)}"
-                        alt="${card.name} logo"
-                      />`
-                    : html`<div
-                        class="kq-organiser-logo kq-organiser-placeholder"
-                        role="img"
-                        aria-label="${card.placeholderFile} placeholder"
-                      >
-                        ${card.placeholder}
-                      </div>`}
-                  <h3>${card.name}</h3>
-                  <p>${card.description}</p>
-                </article>`,
+                (card) =>
+                  html`<article class="kq-organiser reveal">
+                    ${organiserLogo(card)
+                      ? html`<img
+                          class="kq-organiser-logo"
+                          src="${organiserLogo(card)}"
+                          alt="${card.name} logo"
+                        />`
+                      : html`<div
+                          class="kq-organiser-logo kq-organiser-placeholder"
+                          role="img"
+                          aria-label="${card.placeholderFile} placeholder"
+                        >
+                          ${card.placeholder}
+                        </div>`}
+                    <h3>${card.name}</h3>
+                    <p>${card.description}</p>
+                  </article>`,
               )}
             </div>
           </div>
@@ -522,7 +526,8 @@
                     <h2 class="kq-ticket-title">Ideas deserve recognition</h2>
                     <p class="kq-ticket-desc">
                       Compete across the challenge domains for a share of the
-                      total cash prize pool and showcase what your team can build.
+                      total cash prize pool and showcase what your team can
+                      build.
                     </p>
                   </div>
                 </div>
@@ -540,10 +545,21 @@
                 <div class="kq-support-row">
                   <strong>
                     <span class="kq-support-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="18"
+                        height="18"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.9"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
                         <path d="M6 3h12v18H6z" />
                         <path d="M9 7h6M9 11h6M9 15h3" />
-                        <path d="M15 15c-.7 1-1.7 1.5-3 1.5A2.5 2.5 0 0 1 9.5 14" />
+                        <path
+                          d="M15 15c-.7 1-1.7 1.5-3 1.5A2.5 2.5 0 0 1 9.5 14"
+                        />
                       </svg>
                     </span>
                     Registration fee
@@ -553,23 +569,44 @@
                 <div class="kq-support-row">
                   <strong>
                     <span class="kq-support-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 3v18M17 3c-3 2-3 7 0 8" />
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="18"
+                        height="18"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.9"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path
+                          d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 3v18M17 3c-3 2-3 7 0 8"
+                        />
                       </svg>
                     </span>
                     Food ordering support
                   </strong>
                   <span
-                    >Food expenses are not included in the registration fee.
-                    Our support team can assist with preferred food
-                    ordering.</span
+                    >Food expenses are not included in the registration fee. Our
+                    support team can assist with preferred food ordering.</span
                   >
                 </div>
                 <div class="kq-support-row">
                   <strong>
                     <span class="kq-support-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M4 9h13v4a6.5 6.5 0 0 1-13 0zM17 11h2.5a2.5 2.5 0 0 1 0 5H17M7 3v3M11 3v3" />
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="18"
+                        height="18"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.9"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path
+                          d="M4 9h13v4a6.5 6.5 0 0 1-13 0zM17 11h2.5a2.5 2.5 0 0 1 0 5H17M7 3v3M11 3v3"
+                        />
                       </svg>
                     </span>
                     Refreshments
@@ -582,8 +619,19 @@
                 <div class="kq-support-row">
                   <strong>
                     <span class="kq-support-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M3 20V7M3 16h18v4M6 16v-5h7a5 5 0 0 1 5 5M8 11V8h3v3" />
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="18"
+                        height="18"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.9"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path
+                          d="M3 20V7M3 16h18v4M6 16v-5h7a5 5 0 0 1 5 5M8 11V8h3v3"
+                        />
                       </svg>
                     </span>
                     Accommodation
@@ -596,9 +644,20 @@
                 <div class="kq-support-row">
                   <strong>
                     <span class="kq-support-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="18"
+                        height="18"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.9"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
                         <circle cx="12" cy="8" r="5" />
-                        <path d="m8.5 12-1.5 9 5-3 5 3-1.5-9M10 8l1.5 1.5L14 6.5" />
+                        <path
+                          d="m8.5 12-1.5 9 5-3 5 3-1.5-9M10 8l1.5 1.5L14 6.5"
+                        />
                       </svg>
                     </span>
                     Participant certificate
@@ -1013,8 +1072,8 @@
         "Turning ideas into practical solutions",
         html`<p>
             KQuest is a student hackathon hosted at Knowledge Institute of
-            Technology, Salem, bringing together students to explore
-            technology, innovation, and real-world problem-solving.
+            Technology, Salem, bringing together students to explore technology,
+            innovation, and real-world problem-solving.
           </p>
           <p>
             Participants work collaboratively to understand challenges, develop
@@ -1366,10 +1425,7 @@
     };
     HX.mount(
       el,
-      html`${pageHead(
-        "FAQ",
-        "Questions, answered",
-      )}
+      html`${pageHead("FAQ", "Questions, answered")}
         <section class="section" style="padding-top:40px">
           <div class="container-sm">
             ${qs.length > 4
