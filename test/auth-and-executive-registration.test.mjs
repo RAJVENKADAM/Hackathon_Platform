@@ -55,6 +55,38 @@ async function request(method, path, body, cookie) {
 }
 
 describe("retired portals and team approval", () => {
+  it("requires a payment screenshot for paid registrations", async () => {
+    vi.spyOn(models.Config, "findOne").mockReturnValue(query(null));
+    vi.spyOn(models.Domain, "findById").mockReturnValue(
+      query({ _id: "dm_ai", reservationsInitialized: true }),
+    );
+
+    const response = await request("POST", "/register/leader", {
+      teamName: "Example Team",
+      teamSize: 1,
+      domainId: "dm_ai",
+      name: "Team Leader",
+      email: "leader@example.com",
+      password: "123456",
+      phone: "5551234567",
+      college: "Example College",
+      department: "Computer Science",
+      year: "3rd year",
+      members: [],
+      payment: {
+        payerName: "Team Leader",
+        reference: "PAYMENT-350",
+        amount: 350,
+        date: "2026-12-15",
+      },
+    });
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
+      fields: { payScreenshot: expect.stringContaining("payment screenshot") },
+    });
+  });
+
   it("accepts a six-character team leader password without requiring a section", async () => {
     vi.spyOn(models.Config, "findOne").mockReturnValue(
       query({
@@ -107,12 +139,19 @@ describe("retired portals and team approval", () => {
         amount: 350,
         date: "2026-12-15",
       },
+      paymentScreenshot: {
+        name: "payment.jpg",
+        size: 1024,
+        type: "image/jpeg",
+        dataUrl: "data:image/jpeg;base64,dGVzdA==",
+      },
     });
 
     expect(response.status).toBe(201);
     expect(await response.json()).toMatchObject({ fee: 350 });
     expect(models.Team.create.mock.calls[0][0].payment).toMatchObject({
       amount: 350,
+      screenshot: { name: "payment.jpg", type: "image/jpeg" },
     });
     expect(models.Team.create.mock.calls[0][0].members[0]).not.toHaveProperty(
       "section",

@@ -2406,6 +2406,15 @@ api.post(
         "amount",
         "date",
       ]);
+      const screenshot = body.paymentScreenshot;
+      if (
+        !screenshot ||
+        !screenshot.dataUrl ||
+        !["image/jpeg", "image/png", "image/webp"].includes(screenshot.type)
+      )
+        throw fail(422, "Upload a screenshot of your payment.", {
+          payScreenshot: "Upload a JPG, PNG or WebP payment screenshot.",
+        });
       if (Number(body.payment.amount) !== total)
         throw fail(422, "Amount must equal the calculated fee.", {
           payAmount: "Amount must equal " + total,
@@ -2435,6 +2444,7 @@ api.post(
       payment = Object.assign({}, body.payment, {
         payerName: String(body.payment.payerName).trim(),
         reference: paymentReference,
+        screenshot: body.paymentScreenshot,
       });
     }
     const existingEmail = await findExistingPlatformEmail(
@@ -3728,14 +3738,42 @@ api.get(
     res.set("X-Pagination-Offset", String(offset));
     const challenge = globalChallenge(cfg);
     res.json(
-      teams.map((team) =>
-        Object.assign(team, {
+      teams.map((team) => {
+        const payment =
+          team.payment && team.payment.screenshot
+            ? Object.assign({}, team.payment, {
+                screenshot: {
+                  name: team.payment.screenshot.name,
+                  size: team.payment.screenshot.size,
+                  type: team.payment.screenshot.type,
+                },
+              })
+            : team.payment;
+        return Object.assign({}, team, {
+          payment,
           fee: team.size * REGISTRATION_FEE,
           domainName: domainNames.get(team.domainId) || "Domain unavailable",
           challengeState: challenge.state,
-        }),
-      ),
+        });
+      }),
     );
+  }),
+);
+api.get(
+  "/admin/teams/:id/payment-proof",
+  asyncRoute(async (req, res) => {
+    await requireRole(req, "admin");
+    const team = await Team.findOne({ id: req.params.id })
+      .select("payment.screenshot")
+      .lean();
+    const screenshot = team && team.payment && team.payment.screenshot;
+    if (!screenshot || !screenshot.dataUrl)
+      throw fail(404, "Payment screenshot not found.");
+    res.json({
+      dataUrl: screenshot.dataUrl,
+      name: screenshot.name,
+      type: screenshot.type,
+    });
   }),
 );
 api.post(
